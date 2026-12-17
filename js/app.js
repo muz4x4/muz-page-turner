@@ -1,10 +1,10 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
 import { h, icon, toast, modal, confirmBox, pickFiles, alphaIndex, letterOf } from './ui.js';
-import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet } from './store.js';
-import { ytButton, editLink } from './youtube.js';
+import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet, isVideoSong } from './store.js';
+import { ytButton, editLink, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
-import { annCount } from './annot.js';
+import { annCount, BANNER_COLORS } from './annot.js';
 import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './transpose.js';
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
@@ -16,7 +16,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.15.1';
+export const APP_VERSION = '1.16.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -130,7 +130,8 @@ function renderLibrary() {
     h('div', { class: 'view-head' }, h('h1', null, 'Song library'), count, h('label', { class: 'search' }, icon('search'), search)),
     h('div', { class: 'view-head' },
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
-      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints')),
+      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
+      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube')),
     h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Edit Song opens the banner, drawing, text and key editor.'),
     alphaIndex(listEl)));
 }
@@ -164,7 +165,7 @@ function songRow(s, i) {
   const row = h('div', { class: 'row song-row', 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'song-details' },
-    h('span', { class: 'chip pages-chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
+    isVideoSong(s) ? h('span', { class: 'chip pages-chip vid-chip' }, '▶ Video') : h('span', { class: 'chip pages-chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
       !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
     preview),
@@ -175,10 +176,28 @@ function songRow(s, i) {
 }
 
 function openSongEditor(s) {
+  if (isVideoSong(s)) { videoSongEditor(s); return; }
   if (editor) editor.cleanup();
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === 'library'));
   view = 'library';
   editor = openEditor(main, s, { onDone: () => { editor = null; render(); } });
+}
+
+// A YouTube-only song has no page to draw on: it can have a banner note (shown above the video) and get a PDF later.
+function videoSongEditor(s) {
+  modal((box, close) => {
+    const ta = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. Capo 2 · practise the solo at 0.75×', rows: 3 });
+    ta.value = s.banner.text || '';
+    ta.addEventListener('input', () => { s.banner.text = ta.value; saveSong(s); });
+    const sw = () => h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (s.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
+      onclick: e => { s.banner.color = c; saveSong(s); e.currentTarget.parentNode.replaceWith(sw()); } })));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: () => { close(); render(); } }, 'Done')),
+      h('p', { class: 'hint' }, 'This song is a YouTube video only. The note shows above the video in Play.'),
+      ta, sw(),
+      h('div', { class: 'menu-list' },
+        h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, 'Change the YouTube link'),
+        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, icon('doc'), 'Attach a PDF (makes it a normal song)')));
+  }, { onClose: () => render() });
 }
 
 function songMenu(s) {
@@ -188,8 +207,8 @@ function songMenu(s) {
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
         h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
-        h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
-        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, 'Replace PDF (keeps name, setlists and notes)'),
+        isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
+        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF (keeps name, setlists and notes)'),
         h('button', { class: 'btn danger', onclick: async () => {
           close();
           if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every setlist.`, 'Delete song', true)) return;
@@ -218,7 +237,8 @@ async function replacePdf(s) {
     forgetDoc(s.id);
     s.pageCount = info.pageCount; s.pageSizes = info.pageSizes;
     delete s.chordMap; if (s.key) s.key.to = null;
-    await saveSong(s); render(); toast('PDF replaced');
+    const was = isVideoSong(s);
+    await saveSong(s); render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
 }
 
@@ -345,6 +365,10 @@ function renderImport() {
     h('h2', null, 'From this iPad (Files app)'),
     h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
     h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
+  v.append(h('div', { class: 'card' },
+    h('h2', null, 'From YouTube (practice songs)'),
+    h('p', null, 'A video link adds a song with no chord sheet: in Play its video fills the screen. A playlist link adds every video and makes a new set. Needs internet. You can attach a PDF to the song later.'),
+    h('div', null, h('button', { class: 'btn primary', onclick: () => addFromYouTube(() => toast('Find it in the Library or Setlists')) }, '+ Add from YouTube'))));
 
   const pints = h('div', { class: 'card' });
   v.append(pints);
@@ -437,7 +461,7 @@ async function backupNow() {
   try {
     const json = await makeBackup();
     const edited = [];
-    for (const s of state.songs) {
+    for (const s of state.songs.filter(x => !isVideoSong(x))) {
       label.textContent = `Making PDF with notes: ${s.name}`;
       try { edited.push({ name: s.name, bytes: await exportAnnotatedPdf(s) }); } catch {}
     }

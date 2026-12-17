@@ -4,8 +4,8 @@
 import { h, icon, modal } from './ui.js';
 import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
-import { songById } from './store.js';
-import { openVideo } from './youtube.js';
+import { songById, isVideoSong } from './store.js';
+import { openVideo, videoPanel, autoNextOn } from './youtube.js';
 
 let P = null; // current play session
 
@@ -92,10 +92,11 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     if (size === P.lastSize || r.width < 50 || r.height < 50) return;
     P.lastSize = size;
     dbg(`resize ${size}`);
+    if (isVideoSong(P.songs[P.si])) return;
     if (P.canvas) place(P.canvas, layout(P.songs[P.si], P.pi), false);
     clearTimeout(P.resizeTimer);
     P.resizeTimer = setTimeout(() => {
-      if (!P) return;
+      if (!P || isVideoSong(P.songs[P.si])) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       keepOnlyWidth(Math.floor(layout(P.songs[P.si], P.pi).dw * dpr));
       show(false);
@@ -123,6 +124,7 @@ function exit() {
   window.removeEventListener('orientationchange', P.onResize);
   document.removeEventListener('visibilitychange', P.onVis);
   P.unseen();
+  leaveVideo();
   if (P.lock) P.lock.release().catch(() => {});
   P.root.remove();
   if (P.canvas) releaseIfUncached(P.canvas);
@@ -162,10 +164,47 @@ function layout(song, pi) {
   return { sw, sh, dw, dh, left, top, stops, landscape };
 }
 
-function stopsFor(si, pi) { return layout(P.songs[si], pi).stops.length; }
+function stopsFor(si, pi) { return isVideoSong(P.songs[si]) ? 1 : layout(P.songs[si], pi).stops.length; }
+
+// Songs with no PDF (YouTube only): the video fills the stage, with the set's song list beside it.
+function showVideoSong(autoplay) {
+  const song = P.songs[P.si];
+  if (!P.vid) {
+    P.vid = videoPanel({ onEnded: () => { if (P && autoNextOn() && P.si < P.songs.length - 1) { P.autoStart = true; next(); } }, onPrev: () => back(), onNext: () => next() });
+    P.vidList = h('div', { class: 'pv-list' });
+    P.vidWrap = h('div', { class: 'play-vid' }, P.vid.el, P.vidList);
+    for (const ev of ['pointerdown', 'pointerup']) P.vidWrap.addEventListener(ev, e => e.stopPropagation());   // no tap-zone page turns here
+    P.stage.append(P.vidWrap);
+  }
+  P.vidList.replaceChildren(h('div', { class: 'pv-list-head' }, P.title || 'Songs'),
+    ...P.songs.map((s, i) => h('button', { class: 'pv-item' + (i === P.si ? ' cur' : ''), onclick: () => goSong(i) },
+      h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, s.name), isVideoSong(s) ? h('span', { class: 'yt-dot' }, '▶') : null)));
+  const curEl = P.vidList.querySelector('.cur');
+  if (curEl) curEl.scrollIntoView({ block: 'nearest' });
+  P.vid.load(song, autoplay);
+  if (P.canvas) P.canvas.hidden = true;
+  P.prevInd.hidden = P.nextInd.hidden = P.songTag.hidden = true;
+  P.root.classList.add('video-mode');
+}
+function leaveVideo() {
+  if (!P.vid) return;
+  P.vid.destroy(); P.vidWrap.remove();
+  P.vid = P.vidWrap = P.vidList = null;
+  P.root.classList.remove('video-mode');
+}
 
 async function show(animate) {
   const song = P.songs[P.si];
+  if (isVideoSong(song)) {
+    P.pi = 0; P.hi = 0;
+    updateBar(null);
+    const auto = !!P.autoStart; P.autoStart = false;
+    showVideoSong(auto);
+    prefetch(Math.min(window.devicePixelRatio || 1, 2));
+    return;
+  }
+  leaveVideo();
+  if (P.canvas) P.canvas.hidden = false;
   const L = layout(song, P.pi);
   if (P.hi > L.stops.length - 1) P.hi = L.stops.length - 1;
   updateBar(L);
@@ -207,7 +246,7 @@ function prefetch(dpr) {
   const targets = [];
   const s = P.songs[P.si];
   if (P.pi + 1 < s.pageCount) targets.push([s, P.pi + 1]);
-  else if (P.si + 1 < P.songs.length) targets.push([P.songs[P.si + 1], 0]);
+  else if (P.si + 1 < P.songs.length && !isVideoSong(P.songs[P.si + 1])) targets.push([P.songs[P.si + 1], 0]);
   if (P.pi > 0) targets.push([s, P.pi - 1]);
   if (P.pi + 2 < s.pageCount) targets.push([s, P.pi + 2]);
   setTimeout(() => {
@@ -223,10 +262,12 @@ function updateBar(L) {
   P.posEl.textContent = `${P.si + 1}/${P.songs.length}`;
   P.titleEl.textContent = song.name;
   P.ytBtn.hidden = !song.youtube;
-  let pg = `p${P.pi + 1}/${song.pageCount}`;
-  if (L.stops.length > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
+  const nStops = L ? L.stops.length : 1;
+  let pg = L ? `p${P.pi + 1}/${song.pageCount}` : 'YouTube';
+  if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;
-  const lastView = P.pi === song.pageCount - 1 && P.hi === L.stops.length - 1;
+  P.ytBtn.hidden = !song.youtube || isVideoSong(song);
+  const lastView = !L || (P.pi === song.pageCount - 1 && P.hi === nStops - 1);
   const nextSong = P.songs[P.si + 1];
   P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
   const firstView = P.pi === 0 && P.hi === 0;
@@ -262,7 +303,7 @@ function back() {
   if (P.si > 0) {
     P.si--;
     const s = P.songs[P.si];
-    P.pi = s.pageCount - 1; P.hi = stopsFor(P.si, P.pi) - 1; show(false);
+    P.pi = Math.max(0, s.pageCount - 1); P.hi = stopsFor(P.si, P.pi) - 1; show(false);
     flash(`Back to ${P.si + 1}/${P.songs.length} · ${s.name}`);
     return;
   }
@@ -307,7 +348,7 @@ function jumpList() {
     P.songs.forEach((s, i) => list.append(
       h('button', { class: 'pick-row' + (i === P.si ? ' cur' : ''), onclick: () => { close(); goSong(i); } },
         h('span', { class: 'idx', style: { color: 'var(--amber)', fontWeight: 700, width: '28px' } }, String(i + 1)),
-        h('b', null, s.name), h('span', { class: 'chip' }, `${s.pageCount} p`))));
+        h('b', null, s.name), h('span', { class: 'chip' }, isVideoSong(s) ? '▶ YouTube' : `${s.pageCount} p`))));
     box.append(list);
   });
 }

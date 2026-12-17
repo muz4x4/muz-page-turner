@@ -351,11 +351,11 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 #runSheetBtn.on { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
 
 /* ---------- YouTube ---------- */
-.yt-btn { flex: none; min-width: 116px; min-height: 48px; gap: 8px; padding: 0 12px; font-weight: 700; font-size: 16px; background: rgba(255,0,0,.14); border-color: rgba(255,60,60,.55); color: #fff; }
+.yt-btn { flex: none; width: 144px; justify-content: center; min-height: 48px; gap: 8px; padding: 0 12px; font-weight: 700; font-size: 16px; background: rgba(255,0,0,.14); border-color: rgba(255,60,60,.55); color: #fff; }
 .yt-btn svg { width: 28px; height: 28px; flex: none; }
 .yt-btn.yt-none { background: transparent; border-style: dashed; border-color: var(--line); color: var(--muted); font-weight: 600; }
 .yt-btn.yt-none svg { opacity: .7; filter: grayscale(1); }
-@media (max-width: 700px) { .yt-btn { min-width: 52px; padding: 0 8px; } .yt-btn .yt-lbl { display: none; } }
+@media (max-width: 700px) { .yt-btn { width: 52px; padding: 0 8px; } .yt-btn .yt-lbl { display: none; } }
 .fw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #000; }
 .yt-video { flex: 1; min-height: 120px; position: relative; background: #000; }
 .yt-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -423,3 +423,30 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .note-preview .sep { color: var(--muted); font-weight: 700; }
 .edit-song-btn { gap: 8px; }
 .edit-song-btn svg { width: 22px; height: 22px; color: var(--amber); }
+
+/* ---------- YouTube-only songs ---------- */
+.vid-chip { color: #fff; background: rgba(230,33,23,.75); }
+.practice-chip { color: #0c0d0f; background: #6cb4ff; font-weight: 700; }
+.check-row { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.check-row input { width: 22px; height: 22px; }
+.yt-helper { position: fixed; left: -10000px; top: 0; width: 320px; height: 180px; opacity: 0; pointer-events: none; }
+.play-vid { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: #111214; }
+.pv-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pv-main .yt-video { flex: 1; min-height: 160px; }
+.pv-banner { flex: none; padding: 10px 16px; font-weight: 800; font-size: 22px; color: #111; white-space: pre-wrap; }
+.pv-banner[hidden] { display: none; }
+.pv-ctrl { padding: 8px 10px; }
+.pv-ctrl .btn { min-height: 46px; }
+.pv-auto.on { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+.pv-list { flex: none; max-height: 32%; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); }
+.pv-list-head { padding: 8px 12px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.pv-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); text-align: left; font-size: 16px; font-weight: 600; }
+.pv-item .n { width: 26px; color: var(--muted); text-align: right; flex: none; }
+.pv-item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-item .yt-dot { color: #e62117; font-size: 13px; }
+.pv-item.cur { background: rgba(245,166,35,.2); box-shadow: inset 4px 0 0 var(--amber); }
+@media (orientation: landscape) {
+  .play-vid { flex-direction: row; }
+  .pv-list { max-height: none; width: clamp(220px, 26vw, 340px); border-top: 0; border-left: 1px solid var(--line); }
+}
+.play.video-mode .play-btn { display: none; }

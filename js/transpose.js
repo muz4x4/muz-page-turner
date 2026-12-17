@@ -72,7 +72,7 @@ export function guessKey(chords) {
 
 // ---------- reading the chord lines from the PDF ----------
 const MAP_VERSION = 5;   // 4: inline [A] chords inside lyric lines   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
-export const needsAnalysis = song => !song.chordMap || song.chordMap.v !== MAP_VERSION;
+export const needsAnalysis = song => !!song.pageCount && (!song.chordMap || song.chordMap.v !== MAP_VERSION);
 
 // x of character idx in a text piece, using real (proportional) character widths scaled to the piece's width.
 let mctx = null;

@@ -23,6 +23,7 @@ The same help is in the app: tap **Help** at the bottom right.
 1. From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.
 2. From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.
 3. To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.
+4. From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.
 
 ## Library
 
@@ -57,6 +58,7 @@ The same help is in the app: tap **Help** at the bottom right.
 3. On stage: Play › check the gig at the top (Change gig if needed) › pick the set. The Run Sheet button shows that gig’s Run Sheet.
 4. Songs are shared: a song’s notes, key and YouTube link are the same in every gig.
 5. Backups include every gig, its sets and its Run Sheet.
+6. Practice gigs: tick “Practice” when making or renaming a gig and it shows a Practice tag. “+ New practice gig (empty)” starts with no sets and no Run Sheet, for YouTube practice sets.
 
 ## Run Sheet
 
@@ -79,6 +81,17 @@ The same help is in the app: tap **Help** at the bottom right.
 7. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
 8. In Play a “YouTube” button appears at the top when the current song has a link.
 9. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.
+
+## Practice songs from YouTube
+
+1. A song can be just a YouTube video, with no PDF. Library › “+ Add from YouTube”, paste a video link and tap Add. The song is named from the video title (rename it with the pencil). It shows a red “▶ Video” tag.
+2. Paste a playlist link instead and every video in it is added, plus a new set called “YouTube playlist <date>” in the current gig. Titles fill in one by one; you can close the window while that happens. A link with both a video and a playlist asks “Import whole playlist” or “Just this video”. Playlists must be public or unlisted.
+3. Videos already in the library are not added twice. You can mix video songs and PDF songs in any set.
+4. In Play a video song fills the screen: its banner note on top, the video, then the controls: ⏮ Song and Song ⏭ (skip), Play/Pause, ⏮ Start, back 10 to 1 seconds, and Speed. The speed and the place in each video are remembered.
+5. The list of the set’s songs sits beside the video (landscape) or under it (portrait). Tap any song to jump to it. The pedal skips songs too.
+6. “Auto-play next: on” starts the next song when a video ends. Tap it to turn it off, and each video stops at its end.
+7. Edit Song on a video song lets you type its banner note, change the YouTube link, or “Attach a PDF”, which turns it into a normal song and keeps the video link.
+8. Video songs need internet to play. Backups keep them (name, note, link and speed); they just have no PDF.
 
 ## Song key and transpose
 

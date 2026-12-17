@@ -106,6 +106,36 @@ export async function addSongFromPdf(name, buf, source) {
   return song;
 }
 
+// A song with no PDF, only a YouTube video (for practice). pageCount 0 marks it.
+export const isVideoSong = s => !!s && !s.pageCount;
+export async function addYouTubeSong(name, videoId) {
+  const song = {
+    id: uid(), name: (name || '').trim() || 'YouTube video', pageCount: 0, pageSizes: [], youtube: videoId,
+    banner: { text: '', color: '#f5a623', size: 'm', allPages: false }, ann: {},
+    source: { type: 'youtube', id: videoId }, createdAt: Date.now(), updatedAt: Date.now(),
+  };
+  await db.put('songs', song);
+  state.songs.push(song);
+  sortSongs();
+  return song;
+}
+
+// An empty gig (no sets, no Run Sheet), e.g. for practice.
+export async function newEmptyGig(name, date, practice) {
+  const g = { id: uid(), kind: 'gig', name, date: date || '', base: false, practice: !!practice, runsheetId: null, createdAt: Date.now() };
+  state.gigs.push(g);
+  await db.put('setlists', g);
+  sortGigs();
+  return g;
+}
+
+export async function newSetlistWith(name, songIds) {
+  const sl = await newSetlist(name);
+  sl.songIds = [...songIds];
+  await saveSetlist(sl);
+  return sl;
+}
+
 export async function deleteSong(id) {
   forgetDoc(id);
   await db.del('songs', id);

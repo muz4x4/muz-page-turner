@@ -19,6 +19,7 @@ export const HELP = [
     'From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.',
     'From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.',
     'To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.',
+    'From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.',
   ] },
   { title: 'Library', items: [
     'Tap a song to play it (practice).',
@@ -49,6 +50,7 @@ export const HELP = [
     'On stage: Play › check the gig at the top (Change gig if needed) › pick the set. The Run Sheet button shows that gig’s Run Sheet.',
     'Songs are shared: a song’s notes, key and YouTube link are the same in every gig.',
     'Backups include every gig, its sets and its Run Sheet.',
+    'Practice gigs: tick “Practice” when making or renaming a gig and it shows a Practice tag. “+ New practice gig (empty)” starts with no sets and no Run Sheet, for YouTube practice sets.',
   ] },
   { title: 'Run Sheet', items: [
     'Tap “Run Sheet” at the top of the main screen to show or hide it. The first time, tap “Choose the Run Sheet file”: it lists the Play Lists folder in The Pints (or type to search all of The Pints). Tap “Use as Run Sheet”. It is converted to PDF like the songs.',
@@ -69,6 +71,16 @@ export const HELP = [
     'Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.',
     'In Play a “YouTube” button appears at the top when the current song has a link.',
     'YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.',
+  ] },
+  { title: 'Practice songs from YouTube', items: [
+    'A song can be just a YouTube video, with no PDF. Library › “+ Add from YouTube”, paste a video link and tap Add. The song is named from the video title (rename it with the pencil). It shows a red “▶ Video” tag.',
+    'Paste a playlist link instead and every video in it is added, plus a new set called “YouTube playlist <date>” in the current gig. Titles fill in one by one; you can close the window while that happens. A link with both a video and a playlist asks “Import whole playlist” or “Just this video”. Playlists must be public or unlisted.',
+    'Videos already in the library are not added twice. You can mix video songs and PDF songs in any set.',
+    'In Play a video song fills the screen: its banner note on top, the video, then the controls: ⏮ Song and Song ⏭ (skip), Play/Pause, ⏮ Start, back 10 to 1 seconds, and Speed. The speed and the place in each video are remembered.',
+    'The list of the set’s songs sits beside the video (landscape) or under it (portrait). Tap any song to jump to it. The pedal skips songs too.',
+    '“Auto-play next: on” starts the next song when a video ends. Tap it to turn it off, and each video stops at its end.',
+    'Edit Song on a video song lets you type its banner note, change the YouTube link, or “Attach a PDF”, which turns it into a normal song and keeps the video link.',
+    'Video songs need internet to play. Backups keep them (name, note, link and speed); they just have no PDF.',
   ] },
   { title: 'Song key and transpose', items: [
     'The app reads the chords in each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).',

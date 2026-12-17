@@ -1,7 +1,7 @@
 // Gig picker: choose, add, duplicate, rename, archive and delete gigs.
 // The base gig ("Basic Set") is the master: it can be renamed but never deleted or archived.
 import { h, icon, toast, modal, confirmBox } from './ui.js';
-import { state, setCurrentGig, saveGig, duplicateGig, deleteGig } from './store.js';
+import { state, setCurrentGig, saveGig, duplicateGig, deleteGig, newEmptyGig } from './store.js';
 
 export function gigLabel(g) {
   if (!g) return '';
@@ -16,21 +16,23 @@ export function gigBar(onChange) {
     h('span', { class: 'lbl' }, 'Gig'),
     h('button', { class: 'gig-name', onclick: () => openGigPicker(onChange), 'aria-label': 'Change gig' },
       h('b', null, g ? g.name : '—'), g && g.date ? h('span', { class: 'sub' }, gigLabel(g).split(' · ')[1]) : null,
-      g && g.base ? h('span', { class: 'chip' }, 'Base') : null),
+      g && g.base ? h('span', { class: 'chip' }, 'Base') : null, g && g.practice ? h('span', { class: 'chip practice-chip' }, 'Practice') : null),
     h('button', { class: 'btn', onclick: () => openGigPicker(onChange) }, 'Change gig'));
 }
 
-function gigForm(title, { name = '', date = '' } = {}, okLabel = 'Save') {
+function gigForm(title, { name = '', date = '', practice = false } = {}, okLabel = 'Save') {
   return new Promise(resolve => {
     let done = false;
     modal((box, close) => {
       const nameIn = h('input', { class: 'text-input', value: name, placeholder: 'e.g. Royal Hotel', 'aria-label': 'Gig name' });
       const dateIn = h('input', { class: 'text-input', type: 'date', value: date, 'aria-label': 'Gig date' });
-      const ok = () => { const n = nameIn.value.trim(); if (!n) { nameIn.focus(); return; } done = true; resolve({ name: n, date: dateIn.value }); close(); };
+      const prIn = h('input', { type: 'checkbox', 'aria-label': 'Practice' }); prIn.checked = !!practice;
+      const ok = () => { const n = nameIn.value.trim(); if (!n) { nameIn.focus(); return; } done = true; resolve({ name: n, date: dateIn.value, practice: prIn.checked }); close(); };
       nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
       box.append(h('div', { class: 'modal-head' }, h('h2', null, title)),
         h('label', { class: 'field' }, h('span', null, 'Name (venue)'), nameIn),
         h('label', { class: 'field' }, h('span', null, 'Date (optional)'), dateIn),
+        h('label', { class: 'check-row' }, prIn, h('span', null, 'Practice (not a real gig): marked “Practice” in the list')),
         h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
           h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: ok }, okLabel)));
       setTimeout(() => nameIn.focus(), 50);
@@ -47,6 +49,7 @@ export function openGigPicker(onChange) {
       const f = await gigForm(`New gig (copy of “${from.name}”)`, {}, 'Create');
       if (!f) return;
       const g = await duplicateGig(from, f.name, f.date);
+      if (f.practice) { g.practice = true; await saveGig(g); }
       pick(g);
     };
     const menu = g => modal((mb, mclose) => {
@@ -54,9 +57,9 @@ export function openGigPicker(onChange) {
         h('div', { class: 'menu-list' },
           h('button', { class: 'btn', onclick: async () => {
             mclose();
-            const f = await gigForm('Rename gig', { name: g.name, date: g.date });
-            if (f) { g.name = f.name; g.date = f.date; await saveGig(g); fill(); onChange && onChange(); }
-          } }, icon('pencil'), 'Rename or change date'),
+            const f = await gigForm('Rename gig', { name: g.name, date: g.date, practice: g.practice });
+            if (f) { g.name = f.name; g.date = f.date; g.practice = f.practice; await saveGig(g); fill(); onChange && onChange(); }
+          } }, icon('pencil'), 'Rename, date or Practice'),
           h('button', { class: 'btn', onclick: () => { mclose(); newFrom(g); } }, icon('plus'), 'Duplicate (new gig from this one)'),
           g.base ? null : h('button', { class: 'btn', onclick: async () => {
             mclose(); g.archived = !g.archived; await saveGig(g);
@@ -82,6 +85,7 @@ export function openGigPicker(onChange) {
           h('button', { class: 'nm nm-play', onclick: () => pick(g) }, gigLabel(g)),
           g.base ? h('span', { class: 'chip' }, 'Base') : null,
           g.archived ? h('span', { class: 'chip' }, 'Archived') : null,
+          g.practice ? h('span', { class: 'chip practice-chip' }, 'Practice') : null,
           h('span', { class: 'sub' }, `${sets} set${sets === 1 ? '' : 's'}${g.runsheetId ? ' · Run Sheet' : ''}`),
           h('button', { class: 'btn icon', 'aria-label': 'More for ' + g.name, onclick: () => menu(g) }, icon('more'))));
       }
@@ -91,7 +95,12 @@ export function openGigPicker(onChange) {
     const base = state.gigs.find(g => g.base);
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Gigs'), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('p', { class: 'hint' }, 'Each gig has its own sets and Run Sheet. Songs, notes, keys and YouTube links are shared by every gig.'),
-      h('div', null, h('button', { class: 'btn primary', onclick: () => newFrom(base) }, '+ New gig from “' + base.name + '”')),
+      h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } }, h('button', { class: 'btn primary', onclick: () => newFrom(base) }, '+ New gig from “' + base.name + '”'),
+        h('button', { class: 'btn', onclick: async () => {
+          const f = await gigForm('New practice gig (empty)', { practice: true }, 'Create');
+          if (!f) return;
+          pick(await newEmptyGig(f.name, f.date, f.practice));
+        } }, '+ New practice gig (empty)')),
       list);
     fill();
   });

@@ -1,7 +1,7 @@
 // One YouTube link per song, played in a floating window with big practice buttons:
 // play/pause, back 1/2/3/5/10 seconds and playback speed. Needs internet (YouTube streams it).
 import { h, icon, toast, modal } from './ui.js';
-import { saveSong } from './store.js';
+import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong } from './store.js';
 import { createFloatWin } from './floatwin.js';
 
 // Accepts a full YouTube link (watch, youtu.be, shorts, embed, live, music) or a bare 11-character id.
@@ -57,7 +57,7 @@ export function editLink(song, onChanged) {
       h('p', { class: 'hint' }, `One video for “${song.name}”. In YouTube tap Share › Copy link, then paste it here.`),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err,
       h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-        song.youtube ? h('button', { class: 'btn danger', onclick: async () => {
+        song.youtube && !isVideoSong(song) ? h('button', { class: 'btn danger', onclick: async () => {
           delete song.youtube; delete song.ytRate; await saveSong(song);
           if (cur && cur.song === song) cur.win.close();
           close(); toast('YouTube link removed'); onChanged && onChanged();
@@ -69,7 +69,7 @@ export function editLink(song, onChanged) {
 
 // ---------- YouTube IFrame API ----------
 let apiP = null;
-function loadApi() {
+export function loadApi() {
   if (window.YT && window.YT.Player) return Promise.resolve();
   if (apiP) return apiP;
   apiP = new Promise((resolve, reject) => {
@@ -219,4 +219,214 @@ function keepKeys() {
     const a = document.activeElement;
     if (cur && a && a.tagName === 'IFRAME' && cur.win.el.contains(a)) { a.blur(); window.focus(); }
   }, 0);
+}
+
+
+// ---------- YouTube-only songs and playlists ----------
+// The playlist id in a link like ...?list=PL... (also on a watch link that is part of a playlist).
+export function playlistId(text) {
+  const t = (text || '').trim();
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t);
+    const l = u.searchParams.get('list');
+    return l && /^[\w-]{10,}$/.test(l) ? l : null;
+  } catch { return null; }
+}
+
+const waitFor = (fn, ms = 8000, step = 200) => new Promise(resolve => {
+  const t0 = Date.now();
+  const go = () => { let v = null; try { v = fn(); } catch {} if (v) return resolve(v); if (Date.now() - t0 > ms) return resolve(null); setTimeout(go, step); };
+  go();
+});
+
+// A hidden player used only to read playlists and video titles (no key needed).
+let helperP = null;
+function helperPlayer() {
+  if (helperP) return helperP;
+  helperP = loadApi().then(() => new Promise((resolve, reject) => {
+    const box = h('div', { class: 'yt-helper', 'aria-hidden': 'true' });
+    const inner = h('div');
+    box.append(inner); document.body.append(box);
+    const p = new window.YT.Player(inner, { width: '320', height: '180', playerVars: { playsinline: 1, origin: location.origin }, events: { onReady: () => resolve(p) } });
+    setTimeout(() => reject(new Error('YouTube did not answer')), 20000);
+  })).catch(e => { helperP = null; throw e; });
+  return helperP;
+}
+let helperQ = Promise.resolve();
+const withHelper = fn => (helperQ = helperQ.then(() => helperPlayer().then(fn)).catch(() => null));
+
+export async function videoTitle(id) {
+  try {   // YouTube's own oEmbed answer (no key)
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+    if (r.ok) { const j = await r.json(); if (j && j.title) return String(j.title).trim(); }
+  } catch {}
+  return withHelper(async p => {   // or ask a hidden player for the video's details
+    p.cueVideoById(id);
+    const t = await waitFor(() => { const d = p.getVideoData && p.getVideoData(); return d && d.video_id === id && d.title; });
+    return t ? String(t).trim() : null;
+  });
+}
+
+export async function playlistIds(listId) {
+  const ids = await withHelper(async p => {
+    p.cuePlaylist({ list: listId, listType: 'playlist' });
+    return waitFor(() => { const l = p.getPlaylist && p.getPlaylist(); return l && l.length ? l.slice() : null; }, 15000);
+  });
+  if (!ids || !ids.length) throw new Error('Could not read that playlist. It must be public or unlisted, and the iPad needs internet.');
+  return ids;
+}
+
+// "Add from YouTube": a video link adds one song; a playlist link adds every video and a new set.
+export function addFromYouTube(onChanged) {
+  modal((box, close) => {
+    const input = h('input', { class: 'text-input', type: 'url', placeholder: 'Paste a YouTube video or playlist link', 'aria-label': 'YouTube link' });
+    const status = h('p', { class: 'hint' });
+    const err = h('p', { class: 'status-err', hidden: true });
+    const addBtn = h('button', { class: 'btn primary', onclick: () => go() }, 'Add');
+    const listBtn = h('button', { class: 'btn', hidden: true, onclick: () => go('list') }, 'Import whole playlist');
+    const oneBtn = h('button', { class: 'btn', hidden: true, onclick: () => go('one') }, 'Just this video');
+    const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
+      try { input.value = (await navigator.clipboard.readText()).trim(); input.dispatchEvent(new Event('input')); } catch { toast('Tap and hold in the box, then Paste'); }
+    } }, 'Paste') : null;
+    const showErr = m => { err.hidden = false; err.textContent = m; status.textContent = ''; addBtn.disabled = false; };
+    input.addEventListener('input', () => {
+      const both = !!(playlistId(input.value) && ytId(input.value));
+      listBtn.hidden = oneBtn.hidden = !both; addBtn.hidden = both; err.hidden = true;
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    async function go(which) {
+      err.hidden = true;
+      const list = playlistId(input.value), vid = ytId(input.value);
+      if (!list && !vid) return showErr('That doesn’t look like a YouTube link. In YouTube tap Share › Copy link, then paste it here.');
+      addBtn.disabled = listBtn.disabled = oneBtn.disabled = true;
+      if (list && which !== 'one') return importPlaylist(list);
+      status.textContent = 'Reading the video title…';
+      const have = state.songs.find(x => isVideoSong(x) && x.youtube === vid);
+      if (have) { close(); toast(`Already in your library: ${have.name}`); return; }
+      const title = await videoTitle(vid);
+      const song = await addYouTubeSong(title || 'YouTube video', vid);
+      close(); toast(`Added ${song.name}` + (title ? '' : ' (tap the pencil to name it)')); onChanged && onChanged();
+    }
+    async function importPlaylist(list) {
+      status.textContent = 'Reading the playlist…';
+      let ids;
+      try { ids = await playlistIds(list); } catch (e) { return showErr(e.message); }
+      const songs = [];
+      for (const [k, id] of ids.entries()) {
+        const have = state.songs.find(x => isVideoSong(x) && x.youtube === id);
+        songs.push(have || await addYouTubeSong(`YouTube ${k + 1}`, id));
+      }
+      const name = 'YouTube playlist ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+      await newSetlistWith(name, songs.map(x => x.id));
+      onChanged && onChanged();
+      // Fill in the real titles one by one (the window can be closed; it carries on).
+      const fresh = songs.filter(x => /^YouTube \d+$/.test(x.name));
+      let n = 0;
+      status.textContent = `Added ${songs.length} songs and a new set “${name}” in this gig. Reading titles 0/${fresh.length}…`;
+      for (const sg of fresh) {
+        const t = await videoTitle(sg.youtube);
+        if (t) { sg.name = t; await saveSong(sg); }
+        n++;
+        status.textContent = `Added ${songs.length} songs and a new set “${name}” in this gig. Reading titles ${n}/${fresh.length}…`;
+      }
+      state.songs.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+      status.textContent = `Done: ${songs.length} songs in the new set “${name}” (Setlists). Rename the set there.`;
+      toast(`Playlist added: ${songs.length} songs`); onChanged && onChanged();
+    }
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add from YouTube'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, 'For practice songs with no chord sheet. A video link adds one song. A playlist link adds every video in it and makes a new set in the current gig. In YouTube tap Share › Copy link. Playlists must be public or unlisted. Needs internet.'),
+      h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err, status,
+      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, oneBtn, listBtn, addBtn));
+    setTimeout(() => input.focus(), 50);
+  });
+}
+
+// ---------- the big player used in Play for songs with no PDF ----------
+const AUTO_KEY = 'mpt.ytAuto';
+export const autoNextOn = () => localStorage.getItem(AUTO_KEY) !== '0';
+
+export function videoPanel({ onEnded, onPrev, onNext }) {
+  const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
+  const banner = h('div', { class: 'pv-banner', hidden: true });
+  const timeEl = h('span', { class: 'yt-time' }, '0:00');
+  const rateEl = h('span', { class: 'yt-rate' }, '1×');
+  const V = { song: null, player: null, ready: false, timer: null, want: null };
+  const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
+    if (!V.ready) return;
+    const st = V.player.getPlayerState();
+    st === 1 || st === 3 ? V.player.pauseVideo() : V.player.playVideo();
+  } }, 'Play');
+  const seek = t => { if (!V.ready) return; V.player.seekTo(Math.max(0, t), true); tick(); };
+  const startBtn = h('button', { class: 'btn yt-back', onclick: () => { seek(0); setPos(V.song.youtube, 0); } }, '⏮ Start');
+  const backs = [10, 5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'aria-label': `Back ${n} seconds`, onclick: () => V.ready && seek(V.player.getCurrentTime() - n) }, '−' + n + 's'));
+  const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
+  const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showAuto(); } });
+  const showAuto = () => { autoBtn.textContent = autoNextOn() ? 'Auto-play next: on' : 'Auto-play next: off'; autoBtn.classList.toggle('on', autoNextOn()); };
+  showAuto();
+  const el = h('div', { class: 'pv-main' }, banner, video,
+    h('div', { class: 'yt-ctrl pv-ctrl' },
+      h('div', { class: 'yt-row' }, h('button', { class: 'btn yt-back', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Song'), playBtn,
+        h('button', { class: 'btn yt-back', 'aria-label': 'Next song', onclick: () => onNext() }, 'Song ⏭'), timeEl, startBtn, ...backs),
+      h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
+        h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rateEl,
+        h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), ...rateBtns, autoBtn)));
+  function setRate(r) { r = Math.min(2, Math.max(0.25, r)); V.song.ytRate = r; saveSong(V.song); if (V.ready) V.player.setPlaybackRate(r); showRate(); }
+  function showRate() {
+    const r = V.ready ? V.player.getPlaybackRate() : (V.song && V.song.ytRate) || 1;
+    rateEl.textContent = (Math.round(r * 100) / 100) + '×';
+    rateBtns.forEach((b, k) => b.classList.toggle('on', Math.abs(RATES[k] - r) < 0.001));
+  }
+  function tick() {
+    if (!V.ready) return;
+    const t = V.player.getCurrentTime();
+    if (Math.abs(t - (V.lastSaved || 0)) >= 2) { setPos(V.song.youtube, t); V.lastSaved = t; }
+    timeEl.textContent = fmt(t) + ' / ' + fmt(V.player.getDuration());
+    const st = V.player.getPlayerState();
+    playBtn.textContent = st === 1 || st === 3 ? 'Pause' : 'Play';
+  }
+  function showBanner() {
+    const b = V.song.banner || {};
+    banner.hidden = !(b.text && b.text.trim());
+    banner.textContent = b.text || '';
+    banner.style.background = b.color || '#f5a623';
+  }
+  function load(song, autoplay) {
+    if (V.song && V.ready) { try { setPos(V.song.youtube, V.player.getCurrentTime()); } catch {} }
+    V.song = song; V.lastSaved = 0;
+    showBanner(); showRate();
+    const start = getPos(song.youtube);
+    if (V.ready) {
+      const o = { videoId: song.youtube, startSeconds: start };
+      autoplay ? V.player.loadVideoById(o) : V.player.cueVideoById(o);
+      V.player.setPlaybackRate(song.ytRate || 1);
+      return;
+    }
+    V.want = { autoplay };
+    if (V.player) return;
+    loadApi().then(() => {
+      if (V.dead) return;
+      const holder = h('div');
+      video.replaceChildren(holder);
+      V.player = new window.YT.Player(holder, {
+        videoId: V.song.youtube, width: '100%', height: '100%',
+        playerVars: { start: getPos(V.song.youtube), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+        events: {
+          onReady: () => { if (V.dead) return; V.ready = true; V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
+          onStateChange: e => { tick(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
+          onPlaybackRateChange: () => showRate(),
+          onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),
+        },
+      });
+    }).catch(e => { video.replaceChildren(h('div', { class: 'yt-msg' }, e.message)); });
+  }
+  // Keep the pedal working after the video is tapped (YouTube's frame would take the keys).
+  const keep = () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && el.contains(a)) { a.blur(); window.focus(); } }, 0);
+  window.addEventListener('blur', keep);
+  function destroy() {
+    V.dead = true;
+    if (V.song && V.ready) { try { setPos(V.song.youtube, V.player.getCurrentTime()); } catch {} }
+    clearInterval(V.timer); window.removeEventListener('blur', keep);
+    try { V.player && V.player.destroy(); } catch {}
+  }
+  return { el, load, destroy, refreshBanner: () => V.song && showBanner() };
 }
