@@ -127,6 +127,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   border-top: 1px solid var(--line);
 }
 .tabbar button { min-height: 52px; border-radius: 10px; border: 0; background: var(--panel2); font-weight: 600; font-size: 16px; color: var(--text); }
+.tab-split { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tabbar button.on { background: var(--amber); color: var(--amber-ink); }
 
 /* ---------- cards ---------- */
