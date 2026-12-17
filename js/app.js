@@ -4,6 +4,7 @@ import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRun
 import { ytButton, editLink } from './youtube.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount } from './annot.js';
+import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './transpose.js';
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
 import { startPlay, isPlaying } from './play.js';
@@ -14,7 +15,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.7.1';
+export const APP_VERSION = '1.8.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -146,6 +147,8 @@ function songRow(s, i) {
   const row = h('div', { class: 'row song-row', 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
+    s.key && s.key.orig ? h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : ''), title: 'Key' },
+      isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`) : null,
     preview,
     ytButton(s, render),
     h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Stage notes'),
@@ -196,6 +199,7 @@ async function replacePdf(s) {
     await db.put('pdfs', { id: s.id, data: buf });
     forgetDoc(s.id);
     s.pageCount = info.pageCount; s.pageSizes = info.pageSizes;
+    delete s.chordMap; if (s.key) s.key.to = null;
     await saveSong(s); render(); toast('PDF replaced');
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
 }
@@ -212,6 +216,7 @@ async function importFromFiles() {
     } catch (e) { toast(`Couldn't read ${f.name}: ${e.message}`); }
   }
   if (ok) toast(`Added ${ok} song${ok > 1 ? 's' : ''}`);
+  findKeys();
   askPersist();
   render();
 }
@@ -381,6 +386,7 @@ async function convertOne(f, refresh) {
     set('Saving to this device…');
     await addSongFromPdf(f.name, pdf, { type: 'drive', driveId: f.id, name: f.name });
     set('done');
+    findKeys();
     toast(`Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
     askPersist();
   } catch (e) {
@@ -638,6 +644,25 @@ async function checkForUpdate(btn) {
   }
 }
 
+// Read each song's chords once (in the background) to find its key. Skipped while playing or editing.
+let findingKeys = false;
+async function findKeys() {
+  if (findingKeys) return;
+  findingKeys = true;
+  let changed = 0;
+  try {
+    for (const s of [...state.songs]) {
+      if (!needsAnalysis(s)) continue;
+      while (isPlaying() || editor) await new Promise(r => setTimeout(r, 3000));
+      if (!state.songs.includes(s) || !needsAnalysis(s)) continue;
+      try { await analyseSong(s); await saveSong(s); changed++; } catch (e) { console.warn('key', s.name, e); s.chordMap = { v: 1, pages: [], count: 0 }; }
+      forgetDoc(s.id);
+      await new Promise(r => setTimeout(r, 50));
+    }
+  } finally { findingKeys = false; }
+  if (changed && view === 'library' && !editor && !isPlaying() && !(document.activeElement && document.activeElement.matches('input, textarea'))) render();
+}
+
 // ---------------- start-up ----------------
 async function start() {
   const r = drive.handleRedirect();
@@ -650,6 +675,7 @@ async function start() {
   else if (r && r.pending === 'runsheet') { go('library'); openRunSheet(); chooseRunSheet(); }
   else go('library');
   if (r && !r.error) toast('Google Drive connected');
+  setTimeout(findKeys, 1500);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {

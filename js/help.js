@@ -59,6 +59,13 @@ export const HELP = [
     'In Play a “YouTube” button appears at the top when the current song has a link.',
     'YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back.',
   ] },
+  { title: 'Song key and transpose', items: [
+    'The app reads the chord lines of each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).',
+    'To change key: Library › Stage notes › Key. If the guess is wrong, set “Song is in” to the right key first (your choice is kept). Then pick a key in “Play in”.',
+    '“Revert to original key” puts the song back. The original PDF is never changed: new chord names are painted over the old ones on screen, in Play and in saved PDFs.',
+    'It works on chord lines (chords above the lyrics). Chords written inside lyrics, like [G], are not changed.',
+    'Drawings and text boxes stay where you put them, so check they still line up after a key change.',
+  ] },
   { title: 'Stage notes editor', items: [
     'Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.',
     'One finger or the Pencil draws. Two fingers move and zoom. “Fit page” zooms back out.',

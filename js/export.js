@@ -2,6 +2,7 @@
 import { PDFDocument, StandardFonts, rgb, LineCapStyle } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
 import { loadPdfBytes } from './pdfrender.js';
 import { bannerLayout, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
+import { songShift, targetKey, transposeChords } from './transpose.js';
 
 function hex(c) {
   const h = c.replace('#', '');
@@ -33,9 +34,20 @@ export async function exportAnnotatedPdf(song) {
   const doc = await PDFDocument.load(bytes.slice(0), { ignoreEncryption: true });
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const pages = doc.getPages();
+  const shift = songShift(song);
+  const fonts = shift ? { m: await doc.embedFont(StandardFonts.Courier), mb: await doc.embedFont(StandardFonts.CourierBold), s: await doc.embedFont(StandardFonts.Helvetica), sb: bold } : null;
   pages.forEach((page, i) => {
     const mb = page.getMediaBox();
     const W = mb.width, H = mb.height;
+    // Transposed chords: white out the old chord name and write the new one.
+    if (shift) for (const { ch, text } of transposeChords(song, i)) {
+      const font = ch.mono ? (ch.b ? fonts.mb : fonts.m) : (ch.b ? fonts.sb : fonts.s);
+      page.drawRectangle({ x: mb.x + ch.x - 1, y: mb.y + H - ch.by - ch.desc * ch.fs - 1, width: ch.w + 2, height: (ch.asc + ch.desc) * ch.fs + 2, color: rgb(1, 1, 1) });
+      let size = ch.fs;
+      const room = Math.max(ch.w, ch.room - ch.fs * 0.35), tw = font.widthOfTextAtSize(text, size);
+      if (tw > room) size *= room / tw;
+      page.drawText(safeText(font, text), { x: mb.x + ch.x, y: mb.y + H - ch.by, size, font, color: hex(ch.c || '#000000') });
+    }
     if (hasBanner(song, i)) {
       // Make the page taller and put the banner in the new strip above the music.
       const L = bannerLayout({ banner: { ...song.banner, text: safeText(bold, song.banner.text) } }, W,
