@@ -5,6 +5,7 @@ import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_CO
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid } from './db.js';
+import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, keyName, songShift } from './transpose.js';
 
 const prefs = JSON.parse(localStorage.getItem('mpt.editorPrefs') || 'null') ||
   { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true };
@@ -82,7 +83,48 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   } }, 'White outline');
   const delTextBtn = h('button', { class: 'btn small danger', onclick: () => { const tb = selTb(); if (tb) removeText(tb.id); } }, 'Delete text');
 
-  root.append(h('div', { class: 'ed-tools' },
+  // ---------- key / transpose ----------
+  const keyBody = h('div', { class: 'key-body' });
+  const keyGroup = noBanner ? null : h('div', { class: 'tool-group' }, h('h3', null, 'Key'), keyBody);
+  async function renderKey() {
+    if (!keyGroup) return;
+    keyBody.replaceChildren(h('p', { class: 'hint' }, 'Reading the chords…'));
+    if (needsAnalysis(song)) {
+      try { await analyseSong(song); await flush(); }
+      catch (e) { keyBody.replaceChildren(h('p', { class: 'hint' }, 'Could not read the chords: ' + e.message)); return; }
+    }
+    const k = song.key;
+    if (!song.chordMap.count || !k || !k.orig) {
+      keyBody.replaceChildren(h('p', { class: 'hint' }, 'No chord lines found in this song, so it can’t be transposed.'));
+      return;
+    }
+    const kv = o => o.pc + (o.minor ? 'm' : '');
+    const origSel = h('select', { class: 'text-input key-sel', 'aria-label': 'Song key' },
+      ...allKeyOptions().map(o => h('option', { value: kv(o) }, o.name)));
+    origSel.value = kv(k.orig);
+    origSel.addEventListener('change', async () => {
+      const [pc, minor] = [parseInt(origSel.value, 10), origSel.value.endsWith('m')];
+      k.orig = { pc, minor }; k.set = true; k.to = null;
+      await changed();
+    });
+    const toSel = h('select', { class: 'text-input key-sel', 'aria-label': 'Play in key' },
+      ...keyOptions(k.orig.minor).map(o => {
+        let d = ((o.pc - k.orig.pc) % 12 + 12) % 12; if (d > 6) d -= 12;
+        return h('option', { value: o.pc }, o.name + (d ? ` (${d > 0 ? '+' : ''}${d})` : ' (original)'));
+      }));
+    toSel.value = String(k.to == null ? k.orig.pc : k.to);
+    toSel.addEventListener('change', async () => { const pc = parseInt(toSel.value, 10); k.to = pc === k.orig.pc ? null : pc; await changed(); });
+    const revert = h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await changed(); } }, 'Revert to original key');
+    const hasMarks = Object.values(song.ann || {}).some(a => (a.strokes && a.strokes.length) || (a.texts && a.texts.length));
+    keyBody.replaceChildren(
+      h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Song is in'), origSel,
+        h('span', { class: 'hint' }, k.set ? '(you set this)' : '(guessed from the chords, change it if wrong)')),
+      h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Play in'), toSel, revert),
+      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up with the new chords.') : '');
+  }
+  async function changed() { await flush(); hiRes(); renderKey(); }
+
+  root.append(h('div', { class: 'ed-tools' }, keyGroup,
     noBanner ? null : h('div', { class: 'tool-group' },
       h('h3', null, 'Stage notes banner'),
       bannerText,
@@ -422,6 +464,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   ro.observe(stage);
   setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)));
   refreshTools();
+  renderKey();
 
   function cleanup() {
     ro.disconnect(); setPedalHandler(null);

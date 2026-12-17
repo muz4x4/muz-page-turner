@@ -2,6 +2,7 @@
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { db } from './db.js';
 import { drawAnnotations, bannerBand } from './annot.js';
+import { drawTransposed, songShift } from './transpose.js';
 
 const base = new URL('../vendor/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -107,7 +108,7 @@ const MAX_PIXELS = 9_000_000; // one page canvas, well under iOS limits
 
 export function renderPage(song, i, pixelWidth, opts = {}) {
   const withAnn = opts.annotations !== false;
-  const key = `${song.id}:${i}:${Math.round(pixelWidth)}:${withAnn ? (song.updatedAt || 0) : 'plain'}`;
+  const key = `${song.id}:${i}:${Math.round(pixelWidth)}:${withAnn ? (song.updatedAt || 0) : 'plain'}:t${songShift(song)}`;
   if (cache.has(key)) {
     const c = cache.get(key);
     cache.delete(key); cache.set(key, c);
@@ -129,6 +130,7 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, canvas, viewport: vp, background: '#ffffff', transform: band ? [1, 0, 0, 1, 0, band] : undefined }).promise;
+    drawTransposed(ctx, song, i, scale, band);
     if (withAnn) drawAnnotations(ctx, song, i, canvas.width, Math.floor(vp.height), { offsetY: band });
     stats.renders++;
     cache.set(key, canvas);
