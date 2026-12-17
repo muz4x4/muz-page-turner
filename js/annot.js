@@ -122,10 +122,21 @@ export function drawText(ctx, tb, W, H) {
   });
 }
 
-// Draw everything for one page. opts.skipTexts lets the editor show live text boxes instead.
+// The banner sits in its own strip ABOVE the page. Height of that strip, in the same units as W.
+let measureCtx = null;
+export function bannerBand(song, i, W) {
+  if (!hasBanner(song, i)) return 0;
+  measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+  const L = bannerLayout(song, W, (t, f) => { measureCtx.font = `700 ${f}px ${FONT_STACK}`; return measureCtx.measureText(t).width; });
+  return L.h + L.y * 2;
+}
+
+// Draw everything for one page. W,H = the PDF page area; opts.offsetY = where the page starts
+// (below the banner strip). opts.skipTexts lets the editor show live text boxes instead.
 export function drawAnnotations(ctx, song, i, W, H, opts = {}) {
   ctx.save();
-  if (hasBanner(song, i)) drawBanner(ctx, song, W);
+  if (opts.banner !== false && hasBanner(song, i)) drawBanner(ctx, song, W);
+  if (opts.offsetY) ctx.translate(0, opts.offsetY);
   const a = song.ann && song.ann[i];
   if (a) {
     for (const st of a.strokes || []) drawStroke(ctx, st, W, H);

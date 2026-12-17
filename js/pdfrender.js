@@ -1,7 +1,7 @@
 // PDF loading and rendering (PDF.js), with small caches so page turns are instant.
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { db } from './db.js';
-import { drawAnnotations } from './annot.js';
+import { drawAnnotations, bannerBand } from './annot.js';
 
 const base = new URL('../vendor/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -69,6 +69,13 @@ export function pageSize(song, i) {
   return s ? { w: s[0], h: s[1] } : { w: 595.28, h: 841.89 };
 }
 
+// Page plus the banner strip above it (what Play shows).
+export function composedSize(song, i) {
+  const p = pageSize(song, i);
+  const band = bannerBand(song, i, p.w);
+  return { w: p.w, h: p.h + band, band };
+}
+
 // Rendered-canvas cache: key = songId:page:pixelWidth:annVersion
 const cache = new Map();
 const MAX_CACHE = 10;
@@ -92,14 +99,15 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
     let scale = pixelWidth / vp1.width;
     if (vp1.width * vp1.height * scale * scale > MAX_PIXELS) scale = Math.sqrt(MAX_PIXELS / (vp1.width * vp1.height));
     const vp = page.getViewport({ scale });
+    const band = withAnn ? Math.round(bannerBand(song, i, vp1.width) * scale) : 0;
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(vp.width);
-    canvas.height = Math.floor(vp.height);
+    canvas.height = Math.floor(vp.height) + band;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, canvas, viewport: vp, background: '#ffffff' }).promise;
-    if (withAnn) drawAnnotations(ctx, song, i, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, canvas, viewport: vp, background: '#ffffff', transform: band ? [1, 0, 0, 1, 0, band] : undefined }).promise;
+    if (withAnn) drawAnnotations(ctx, song, i, canvas.width, Math.floor(vp.height), { offsetY: band });
     cache.set(key, canvas);
     while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
     return canvas;

@@ -175,7 +175,10 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .pageinfo { color: var(--muted); font-size: 15px; min-width: 96px; text-align: center; }
 .ed-stage { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .page-wrap { position: relative; background: #fff; box-shadow: 0 6px 30px rgba(0,0,0,.45); }
-.page-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.page-area { position: absolute; left: 0; right: 0; }
+.page-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.page-wrap .banner-cv { position: absolute; left: 0; top: 0; width: 100%; display: block; }
+.ed-stage { touch-action: none; }
 .page-wrap .ann { touch-action: none; }
 .page-wrap.mode-draw .ann, .page-wrap.mode-erase .ann, .page-wrap.mode-text .ann { cursor: crosshair; }
 .tbox {
@@ -273,3 +276,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 }
 .play-bar .btn.play-exit { min-height: 44px; min-width: 96px; padding: 0 16px; font-size: 17px; font-weight: 700; color: #fff; background: rgba(255,255,255,.2); border: 1.5px solid rgba(255,255,255,.45); border-radius: 12px; }
 .play-bar .btn.play-exit svg { width: 18px; height: 18px; }
+@media (max-width: 1000px) {
+  #backupBtn .lbl { display: none; }
+  #backupBtn { padding: 0 12px; }
+}

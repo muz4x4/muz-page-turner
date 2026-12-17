@@ -1,7 +1,7 @@
 // Stage-notes editor: banner, finger/Pencil drawing, movable transparent text boxes.
 import { h, icon, confirmBox } from './ui.js';
 import { renderPage, pageSize } from './pdfrender.js';
-import { drawAnnotations, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
+import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid } from './db.js';
@@ -12,7 +12,10 @@ const savePrefs = () => localStorage.setItem('mpt.editorPrefs', JSON.stringify(p
 
 export function openEditor(container, song, { onDone }) {
   let pi = 0;
-  let disp = { w: 0, h: 0 };
+  let disp = { w: 0, h: 0 };   // the PDF page area on screen (CSS px, before zoom)
+  let bandPx = 0;              // banner strip above the page (CSS px)
+  let zoom = { z: 1, x: 0, y: 0 };
+  let gesture = null, gestureHappened = false;
   let selected = null;     // selected text box id
   let penSeen = false;
   const undo = [];
@@ -27,29 +30,35 @@ export function openEditor(container, song, { onDone }) {
   const root = h('div', { class: 'ed' });
   const titleEl = h('h1', null, song.name);
   const pageInfo = h('span', { class: 'pageinfo' });
+  const fitBtn = h('button', { class: 'btn', onclick: () => { setZoom(1, 0, 0); hiRes(); } }, 'Fit page');
   const prevBtn = h('button', { class: 'btn icon', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, icon('left'));
   const nextBtn = h('button', { class: 'btn icon', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, icon('right'));
   const doneBtn = h('button', { class: 'btn primary', onclick: done }, 'Done');
-  root.append(h('div', { class: 'ed-head' }, titleEl, prevBtn, pageInfo, nextBtn, doneBtn));
+  root.append(h('div', { class: 'ed-head' }, titleEl, fitBtn, prevBtn, pageInfo, nextBtn, doneBtn));
 
   const stage = h('div', { class: 'ed-stage' });
   const wrap = h('div', { class: 'page-wrap' });
+  const bannerCanvas = h('canvas', { class: 'banner-cv', 'aria-label': 'Stage notes banner' });
+  const area = h('div', { class: 'page-area' });
   const pdfCanvas = h('canvas', { 'aria-label': 'Song page' });
   const annCanvas = h('canvas', { class: 'ann', 'aria-label': 'Drawing layer' });
   const textLayer = h('div', { style: { position: 'absolute', inset: 0, pointerEvents: 'none' } });
-  wrap.append(pdfCanvas, annCanvas, textLayer);
+  area.append(pdfCanvas, annCanvas, textLayer);
+  wrap.append(bannerCanvas, area);
   stage.append(wrap);
   root.append(stage);
 
   // ---------- tools ----------
   const bannerText = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. INTRO: 4 bars drums, then riff x2', rows: 2 });
   bannerText.value = song.banner.text || '';
-  bannerText.addEventListener('input', () => { song.banner.text = bannerText.value; redrawAnn(); save(); });
+  let refitT = null;
+  const refit = () => { clearTimeout(refitT); refitT = setTimeout(fit, 120); };
+  bannerText.addEventListener('input', () => { song.banner.text = bannerText.value; refit(); save(); });
   const bannerSw = BANNER_COLORS.map(c => h('button', { class: 'swatch', style: { background: c }, 'aria-label': 'Banner colour ' + c,
-    onclick: () => { song.banner.color = c; redrawAnn(); save(); refreshTools(); } }));
-  const bannerSizes = ['s', 'm', 'l'].map(sz => h('button', { class: 'btn', onclick: () => { song.banner.size = sz; redrawAnn(); save(); refreshTools(); } },
+    onclick: () => { song.banner.color = c; fit(); save(); refreshTools(); } }));
+  const bannerSizes = ['s', 'm', 'l'].map(sz => h('button', { class: 'btn', onclick: () => { song.banner.size = sz; fit(); save(); refreshTools(); } },
     { s: 'Small', m: 'Medium', l: 'Large' }[sz]));
-  const allPagesBtn = h('button', { class: 'btn', onclick: () => { song.banner.allPages = !song.banner.allPages; redrawAnn(); save(); refreshTools(); } });
+  const allPagesBtn = h('button', { class: 'btn', onclick: () => { song.banner.allPages = !song.banner.allPages; fit(); save(); refreshTools(); } });
 
   const modeBtns = ['draw', 'text', 'erase'].map(m => h('button', { class: 'btn', onclick: () => setMode(m) }, { draw: 'Draw', text: 'Text', erase: 'Erase' }[m]));
   const undoBtn = h('button', { class: 'btn', onclick: doUndo }, 'Undo');
@@ -104,6 +113,7 @@ export function openEditor(container, song, { onDone }) {
     delTextBtn.disabled = !tb;
     undoBtn.disabled = !undo.length;
     wrap.className = 'page-wrap mode-' + prefs.mode;
+    fitBtn.disabled = zoom.z === 1;
     prevBtn.disabled = pi === 0;
     nextBtn.disabled = pi >= song.pageCount - 1;
     pageInfo.textContent = `Page ${pi + 1} of ${song.pageCount}`;
@@ -120,27 +130,112 @@ export function openEditor(container, song, { onDone }) {
     const r = stage.getBoundingClientRect();
     if (r.width < 10 || r.height < 10) return;
     const { w: pw, h: ph } = pageSize(song, pi);
-    const scale = Math.min(r.width / pw, r.height / ph);
+    const band = bannerBand(song, pi, pw);
+    const scale = Math.min(r.width / pw, r.height / (ph + band));
     disp = { w: Math.floor(pw * scale), h: Math.floor(ph * scale) };
+    bandPx = Math.round(band * scale);
     wrap.style.width = disp.w + 'px';
-    wrap.style.height = disp.h + 'px';
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    annCanvas.width = Math.round(disp.w * dpr);
-    annCanvas.height = Math.round(disp.h * dpr);
-    redrawAnn();
+    wrap.style.height = (disp.h + bandPx) + 'px';
+    area.style.top = bandPx + 'px';
+    area.style.height = disp.h + 'px';
+    bannerCanvas.style.height = bandPx + 'px';
+    bannerCanvas.hidden = !bandPx;
+    applyZoom();
     renderTexts();
+    hiRes();
+  }
+
+  // Draw the page, drawings and banner sharp at the current zoom.
+  function hiRes() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    let res = dpr * zoom.z;
+    const maxRes = Math.sqrt(15e6 / Math.max(1, disp.w * (disp.h + bandPx)));
+    res = Math.min(res, maxRes);
+    annCanvas.width = Math.round(disp.w * res);
+    annCanvas.height = Math.round(disp.h * res);
+    redrawAnn();
+    redrawBanner(res);
     const my = ++renderToken;
-    renderPage(song, pi, disp.w * dpr, { annotations: false }).then(c => {
+    renderPage(song, pi, disp.w * res, { annotations: false }).then(c => {
       if (my !== renderToken) return;
       pdfCanvas.width = c.width; pdfCanvas.height = c.height;
       pdfCanvas.getContext('2d').drawImage(c, 0, 0);
     }).catch(e => console.error(e));
   }
 
+  function redrawBanner(res) {
+    if (!bandPx) return;
+    bannerCanvas.width = Math.round(disp.w * res);
+    bannerCanvas.height = Math.round(bandPx * res);
+    const ctx = bannerCanvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, bannerCanvas.width, bannerCanvas.height);
+    drawBanner(ctx, song, bannerCanvas.width);
+  }
+
+  // ---------- pinch zoom (two fingers zoom and pan, one finger draws) ----------
+  function applyZoom() {
+    wrap.style.transformOrigin = '0 0';
+    wrap.style.transform = zoom.z === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})`;
+    fitBtn.disabled = zoom.z === 1;
+  }
+  function setZoom(z, x, y) {
+    z = Math.min(5, Math.max(1, z));
+    if (z <= 1.001) { z = 1; x = 0; y = 0; }
+    zoom = { z, x, y };
+    applyZoom();
+  }
+  const touches = new Map();
+  let hiResT = null;
+  const pt = e => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  stage.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    if (!touches.size) gestureHappened = false;
+    touches.set(e.pointerId, pt(e));
+    if (touches.size === 2) {
+      gestureHappened = true;
+      cancelStroke();
+      const [a, b] = [...touches.values()];
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const o = { x: wrap.offsetLeft, y: wrap.offsetTop };
+      gesture = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: zoom.z,
+        px: (m.x - o.x - zoom.x) / zoom.z, py: (m.y - o.y - zoom.y) / zoom.z, o };
+      e.stopPropagation();
+    }
+  }, true);
+  stage.addEventListener('pointermove', e => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, pt(e));
+    if (!gesture || touches.size < 2) { if (gesture) e.stopPropagation(); return; }
+    e.stopPropagation(); e.preventDefault();
+    const [a, b] = [...touches.values()];
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const z = Math.min(5, Math.max(1, gesture.z0 * Math.hypot(a.x - b.x, a.y - b.y) / gesture.d0));
+    setZoom(z, m.x - gesture.o.x - gesture.px * z, m.y - gesture.o.y - gesture.py * z);
+  }, true);
+  const touchEnd = e => {
+    if (!touches.has(e.pointerId)) return;
+    touches.delete(e.pointerId);
+    if (gesture || gestureHappened) e.stopPropagation();
+    if (gesture && touches.size < 2) {
+      gesture = null;
+      clearTimeout(hiResT); hiResT = setTimeout(hiRes, 200);
+    }
+  };
+  stage.addEventListener('pointerup', touchEnd, true);
+  stage.addEventListener('pointercancel', touchEnd, true);
+
+  function cancelStroke() {
+    if (!cur) return;
+    if (!cur.erase || !cur.hit) undo.pop();
+    cur = null;
+    redrawAnn();
+  }
+
   function redrawAnn() {
     const ctx = annCanvas.getContext('2d');
     ctx.clearRect(0, 0, annCanvas.width, annCanvas.height);
-    drawAnnotations(ctx, song, pi, annCanvas.width, annCanvas.height, { skipTexts: true });
+    drawAnnotations(ctx, song, pi, annCanvas.width, annCanvas.height, { skipTexts: true, banner: false });
   }
 
   // ---------- text boxes ----------
@@ -176,8 +271,8 @@ export function openEditor(container, song, { onDone }) {
       snapshot();
       const sx = e.clientX, sy = e.clientY, ox = tb.x, oy = tb.y;
       const move = ev => {
-        tb.x = Math.min(0.98, Math.max(0, ox + (ev.clientX - sx) / disp.w));
-        tb.y = Math.min(0.98, Math.max(0, oy + (ev.clientY - sy) / disp.h));
+        tb.x = Math.min(0.98, Math.max(0, ox + (ev.clientX - sx) / (disp.w * zoom.z)));
+        tb.y = Math.min(0.98, Math.max(0, oy + (ev.clientY - sy) / (disp.h * zoom.z)));
         el.style.left = (tb.x * disp.w - 4) + 'px';
         el.style.top = (tb.y * disp.h - 2) + 'px';
       };
@@ -225,16 +320,19 @@ export function openEditor(container, song, { onDone }) {
 
   // ---------- drawing / erasing / placing text ----------
   let cur = null;
+  let textDown = null;
+  annCanvas.addEventListener('pointerup', e => {
+    const d = textDown; textDown = null;
+    if (!d || d.id !== e.pointerId || prefs.mode !== 'text' || gestureHappened) return;
+    if (Math.hypot(e.clientX - d.cx, e.clientY - d.cy) > 12) return;
+    if (selected) { document.activeElement && document.activeElement.blur(); select(null); return; }
+    addText(d.x, d.y);
+  });
   annCanvas.addEventListener('pointerdown', e => {
     if (e.pointerType === 'pen') penSeen = true;
     const r = annCanvas.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    if (prefs.mode === 'text') {
-      if (selected) { document.activeElement && document.activeElement.blur(); select(null); return; }
-      addText(x, y);
-      e.preventDefault();
-      return;
-    }
+    if (prefs.mode === 'text') { textDown = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x, y }; e.preventDefault(); return; }
     if (penSeen && e.pointerType === 'touch') return; // palm rejection once the Pencil is in use
     e.preventDefault();
     annCanvas.setPointerCapture(e.pointerId);
@@ -274,7 +372,7 @@ export function openEditor(container, song, { onDone }) {
     const before = a.strokes.length;
     a.strokes = a.strokes.filter(st => {
       for (let k = 0; k < st.p.length; k += 2) {
-        if (Math.hypot((st.p[k] - x) * disp.w, (st.p[k + 1] - y) * disp.h) < rad + st.w * disp.w / 2) return false;
+        if (Math.hypot((st.p[k] - x) * disp.w, (st.p[k + 1] - y) * disp.h) < rad / zoom.z + st.w * disp.w / 2) return false;
       }
       return true;
     });
@@ -305,6 +403,7 @@ export function openEditor(container, song, { onDone }) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     selected = null;
     pi = n;
+    zoom = { z: 1, x: 0, y: 0 };
     fit(); refreshTools();
   }
 

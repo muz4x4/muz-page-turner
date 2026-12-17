@@ -34,28 +34,37 @@ export async function exportAnnotatedPdf(song) {
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const pages = doc.getPages();
   pages.forEach((page, i) => {
-    const { width: W, height: H } = page.getSize();
+    const mb = page.getMediaBox();
+    const W = mb.width, H = mb.height;
     if (hasBanner(song, i)) {
+      // Make the page taller and put the banner in the new strip above the music.
       const L = bannerLayout({ banner: { ...song.banner, text: safeText(bold, song.banner.text) } }, W,
         (t, f) => bold.widthOfTextAtSize(t, f));
-      page.drawRectangle({ x: L.x, y: H - L.y - L.h, width: L.w, height: L.h, color: hex(L.color) });
+      const band = L.h + L.y * 2;
+      page.setMediaBox(mb.x, mb.y, W, H + band);
+      page.setCropBox(mb.x, mb.y, W, H + band);
+      page.setTrimBox(mb.x, mb.y, W, H + band);
+      page.setBleedBox(mb.x, mb.y, W, H + band);
+      page.drawRectangle({ x: mb.x, y: mb.y + H, width: W, height: band, color: rgb(1, 1, 1) });
+      const top = mb.y + H + band;
+      page.drawRectangle({ x: mb.x + L.x, y: top - L.y - L.h, width: L.w, height: L.h, color: hex(L.color) });
       L.lines.forEach((line, k) => {
-        page.drawText(line, { x: L.x + L.padX, y: H - (L.y + L.padY + L.lineH * k + L.font * 0.95), size: L.font, font: bold, color: hex(inkOn(L.color)) });
+        page.drawText(line, { x: mb.x + L.x + L.padX, y: top - (L.y + L.padY + L.lineH * k + L.font * 0.95), size: L.font, font: bold, color: hex(inkOn(L.color)) });
       });
     }
     const a = song.ann && song.ann[i];
     if (!a) return;
     for (const st of a.strokes || []) {
       if (!st.p || st.p.length < 2) continue;
-      page.drawSvgPath(strokePath(st.p, W, H), { x: 0, y: H, borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round });
+      page.drawSvgPath(strokePath(st.p, W, H), { x: mb.x, y: mb.y + H, borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round });
     }
     for (const tb of a.texts || []) {
       const size = (tb.s || TEXT_SIZES.m) * W;
       const lines = safeText(bold, String(tb.t || '')).split('\n');
       lines.forEach((line, k) => {
-        const x = tb.x * W;
+        const x = mb.x + tb.x * W;
         // canvas draws with textBaseline 'top'; PDF text sits on the baseline
-        const y = H - (tb.y * H + k * size * 1.15) - size * 0.8;
+        const y = mb.y + H - (tb.y * H + k * size * 1.15) - size * 0.8;
         if (tb.halo !== false) {
           const o = size * 0.07;
           for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o], [o, o], [-o, -o], [o, -o], [-o, o]]) {

@@ -2,7 +2,7 @@
 //  Portrait: whole page fits the screen.
 //  Landscape: page at full width; first press shows the bottom half, next press the next page.
 import { h, icon, modal } from './ui.js';
-import { renderPage, pageSize } from './pdfrender.js';
+import { renderPage, composedSize } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById } from './store.js';
 
@@ -134,7 +134,7 @@ async function wakeLock() {
 function layout(song, pi) {
   const r = P.stage.getBoundingClientRect();
   const sw = r.width, sh = r.height;
-  const { w: pw, h: ph } = pageSize(song, pi);
+  const { w: pw, h: ph } = composedSize(song, pi);
   const landscape = sw > sh * 1.05;
   let scale = landscape ? sw / pw : Math.min(sw / pw, sh / ph);
   const dw = pw * scale, dh = ph * scale;
