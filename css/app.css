@@ -154,6 +154,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .sl-cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; flex: 1; min-height: 0; }
 .sl-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .sl-col .list { flex: 1; }
+.sl-col .search { flex: none; }
 .handle { width: 32px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--muted); touch-action: none; flex: none; cursor: grab; }
 .handle svg { width: 16px; height: 16px; }
 .sl-row .nm { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
