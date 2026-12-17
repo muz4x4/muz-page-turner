@@ -228,7 +228,7 @@ async function show(animate) {
   if (isVideoSong(song)) {
     P.pi = 0; P.hi = 0;
     updateBar(null);
-    const auto = !!P.autoStart; P.autoStart = false;
+    const auto = !!P.autoStart || !!(P.vid && P.vid.isPlaying()); P.autoStart = false;   // keep playing when skipping from a playing video
     showVideoSong(auto);
     prefetch(Math.min(window.devicePixelRatio || 1, 2));
     return;

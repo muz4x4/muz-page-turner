@@ -465,6 +465,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     banner.style.background = b.color || '#f5a623';
   }
   function load(song, autoplay) {
+    if (V.song && V.ready && V.song.id === song.id) { showBanner(); return; }   // same song: leave it as it is
     if (V.song && V.ready) { try { setPos(V.song.youtube, V.player.getCurrentTime()); } catch {} }
     V.song = song; V.lastSaved = 0;
     showBanner(); showRate();
@@ -502,5 +503,6 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     clearInterval(V.timer); window.removeEventListener('blur', keep);
     try { V.player && V.player.destroy(); } catch {}
   }
-  return { el, load, destroy, refreshBanner: () => V.song && showBanner() };
+  const isPlaying = () => { try { const st = V.ready && V.player.getPlayerState(); return st === 1 || st === 3; } catch { return false; } };
+  return { el, load, destroy, isPlaying, refreshBanner: () => V.song && showBanner() };
 }
