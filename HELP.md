@@ -46,10 +46,18 @@ The same help is in the app: tap **Help** at the bottom right.
 4. Tap the song title to jump to another song in the set. “Buttons” hides or shows Back / Next.
 5. Exit is the big button at the top left.
 
+## Gigs
+
+1. A gig (e.g. “Royal Hotel”, with a date) holds its own sets and its own Run Sheet. “Basic Set” is your base gig: it can’t be deleted.
+2. Setlists › “Change gig” shows all gigs. “+ New gig” copies Basic Set (its sets and Run Sheet), then change a few songs for the venue. ⋯ on a gig: Rename or change date, Duplicate, Archive, Delete.
+3. On stage: Play › check the gig at the top (Change gig if needed) › pick the set. The Run Sheet button shows that gig’s Run Sheet.
+4. Songs are shared: a song’s stage notes, key and YouTube link are the same in every gig.
+5. Backups include every gig, its sets and its Run Sheet.
+
 ## Run Sheet
 
 1. Tap “Run Sheet” at the top of the main screen to show or hide it. The first time, tap “Choose the Run Sheet file”: it lists the Play Lists folder in The Pints (or type to search all of The Pints). Tap “Use as Run Sheet”. It is converted to PDF like the songs.
-2. There is only one Run Sheet. Choosing a new file (the ⋯ button on its title bar) replaces it and the writing on it.
+2. Each gig has its own Run Sheet. Choosing a new file (the ⋯ button on its title bar) replaces that gig’s Run Sheet and the writing on it.
 3. Move it by dragging its title bar. Resize it by dragging the amber corner. Zoom with two fingers or the − and + buttons; drag with one finger to look around.
 4. Its place, size and zoom are remembered, separately for portrait and landscape.
 5. It stays on top of everything. If it is open when you start Play, it stays open until you tap Close. The pedal still turns the song pages.

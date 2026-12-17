@@ -39,9 +39,16 @@ export const HELP = [
     'Tap the song title to jump to another song in the set. “Buttons” hides or shows Back / Next.',
     'Exit is the big button at the top left.',
   ] },
+  { title: 'Gigs', items: [
+    'A gig (e.g. “Royal Hotel”, with a date) holds its own sets and its own Run Sheet. “Basic Set” is your base gig: it can’t be deleted.',
+    'Setlists › “Change gig” shows all gigs. “+ New gig” copies Basic Set (its sets and Run Sheet), then change a few songs for the venue. ⋯ on a gig: Rename or change date, Duplicate, Archive, Delete.',
+    'On stage: Play › check the gig at the top (Change gig if needed) › pick the set. The Run Sheet button shows that gig’s Run Sheet.',
+    'Songs are shared: a song’s stage notes, key and YouTube link are the same in every gig.',
+    'Backups include every gig, its sets and its Run Sheet.',
+  ] },
   { title: 'Run Sheet', items: [
     'Tap “Run Sheet” at the top of the main screen to show or hide it. The first time, tap “Choose the Run Sheet file”: it lists the Play Lists folder in The Pints (or type to search all of The Pints). Tap “Use as Run Sheet”. It is converted to PDF like the songs.',
-    'There is only one Run Sheet. Choosing a new file (the ⋯ button on its title bar) replaces it and the writing on it.',
+    'Each gig has its own Run Sheet. Choosing a new file (the ⋯ button on its title bar) replaces that gig’s Run Sheet and the writing on it.',
     'Move it by dragging its title bar. Resize it by dragging the amber corner. Zoom with two fingers or the − and + buttons; drag with one finger to look around.',
     'Its place, size and zoom are remembered, separately for portrait and landscape.',
     'It stays on top of everything. If it is open when you start Play, it stays open until you tap Close. The pedal still turns the song pages.',

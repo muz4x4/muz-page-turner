@@ -194,12 +194,13 @@ export function refreshRunSheet() {
   if (!W) return;
   const rs = state.runsheet;
   const playing = updateRunSheetButtons();
+  W.title.textContent = state.gig ? `Run Sheet · ${state.gig.name}` : 'Run Sheet';
   for (const c of W.canvases) releaseIfUncached(c);
   W.canvases = [];
   W.pages.replaceChildren();
   if (!rs) {
     W.pages.append(h('div', { class: 'rs-empty' },
-      h('p', null, 'No Run Sheet yet.'),
+      h('p', null, 'This gig has no Run Sheet yet.'),
       playing ? h('p', null, 'Exit Play to choose one.') :
         h('button', { class: 'btn primary', onclick: () => hooks.onChoose && hooks.onChoose() }, 'Choose the Run Sheet file')));
     W.pages.style.width = '';

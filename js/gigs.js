@@ -1,0 +1,98 @@
+// Gig picker: choose, add, duplicate, rename, archive and delete gigs.
+// The base gig ("Basic Set") is the master: it can be renamed but never deleted or archived.
+import { h, icon, toast, modal, confirmBox } from './ui.js';
+import { state, setCurrentGig, saveGig, duplicateGig, deleteGig } from './store.js';
+
+export function gigLabel(g) {
+  if (!g) return '';
+  const d = g.date ? new Date(g.date + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  return d ? `${g.name} · ${d}` : g.name;
+}
+
+// The "Gig: …  Change" strip shown above the sets.
+export function gigBar(onChange) {
+  const g = state.gig;
+  return h('div', { class: 'gig-bar' },
+    h('span', { class: 'lbl' }, 'Gig'),
+    h('button', { class: 'gig-name', onclick: () => openGigPicker(onChange), 'aria-label': 'Change gig' },
+      h('b', null, g ? g.name : '—'), g && g.date ? h('span', { class: 'sub' }, gigLabel(g).split(' · ')[1]) : null,
+      g && g.base ? h('span', { class: 'chip' }, 'Base') : null),
+    h('button', { class: 'btn', onclick: () => openGigPicker(onChange) }, 'Change gig'));
+}
+
+function gigForm(title, { name = '', date = '' } = {}, okLabel = 'Save') {
+  return new Promise(resolve => {
+    let done = false;
+    modal((box, close) => {
+      const nameIn = h('input', { class: 'text-input', value: name, placeholder: 'e.g. Royal Hotel', 'aria-label': 'Gig name' });
+      const dateIn = h('input', { class: 'text-input', type: 'date', value: date, 'aria-label': 'Gig date' });
+      const ok = () => { const n = nameIn.value.trim(); if (!n) { nameIn.focus(); return; } done = true; resolve({ name: n, date: dateIn.value }); close(); };
+      nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, title)),
+        h('label', { class: 'field' }, h('span', null, 'Name (venue)'), nameIn),
+        h('label', { class: 'field' }, h('span', null, 'Date (optional)'), dateIn),
+        h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
+          h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: ok }, okLabel)));
+      setTimeout(() => nameIn.focus(), 50);
+    }, { onClose: () => { if (!done) resolve(null); } });
+  });
+}
+
+export function openGigPicker(onChange) {
+  let showArchived = false;
+  modal((box, close) => {
+    const list = h('div', { class: 'list gig-list' });
+    const pick = g => { setCurrentGig(g.id); close(); onChange && onChange(); toast(`Gig: ${g.name}`); };
+    const newFrom = async from => {
+      const f = await gigForm(`New gig (copy of “${from.name}”)`, {}, 'Create');
+      if (!f) return;
+      const g = await duplicateGig(from, f.name, f.date);
+      pick(g);
+    };
+    const menu = g => modal((mb, mclose) => {
+      mb.append(h('div', { class: 'modal-head' }, h('h2', null, g.name), h('button', { class: 'btn', onclick: mclose }, 'Close')),
+        h('div', { class: 'menu-list' },
+          h('button', { class: 'btn', onclick: async () => {
+            mclose();
+            const f = await gigForm('Rename gig', { name: g.name, date: g.date });
+            if (f) { g.name = f.name; g.date = f.date; await saveGig(g); fill(); onChange && onChange(); }
+          } }, icon('pencil'), 'Rename or change date'),
+          h('button', { class: 'btn', onclick: () => { mclose(); newFrom(g); } }, icon('plus'), 'Duplicate (new gig from this one)'),
+          g.base ? null : h('button', { class: 'btn', onclick: async () => {
+            mclose(); g.archived = !g.archived; await saveGig(g);
+            if (g.archived && state.gig === g) { const b = state.gigs.find(x => x.base); setCurrentGig(b.id); onChange && onChange(); }
+            fill(); toast(g.archived ? 'Gig archived' : 'Gig back in the list');
+          } }, g.archived ? 'Unarchive' : 'Archive (hide from the list)'),
+          g.base ? h('p', { class: 'hint' }, 'This is your base gig. It can’t be deleted.') : h('button', { class: 'btn danger', onclick: async () => {
+            mclose();
+            if (!await confirmBox('Delete this gig?', `“${g.name}”, its sets and its Run Sheet will be removed. Songs stay in your library.`, 'Delete gig', true)) return;
+            const wasCurrent = state.gig === g;
+            await deleteGig(g);
+            if (wasCurrent) { setCurrentGig(state.gigs.find(x => x.base).id); onChange && onChange(); }
+            fill(); toast('Gig deleted');
+          } }, icon('x'), 'Delete gig')));
+    });
+    const fill = () => {
+      list.replaceChildren();
+      const cur = state.gig;
+      const archived = state.gigs.filter(g => g.archived);
+      for (const g of state.gigs.filter(g => showArchived || !g.archived)) {
+        const sets = state.allSetlists.filter(s => s.gigId === g.id).length;
+        list.append(h('div', { class: 'row gig-row' + (g === cur ? ' on' : '') + (g.archived ? ' archived' : ''), onclick: e => { if (!e.target.closest('button')) pick(g); } },
+          h('button', { class: 'nm nm-play', onclick: () => pick(g) }, gigLabel(g)),
+          g.base ? h('span', { class: 'chip' }, 'Base') : null,
+          g.archived ? h('span', { class: 'chip' }, 'Archived') : null,
+          h('span', { class: 'sub' }, `${sets} set${sets === 1 ? '' : 's'}${g.runsheetId ? ' · Run Sheet' : ''}`),
+          h('button', { class: 'btn icon', 'aria-label': 'More for ' + g.name, onclick: () => menu(g) }, icon('more'))));
+      }
+      if (archived.length) list.append(h('button', { class: 'btn small', style: { margin: '10px' }, onclick: () => { showArchived = !showArchived; fill(); } },
+        showArchived ? 'Hide archived gigs' : `Show archived gigs (${archived.length})`));
+    };
+    const base = state.gigs.find(g => g.base);
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Gigs'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, 'Each gig has its own sets and Run Sheet. Songs, notes, keys and YouTube links are shared by every gig.'),
+      h('div', null, h('button', { class: 'btn primary', onclick: () => newFrom(base) }, '+ New gig from “' + base.name + '”')),
+      list);
+    fill();
+  });
+}
