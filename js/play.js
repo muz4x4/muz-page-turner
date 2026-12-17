@@ -72,13 +72,28 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     P.dotEl.classList.add('seen', 'flash');
     setTimeout(() => P && P.dotEl.classList.remove('flash'), 180);
   });
-  P.onResize = () => { if (P) show(false); };
-  window.addEventListener('resize', P.onResize);
+  // Rotation: iPadOS fires a burst of size changes. Rescale the current page at once (CSS only),
+  // then re-render once the size has settled, so nothing can feed back into another resize.
+  P.lastSize = '';
+  P.onResize = () => {
+    if (!P) return;
+    const r = P.stage.getBoundingClientRect();
+    const size = Math.round(r.width) + 'x' + Math.round(r.height);
+    if (size === P.lastSize || r.width < 50 || r.height < 50) return;
+    P.lastSize = size;
+    if (P.canvas) place(P.canvas, layout(P.songs[P.si], P.pi), false);
+    clearTimeout(P.resizeTimer);
+    P.resizeTimer = setTimeout(() => { if (P) show(false); }, 250);
+  };
+  P.ro = new ResizeObserver(P.onResize);
+  P.ro.observe(stage);
+  window.addEventListener('orientationchange', P.onResize);
   P.onVis = () => { if (document.visibilityState === 'visible') wakeLock(); };
   document.addEventListener('visibilitychange', P.onVis);
 
   enterFullscreen();
   wakeLock();
+  P.lastSize = Math.round(stage.getBoundingClientRect().width) + 'x' + Math.round(stage.getBoundingClientRect().height);
   show(false);
   showZones(1800);
   flash(`1/${songs.length} · ${songs[P.si].name}`);
@@ -87,7 +102,9 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
 function exit() {
   if (!P) return;
   const { onExit } = P;
-  window.removeEventListener('resize', P.onResize);
+  P.ro.disconnect();
+  clearTimeout(P.resizeTimer);
+  window.removeEventListener('orientationchange', P.onResize);
   document.removeEventListener('visibilitychange', P.onVis);
   P.unseen();
   if (P.lock) P.lock.release().catch(() => {});

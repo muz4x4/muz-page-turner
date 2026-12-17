@@ -11,7 +11,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 let swReg = null;
 document.getElementById('appVer').textContent = 'v' + APP_VERSION;
 const headerUpdateBtn = document.getElementById('updateBtn');

@@ -204,14 +204,15 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .banner-text { min-height: 64px; resize: none; }
 
 /* ---------- play ---------- */
-.play { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; }
+.play { position: fixed; inset: 0; overflow: hidden; background: #000; z-index: 50; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; }
 .play-bar { display: flex; align-items: center; gap: 10px; padding: calc(4px + var(--sat)) calc(10px + var(--sar)) 4px calc(10px + var(--sal)); background: #1b1c1f; color: #fff; min-height: 44px; font-size: 15px; flex: none; }
 .play-bar .pos { color: var(--amber); font-weight: 700; }
 .play-bar .title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; padding: 6px 4px; text-align: left; min-width: 0; }
 .play-bar .pg { color: var(--muted); white-space: nowrap; }
 .play-bar .next-up { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; min-width: 0; }
 .play-bar .btn { min-height: 36px; font-size: 13px; padding: 0 10px; }
-.play-stage { position: relative; flex: 1; overflow: hidden; background: #2a2b2e; }
+.play-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; contain: strict; background: #2a2b2e; }
+.play-btn { transition: none; -webkit-tap-highlight-color: transparent; }
 .play-stage canvas { position: absolute; left: 50%; top: 0; transform-origin: 0 0; background: #fff; }
 .play-stage canvas.anim { transition: transform .22s ease-out; }
 .zone-hint { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 2fr; pointer-events: none; transition: opacity .6s; }
