@@ -14,7 +14,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.6.3';
+export const APP_VERSION = '1.6.4';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -247,7 +247,7 @@ function chooseRunSheet() {
   const rs = state.runsheet;
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Run Sheet file'), h('button', { class: 'btn', onclick: close }, 'Close')),
-      h('p', { class: 'hint' }, rs ? `Now showing: ${rs.name}. Choosing a new file replaces it.` : 'Pick the Run Sheet .docx from The Pints. It is converted to PDF like the songs. The Pints is only read, never changed.'));
+      h('p', { class: 'hint' }, rs ? `Now showing: ${rs.name}. Choosing a new file replaces it.` : 'Pick the Run Sheet from the Play Lists folder in The Pints. It is converted to PDF like the songs. The Pints is only read, never changed.'));
     const pints = h('div', { class: 'card' });
     box.append(pints);
     if (!drive.isConfigured()) {
@@ -256,15 +256,20 @@ function chooseRunSheet() {
       pints.append(h('p', null, 'Connect Google Drive to search The Pints.'),
         h('div', null, h('button', { class: 'btn primary', onclick: () => drive.signIn('runsheet') }, 'Connect Google Drive')));
     } else {
-      const input = h('input', { type: 'search', placeholder: 'Search The Pints (e.g. run sheet)', value: 'run', 'aria-label': 'Search The Pints' });
+      const input = h('input', { type: 'search', placeholder: 'Or search all of The Pints', value: '', 'aria-label': 'Search The Pints' });
       const status = h('p', { class: 'hint' });
       const results = h('div', { class: 'list', style: { maxHeight: '40vh' } });
       let t = null, busy = false;
       const run = async () => {
         status.className = 'hint'; status.textContent = 'Searching…';
         try {
-          const found = await drive.searchPints(input.value);
-          status.textContent = `${found.length} file${found.length === 1 ? '' : 's'}`;
+          // Empty search box: list the "Play Lists" folder. Typing searches all of The Pints.
+          let found, where = '';
+          const term = input.value.trim();
+          const pl = term ? null : await drive.listPlaylists();
+          if (pl) { found = pl.files; where = ` in the ${pl.folder} folder`; }
+          else found = await drive.searchPints(term);
+          status.textContent = `${found.length} file${found.length === 1 ? '' : 's'}${where}`;
           results.replaceChildren(...found.map(f => {
             const btn = h('button', { class: 'btn primary small', onclick: async () => {
               if (busy) return; busy = true;
@@ -285,7 +290,7 @@ function chooseRunSheet() {
       };
       input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 450); });
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); run(); } });
-      pints.append(h('h3', { style: { margin: 0 } }, `From ${drive.getPintsName()}`), h('label', { class: 'search' }, icon('search'), input), status, results);
+      pints.append(h('h3', { style: { margin: 0 } }, `Pick from ${drive.getPintsName()}`), h('label', { class: 'search' }, icon('search'), input), status, results);
       run();
     }
     const more = h('div', { class: 'menu-list' },
