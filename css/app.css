@@ -35,8 +35,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 
+/* Pinned to the screen edges instead of 100dvh: after a rotation iPadOS can report a stale
+   viewport height, which pushed the bottom tab bar off screen. */
 #app {
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
   display: grid;
   grid-template-rows: auto 1fr auto;
   padding-left: var(--sal);

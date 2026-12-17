@@ -11,7 +11,9 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.3.3';
+export const APP_VERSION = '1.3.4';
+// After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
+window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
 document.addEventListener('gesturestart', e => e.preventDefault());
 let swReg = null;
