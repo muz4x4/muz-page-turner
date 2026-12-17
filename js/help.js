@@ -23,6 +23,7 @@ export const HELP = [
   { title: 'Library', items: [
     'Tap a song to play it (practice).',
     'Tap the pencil to rename a song. The list is always A–Z.',
+    'Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.',
     '“Stage notes” opens the editor. ⋯ has Play, Save PDF with stage notes, Replace PDF and Delete.',
   ] },
   { title: 'Setlists', items: [
