@@ -46,20 +46,12 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       handle, h('span', { class: 'idx' }, String(idx + 1)),
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
-      h('button', { class: 'btn icon', 'aria-label': 'Move up', disabled: idx === 0, onclick: () => move(idx, idx - 1) }, icon('up')),
-      h('button', { class: 'btn icon', 'aria-label': 'Move down', disabled: idx === sl.songIds.length - 1, onclick: () => move(idx, idx + 1) }, icon('down')),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
     startDrag(handle, row, s.name, { from: 'set', idx });
     setList.append(row);
   });
   setList.append(h('div', { class: 'dropzone' }, sl.songIds.length ? 'Drop songs here' : 'Drag songs here from the library, or tap +'));
 
-  async function move(from, to) {
-    if (to < 0 || to >= sl.songIds.length) return;
-    const [id] = sl.songIds.splice(from, 1);
-    sl.songIds.splice(to, 0, id);
-    await saveSetlist(sl); rerender();
-  }
 
   const left = h('div', { class: 'sl-col' },
     h('div', { style: { display: 'flex', gap: '10px' } }, nameInput,

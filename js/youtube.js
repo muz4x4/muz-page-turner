@@ -152,8 +152,8 @@ export function openVideo(song, list) {
   const songs = (list || []).filter(x => x && x.youtube);
   if (cur) {
     cur.list = songs.length > 1 ? songs : (songs.length ? songs : cur.list);
-    if (cur.song.id === song.id) { cur.win.front(); cur.showNav(); return; }
-    cur.go(song, false);
+    if (cur.song.id === song.id) { cur.win.front(); cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
+    cur.go(song, true, true);
     return;
   }
   const linkBtn = h('button', { class: 'btn rs-b', onclick: () => editLink(cur.song) }, 'Link');
@@ -221,12 +221,12 @@ export function openVideo(song, list) {
     autoBtn.textContent = autoNextOn() ? 'Auto-play next: on' : 'Auto-play next: off';
     autoBtn.classList.toggle('on', autoNextOn());
   }
-  function go(sg, autoplay) {
+  function go(sg, autoplay, resume) {
     remember();
     cur.song = sg; cur.lastSaved = 0;
     win.setTitle(sg.name);
     if (cur.player && cur.ready) {
-      const o = { videoId: sg.youtube, startSeconds: autoplay ? (sg.ytStart || 0) : startOf(sg) };
+      const o = { videoId: sg.youtube, startSeconds: autoplay && !resume ? (sg.ytStart || 0) : startOf(sg) };
       autoplay ? cur.player.loadVideoById(o) : cur.player.cueVideoById(o);
       applyRate();
     }
@@ -274,7 +274,12 @@ export function openVideo(song, list) {
       videoId: song.youtube, width: '100%', height: '100%',
       playerVars: { start: startOf(song), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
-        onReady: () => { if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500); },
+        onReady: () => {
+          if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500);
+          // Start playing straight away (the tap on the YouTube button allows it). If the iPad blocks it, say so.
+          try { cur.player.playVideo(); } catch {}
+          setTimeout(() => { if (cur && cur.ready && ![1, 3].includes(cur.player.getPlayerState())) toast('Tap Play (or the video) to start it'); }, 2500);
+        },
         onStateChange: e => {
           tick();
           if (e.data === 0 && cur && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { setPos(cur.song.youtube, 0); go(cur.list[i + 1], true); } }
