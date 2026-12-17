@@ -11,7 +11,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 let swReg = null;
 document.getElementById('appVer').textContent = 'v' + APP_VERSION;
 const headerUpdateBtn = document.getElementById('updateBtn');
@@ -51,7 +51,7 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: sl => play(setlistSongs(sl), sl.name) });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start) });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
 }
@@ -100,18 +100,28 @@ function renderLibrary() {
     h('div', { class: 'view-head' },
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints')),
-    h('p', { class: 'hint' }, 'Tap a song name to correct it. Stage notes opens the banner, drawing and text editor.'),
+    h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Stage notes opens the banner, drawing and text editor.'),
     listEl));
 }
 
 function songRow(s, i) {
-  const name = h('input', { class: 'name-input', value: s.name, 'aria-label': 'Song name' });
-  name.addEventListener('keydown', e => { if (e.key === 'Enter') name.blur(); });
-  name.addEventListener('change', async () => {
-    const v = name.value.trim();
-    if (!v) { name.value = s.name; return; }
-    s.name = v; await saveSong(s); sortSongs(); toast('Name saved');
-  });
+  // Tap the name to play the song (practice). The pencil renames it.
+  const name = h('button', { class: 'name-input name-play', 'aria-label': 'Play ' + s.name, onclick: () => play([s.id], s.name) },
+    icon('play'), h('span', null, s.name));
+  const startRename = () => {
+    const inp = h('input', { class: 'name-input', value: s.name, 'aria-label': 'Song name' });
+    let done = false;
+    const finish = async save => {
+      if (done) return; done = true;
+      const v = inp.value.trim();
+      if (save && v && v !== s.name) { s.name = v; await saveSong(s); sortSongs(); toast('Name saved'); }
+      render();
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); });
+    inp.addEventListener('blur', () => finish(true));
+    name.replaceWith(inp); inp.focus(); inp.select();
+  };
+  const renameBtn = h('button', { class: 'btn icon', 'aria-label': 'Rename ' + s.name, onclick: startRename }, icon('pencil'));
   const { strokes, texts } = annCount(s);
   const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
@@ -120,7 +130,7 @@ function songRow(s, i) {
     h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No stage notes yet'),
     marks ? h('span', { class: 'chip' }, marks) : null);
   return h('div', { class: 'row' },
-    h('span', { class: 'num' }, String(i + 1)), name,
+    h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     preview,
     h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Stage notes'),

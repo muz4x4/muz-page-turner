@@ -39,7 +39,8 @@ export function renderSetlists(container, { onPlay }) {
     if (!s) return;
     const handle = h('span', { class: 'handle', 'aria-label': 'Drag to reorder' }, icon('grip'));
     const row = h('div', { class: 'row sl-row', 'data-idx': idx },
-      handle, h('span', { class: 'idx' }, String(idx + 1)), h('span', { class: 'nm' }, s.name),
+      handle, h('span', { class: 'idx' }, String(idx + 1)),
+      h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, sl.songIds.slice(0, idx).filter(x => songById(x)).length) }, s.name),
       h('button', { class: 'btn icon', 'aria-label': 'Move up', disabled: idx === 0, onclick: () => move(idx, idx - 1) }, icon('up')),
       h('button', { class: 'btn icon', 'aria-label': 'Move down', disabled: idx === sl.songIds.length - 1, onclick: () => move(idx, idx + 1) }, icon('down')),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
@@ -58,7 +59,7 @@ export function renderSetlists(container, { onPlay }) {
   const left = h('div', { class: 'sl-col' },
     h('div', { style: { display: 'flex', gap: '10px' } }, nameInput,
       h('button', { class: 'btn primary', disabled: !sl.songIds.length, onclick: () => onPlay(sl) }, icon('play'), 'Play setlist')),
-    h('p', { class: 'hint' }, `${sl.songIds.length} songs · aim for about 12 · drag the dots to reorder, or use the arrows`),
+    h('p', { class: 'hint' }, `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`),
     setList,
     h('button', { class: 'btn danger small', style: { alignSelf: 'flex-start' }, onclick: async () => {
       if (!await confirmBox('Delete this setlist?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete setlist', true)) return;
