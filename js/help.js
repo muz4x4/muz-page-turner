@@ -23,6 +23,9 @@ export const HELP = [
   { title: 'Library', items: [
     'Tap a song to play it (practice).',
     'Tap the pencil to rename a song. The list is always A–Z.',
+    'Search: type part of a name in the search box. The ✕ in the box clears it. Search boxes in Setlists and Import have the ✕ too.',
+    'Under each name: pages | key | your notes (banner text, or e.g. “1 drawing · 2 text”), lined up in columns. Nothing is shown when a song has no notes. An amber key like “G → A” means the song is transposed.',
+    'The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.',
     'Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.',
     '“Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.',
   ] },
@@ -57,7 +60,7 @@ export const HELP = [
     'The Run Sheet and its writing are included in every backup.',
   ] },
   { title: 'YouTube video for a song', items: [
-    'Each song can have one YouTube link. Tap the red YouTube button on the song (Library or a setlist). The first time it asks for the link: in YouTube tap Share › Copy link, then paste it.',
+    'Each song can have one YouTube link. A song without one shows a dashed “+ YouTube” button (Library or a setlist): tap it, and in YouTube tap Share › Copy link, then paste it. With a link the button turns red and says “YouTube”.',
     'With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.',
     'Buttons: Play/Pause, ⏮ Start (back to the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.',
     'Close the window and open it again: the video carries on from where you left it.',
@@ -65,13 +68,14 @@ export const HELP = [
     'To change or remove the link: “Link” on the video window, or Library › ⋯.',
     'Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.',
     'In Play a “YouTube” button appears at the top when the current song has a link.',
-    'YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back.',
+    'YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.',
   ] },
   { title: 'Song key and transpose', items: [
-    'The app reads the chord lines of each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).',
+    'The app reads the chords in each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).',
+    'Chord styles it reads: chords on their own line above the lyrics; bar lines like “|C#m |% |A |&”; strum lines like “G G D - | - - G G | D x x x|”; and chords inside the lyrics like “[A]Friday night”. If a song says “No chord lines found”, send a screenshot.',
     'To change key: Library › Edit Song › Key. If the guess is wrong, set “Song is in” to the right key first (your choice is kept). Then pick a key in “Play in”.',
     '“Revert to original key” puts the song back. The original PDF is never changed: new chord names are painted over the old ones on screen, in Play and in saved PDFs.',
-    'It works on chord lines (chords above the lyrics). Chords written inside lyrics, like [G], are not changed.',
+    'Bar lines, repeat marks (%, &), dashes and x’s stay exactly where they are. Chords inside lyrics keep their brackets ([A] becomes [Db]); a longer name is squeezed to fit the same space.',
     'Drawings and text boxes stay where you put them, so check they still line up after a key change.',
   ] },
   { title: 'Edit Song', items: [
@@ -80,7 +84,8 @@ export const HELP = [
     '“Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.',
     'Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.',
     'Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.',
-    'Key: change the key the song is played in (see Song key).',
+    'Key: change the key the song is played in (see Song key). In landscape the Key button shows it, e.g. “Key A → D”.',
+    'The pedal turns the pages you are editing. Rotating the iPad keeps your place; each orientation remembers Fit width or Whole page.',
     'Undo is always on the strip. Everything saves by itself. Tap Done when finished.',
   ] },
   { title: 'Pedal (BlueTurn)', items: [
@@ -94,6 +99,8 @@ export const HELP = [
     'Cloud button at the top: backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.',
     'Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.',
     'To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.',
+    'Share your setup with a bandmate: Settings › “Save backup file to this iPad”, then in the Files app share that file (AirDrop, Messages or email). On their iPad they install the app from the Home Screen icon and use Settings › “Restore from backup file”. It gives them all your songs, notes, keys, YouTube links, gigs, sets and Run Sheets, and replaces anything already in their app.',
+    'Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.',
   ] },
   { title: 'Updates', items: [
     'Tap “Update version …” at the top to check for a new version. New versions also install by themselves when you open the app.',

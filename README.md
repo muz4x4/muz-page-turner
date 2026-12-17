@@ -23,6 +23,11 @@ Full help: [HELP.md](HELP.md) (also in the app under **Help**).
   - Portrait shows the whole page.
   - Landscape shows the page at full width: top half, then bottom half, then the next page.
   - If the pedal fails: tap the right two-thirds of the screen (or swipe left) for next, tap the left third (or swipe right) for back, or use the Back / Next buttons.
+  - Blue edge bars show more pages ahead or behind; an amber NEXT SONG tag shows on the last page.
+- **Gigs**: each gig (venue and date) has its own sets and Run Sheet, copied from the protected base gig "Basic Set".
+- **Run Sheet**: one floating, movable, zoomable sheet per gig, picked from The Pints Play Lists folder.
+- **YouTube**: one link per song, played in a floating window with back 1/2/3/5/10 s, Start and speed buttons (needs internet).
+- **Key and transpose**: the key is guessed from the chords (chord lines, bar lines, strum lines, inline [A] chords) and can be transposed; new chord names are painted over the originals.
 - **Pedal**: the BlueTurn is a Bluetooth keyboard. Pedal keys are caught before anything else, so they turn the page even while a text box is selected. Default keys: Right / Down / Page Down / Space = next, Left / Up / Page Up = back. **Learn key** sets any other key.
 - **Import**: PDFs from the Files app now. Search and convert `.docx` songs from the shared Google Drive folder *The Pints* after the one-time Google setup.
 - **Backup**: save a backup file to the iPad, or back up to your own Google Drive (after setup). Drive backup also saves each song as a PDF with the notes drawn in.

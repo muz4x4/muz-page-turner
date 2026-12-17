@@ -28,8 +28,11 @@ The same help is in the app: tap **Help** at the bottom right.
 
 1. Tap a song to play it (practice).
 2. Tap the pencil to rename a song. The list is always A–Z.
-3. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.
-4. “Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.
+3. Search: type part of a name in the search box. The ✕ in the box clears it. Search boxes in Setlists and Import have the ✕ too.
+4. Under each name: pages | key | your notes (banner text, or e.g. “1 drawing · 2 text”), lined up in columns. Nothing is shown when a song has no notes. An amber key like “G → A” means the song is transposed.
+5. The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.
+6. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.
+7. “Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.
 
 ## Setlists
 
@@ -67,7 +70,7 @@ The same help is in the app: tap **Help** at the bottom right.
 
 ## YouTube video for a song
 
-1. Each song can have one YouTube link. Tap the red YouTube button on the song (Library or a setlist). The first time it asks for the link: in YouTube tap Share › Copy link, then paste it.
+1. Each song can have one YouTube link. A song without one shows a dashed “+ YouTube” button (Library or a setlist): tap it, and in YouTube tap Share › Copy link, then paste it. With a link the button turns red and says “YouTube”.
 2. With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.
 3. Buttons: Play/Pause, ⏮ Start (back to the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.
 4. Close the window and open it again: the video carries on from where you left it.
@@ -75,15 +78,16 @@ The same help is in the app: tap **Help** at the bottom right.
 6. To change or remove the link: “Link” on the video window, or Library › ⋯.
 7. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
 8. In Play a “YouTube” button appears at the top when the current song has a link.
-9. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back.
+9. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.
 
 ## Song key and transpose
 
-1. The app reads the chord lines of each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).
-2. To change key: Library › Edit Song › Key. If the guess is wrong, set “Song is in” to the right key first (your choice is kept). Then pick a key in “Play in”.
-3. “Revert to original key” puts the song back. The original PDF is never changed: new chord names are painted over the old ones on screen, in Play and in saved PDFs.
-4. It works on chord lines (chords above the lyrics). Chords written inside lyrics, like [G], are not changed.
-5. Drawings and text boxes stay where you put them, so check they still line up after a key change.
+1. The app reads the chords in each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).
+2. Chord styles it reads: chords on their own line above the lyrics; bar lines like “|C#m |% |A |&”; strum lines like “G G D - | - - G G | D x x x|”; and chords inside the lyrics like “[A]Friday night”. If a song says “No chord lines found”, send a screenshot.
+3. To change key: Library › Edit Song › Key. If the guess is wrong, set “Song is in” to the right key first (your choice is kept). Then pick a key in “Play in”.
+4. “Revert to original key” puts the song back. The original PDF is never changed: new chord names are painted over the old ones on screen, in Play and in saved PDFs.
+5. Bar lines, repeat marks (%, &), dashes and x’s stay exactly where they are. Chords inside lyrics keep their brackets ([A] becomes [Db]); a longer name is squeezed to fit the same space.
+6. Drawings and text boxes stay where you put them, so check they still line up after a key change.
 
 ## Edit Song
 
@@ -92,8 +96,9 @@ The same help is in the app: tap **Help** at the bottom right.
 3. “Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.
 4. Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.
 5. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.
-6. Key: change the key the song is played in (see Song key).
-7. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
+6. Key: change the key the song is played in (see Song key). In landscape the Key button shows it, e.g. “Key A → D”.
+7. The pedal turns the pages you are editing. Rotating the iPad keeps your place; each orientation remembers Fit width or Whole page.
+8. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
 
 ## Pedal (BlueTurn)
 
@@ -108,6 +113,8 @@ The same help is in the app: tap **Help** at the bottom right.
 1. Cloud button at the top: backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.
 2. Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.
 3. To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.
+4. Share your setup with a bandmate: Settings › “Save backup file to this iPad”, then in the Files app share that file (AirDrop, Messages or email). On their iPad they install the app from the Home Screen icon and use Settings › “Restore from backup file”. It gives them all your songs, notes, keys, YouTube links, gigs, sets and Run Sheets, and replaces anything already in their app.
+5. Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.
 
 ## Updates
 
