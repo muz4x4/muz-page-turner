@@ -11,7 +11,7 @@ const MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb',
 const MINOR_NAMES = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
 const FLAT_MAJORS = new Set([1, 3, 5, 8, 10]); // Db Eb F Ab Bb
 
-const CHORD_RE = /^(\(?)([A-G])([#b♯♭]?)((?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?(?:[0-9]+|maj[0-9]*|sus[0-9]*|add[0-9]+|[b#+\-][0-9]+|M[0-9]*|\([^)]*\))*)(?:\/([A-G])([#b♯♭]?))?(\)?)([,.:;*]?)$/;
+const CHORD_RE = /^([(\[]?)([A-G])([#b♯♭]?)((?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?(?:[0-9]+|maj[0-9]*|sus[0-9]*|add[0-9]+|[b#+\-][0-9]+|M[0-9]*|\([^)]*\))*)(?:\/([A-G])([#b♯♭]?))?([)\]]?)([,.:;*]?)$/;
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
 const acc = a => (a === '♯' ? '#' : a === '♭' ? 'b' : a);
 
@@ -71,8 +71,19 @@ export function guessKey(chords) {
 }
 
 // ---------- reading the chord lines from the PDF ----------
-const MAP_VERSION = 3;   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
+const MAP_VERSION = 4;   // 4: inline [A] chords inside lyric lines   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
 export const needsAnalysis = song => !song.chordMap || song.chordMap.v !== MAP_VERSION;
+
+// x of character idx in a text piece, using real (proportional) character widths scaled to the piece's width.
+let mctx = null;
+function charX(it, st, idx) {
+  if (!idx) return it.transform[4];
+  if (idx >= it.str.length) return it.transform[4] + it.width;
+  mctx = mctx || document.createElement('canvas').getContext('2d');
+  mctx.font = `100px ${st.fontFamily === 'monospace' ? 'monospace' : 'sans-serif'}`;
+  const full = mctx.measureText(it.str).width || 1;
+  return it.transform[4] + it.width * mctx.measureText(it.str.slice(0, idx)).width / full;
+}
 
 export async function analyseSong(song) {
   const doc = await openDoc(song.id);
@@ -106,7 +117,27 @@ export async function analyseSong(song) {
       if (!toks.length) continue;
       const chords = toks.filter(t => parseChord(t.t));
       const isChordLine = chords.length && toks.every(t => parseChord(t.t) || SYMBOL_RE.test(t.t));
-      if (!isChordLine) { for (const t of toks) fontUse[t.it.fontName] = (fontUse[t.it.fontName] || 0) + t.t.length; continue; }
+      if (!isChordLine) {
+        for (const t of toks) fontUse[t.it.fontName] = (fontUse[t.it.fontName] || 0) + t.t.length;
+        // Inline chords in a lyric line: "[A]Friday night", "ot[A]her"
+        for (const it of line.items) {
+          const re = /\[([^[\]\s]{1,10})\]/g; let m;
+          while ((m = re.exec(it.str))) {
+            if (!parseChord(m[1])) continue;
+            const st = tc.styles[it.fontName] || {};
+            const fs = Math.hypot(it.transform[2], it.transform[3]) || Math.abs(it.transform[0]);
+            const x0 = charX(it, st, m.index), x1 = charX(it, st, m.index + m[0].length);
+            const [vx, vy] = vp.convertToViewportPoint(x0, line.y);
+            const [vx1] = vp.convertToViewportPoint(x1, line.y);
+            const w = Math.max(1, vx1 - vx);
+            pageChords.push({ t: m[0], x: +vx.toFixed(2), by: +vy.toFixed(2), w: +w.toFixed(2), room: +(w * 1.1 + fs * 0.35).toFixed(2), fs: +fs.toFixed(2),
+              asc: +(st.ascent || 0.8).toFixed(3), desc: +Math.abs(st.descent || 0.25).toFixed(3), mono: st.fontFamily === 'monospace', inl: 1 });
+            allChords.push(parseChord(m[1]));
+            count++;
+          }
+        }
+        continue;
+      }
       toks.sort((a, b) => a.x - b.x);
       toks.forEach((t, k) => {
         if (!parseChord(t.t)) return;
@@ -196,7 +227,9 @@ export function transposeChords(song, i) {
   const flats = useFlats(tk.pc, tk.minor);
   const out = [];
   for (const ch of song.chordMap.pages[i] || []) {
-    const text = transposeToken(ch.t, shift, flats);
+    let text = transposeToken(ch.t, shift, flats);
+    // Inline "[A]" chords sit inside lyrics: drop the brackets so the new name fits in the same space.
+    if (ch.inl) text = text.replace(/^\[|\]$/g, '');
     if (text !== ch.t) out.push({ ch, text });
   }
   return out;
