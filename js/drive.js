@@ -123,6 +123,7 @@ async function list(query, fields = 'files(id,name,mimeType,modifiedTime,parents
 // ---------------- The Pints (read-only) ----------------
 
 let pintsFolders = null; // [ids], The Pints + its sub-folders
+let pintsSubs = [];       // [{id, name}] sub-folders of The Pints
 
 export async function findPints() {
   const name = getPintsName();
@@ -130,6 +131,7 @@ export async function findPints() {
   if (!found.length) throw new Error(`Couldn't find a folder called "${name}" in your Google Drive`);
   const root = found[0];
   const ids = [root.id];
+  pintsSubs = [];
   pintsIds.add(root.id);
   // include sub-folders (a few levels deep)
   let frontier = [root.id];
@@ -138,7 +140,7 @@ export async function findPints() {
     for (let k = 0; k < frontier.length; k += 20) {
       const chunk = frontier.slice(k, k + 20);
       const subs = await list(`(${chunk.map(id => `'${id}' in parents`).join(' or ')}) and mimeType = '${FOLDER}' and trashed = false`);
-      for (const s of subs) { if (!ids.includes(s.id)) { ids.push(s.id); next.push(s.id); pintsIds.add(s.id); } }
+      for (const s of subs) { if (!ids.includes(s.id)) { ids.push(s.id); next.push(s.id); pintsIds.add(s.id); pintsSubs.push({ id: s.id, name: s.name }); } }
     }
     frontier = next;
   }
@@ -159,6 +161,18 @@ export async function searchPints(term) {
   for (const f of results) pintsIds.add(f.id);
   results.sort((a, b) => a.name.localeCompare(b.name));
   return results;
+}
+
+// Files in The Pints' "Play Lists" folder (read only), for picking the Run Sheet.
+export async function listPlaylists() {
+  if (!pintsFolders) await findPints();
+  const folder = pintsSubs.find(f => /^play\s*-?\s*lists?$/i.test(f.name.trim()));
+  if (!folder) return null;
+  const types = [DOCX, GDOC, 'application/msword', 'application/pdf'].map(t => `mimeType = '${t}'`).join(' or ');
+  const files = await list(`'${folder.id}' in parents and trashed = false and (${types})`, 'files(id,name,mimeType,modifiedTime,parents)', '&orderBy=name');
+  for (const f of files) pintsIds.add(f.id);
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return { folder: folder.name, files };
 }
 
 // ---------------- Muz's own Drive (writes only here) ----------------
