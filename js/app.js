@@ -1,6 +1,7 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
 import { h, icon, toast, modal, confirmBox, pickFiles } from './ui.js';
-import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs } from './store.js';
+import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet } from './store.js';
+import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount } from './annot.js';
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
@@ -12,7 +13,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.5.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -36,6 +37,10 @@ const pedalPill = document.getElementById('pedalPill');
 pedalPill.addEventListener('click', openPedalSetup);
 document.getElementById('backupBtn').addEventListener('click', () => backupNow());
 document.getElementById('playBtn').addEventListener('click', choosePlay);
+const runSheetBtn = document.getElementById('runSheetBtn');
+runSheetBtn.addEventListener('click', () => toggleRunSheet());
+document.addEventListener('runsheet-change', () => runSheetBtn.classList.toggle('on', isRunSheetOpen()));
+initRunSheet({ onEdit: editRunSheet, onChoose: chooseRunSheet, canEdit: () => !isPlaying() });
 onPedalSeen(() => {
   pedalSeenAt = Date.now();
   pedalPill.classList.add('seen', 'flash');
@@ -66,7 +71,8 @@ function render() {
 function play(ids, title, startSong = 0) {
   if (!ids.length) { toast('Nothing to play yet'); return; }
   if (editor) { editor.cleanup(); editor = null; }
-  startPlay(ids, { title, startSong, onExit: () => render() });
+  startPlay(ids, { title, startSong, onExit: () => { render(); updateRunSheetButtons(); } });
+  updateRunSheetButtons(); // an open Run Sheet stays on top while playing
 }
 
 function choosePlay() {
@@ -211,6 +217,92 @@ async function askPersist() {
   try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
 }
 
+// ---------------- Run Sheet ----------------
+function editRunSheet() {
+  if (!state.runsheet || isPlaying()) return;
+  closeRunSheet();
+  if (editor) editor.cleanup();
+  editor = openEditor(main, state.runsheet, { noBanner: true, onDone: () => { editor = null; render(); openRunSheet(); } });
+}
+
+async function useRunSheet(name, buf, source) {
+  const old = state.runsheet;
+  if (old) {
+    const { strokes, texts } = annCount(old);
+    if ((strokes || texts) && !await confirmBox('Replace the Run Sheet?', `The new file replaces “${old.name}” and the writing on it. Back up first if you want to keep it.`, 'Replace', true)) return false;
+  }
+  await setRunSheet(name, buf, source);
+  askPersist();
+  openRunSheet();
+  refreshRunSheet();
+  toast('Run Sheet ready');
+  return true;
+}
+
+function chooseRunSheet() {
+  if (isPlaying()) return;
+  const rs = state.runsheet;
+  modal((box, close) => {
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Run Sheet file'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, rs ? `Now showing: ${rs.name}. Choosing a new file replaces it.` : 'Pick the Run Sheet .docx from The Pints. It is converted to PDF like the songs. The Pints is only read, never changed.'));
+    const pints = h('div', { class: 'card' });
+    box.append(pints);
+    if (!drive.isConfigured()) {
+      pints.append(h('p', null, 'Google Drive is not set up on this device.'));
+    } else if (!drive.isSignedIn()) {
+      pints.append(h('p', null, 'Connect Google Drive to search The Pints.'),
+        h('div', null, h('button', { class: 'btn primary', onclick: () => drive.signIn('runsheet') }, 'Connect Google Drive')));
+    } else {
+      const input = h('input', { type: 'search', placeholder: 'Search The Pints (e.g. run sheet)', value: 'run', 'aria-label': 'Search The Pints' });
+      const status = h('p', { class: 'hint' });
+      const results = h('div', { class: 'list', style: { maxHeight: '40vh' } });
+      let t = null, busy = false;
+      const run = async () => {
+        status.className = 'hint'; status.textContent = 'Searching…';
+        try {
+          const found = await drive.searchPints(input.value);
+          status.textContent = `${found.length} file${found.length === 1 ? '' : 's'}`;
+          results.replaceChildren(...found.map(f => {
+            const btn = h('button', { class: 'btn primary small', onclick: async () => {
+              if (busy) return; busy = true;
+              try {
+                const pdf = await drive.convertToPdf(f, step => { status.textContent = step; });
+                status.textContent = 'Saving to this device…';
+                if (await useRunSheet(f.name, pdf, { type: 'drive', driveId: f.id, name: f.name })) close();
+                else status.textContent = '';
+              } catch (e) {
+                if (e instanceof drive.NeedSignIn) { close(); toast(e.message, { label: 'Connect', fn: () => drive.signIn('runsheet') }); }
+                else { status.className = 'status-err'; status.textContent = 'Error: ' + e.message; }
+              } finally { busy = false; }
+            } }, 'Use as Run Sheet');
+            return h('div', { class: 'row' }, icon('doc'), h('span', { style: { flex: 1, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, f.name), btn);
+          }));
+          if (!found.length) results.append(h('div', { class: 'empty' }, 'No files found. Try another word.'));
+        } catch (e) { handleDriveError(e, status, 'runsheet'); }
+      };
+      input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 450); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); run(); } });
+      pints.append(h('h3', { style: { margin: 0 } }, `From ${drive.getPintsName()}`), h('label', { class: 'search' }, icon('search'), input), status, results);
+      run();
+    }
+    const more = h('div', { class: 'menu-list' },
+      h('button', { class: 'btn', onclick: async () => {
+        const [file] = await pickFiles('application/pdf,.pdf', false);
+        if (!file) return;
+        try { if (await useRunSheet(file.name, await file.arrayBuffer(), { type: 'file', name: file.name })) close(); }
+        catch (e) { toast('Could not read that PDF: ' + e.message); }
+      } }, icon('doc'), 'Use a PDF from Files instead'));
+    if (rs) more.append(
+      h('button', { class: 'btn', onclick: async () => { close(); await exportOne(rs); } }, icon('doc'), 'Save Run Sheet PDF with writing'),
+      h('button', { class: 'btn danger', onclick: async () => {
+        close();
+        if (!await confirmBox('Remove the Run Sheet?', `“${rs.name}” and the writing on it will be removed from this device.`, 'Remove', true)) return;
+        await removeRunSheet(); refreshRunSheet(); toast('Run Sheet removed');
+      } }, icon('x'), 'Remove Run Sheet'));
+    box.append(more);
+  });
+}
+
 // ---------------- Import (Files + The Pints) ----------------
 let pintsResults = null;
 let pintsTerm = '';
@@ -317,6 +409,10 @@ async function backupNow() {
       label.textContent = `Making PDF with stage notes: ${s.name}`;
       try { edited.push({ name: s.name, bytes: await exportAnnotatedPdf(s) }); } catch {}
     }
+    if (state.runsheet) {
+      label.textContent = 'Making Run Sheet PDF';
+      try { edited.push({ name: 'Run Sheet - ' + state.runsheet.name, bytes: await exportAnnotatedPdf(state.runsheet) }); } catch {}
+    }
     const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; });
     closeIt();
     localStorage.setItem('mpt.lastBackup', new Date().toISOString());
@@ -356,7 +452,8 @@ async function afterRestore(r) {
   clearRenderCache();
   await loadAll();
   render();
-  toast(`Restored ${r.songs} songs and ${r.setlists} setlists`);
+  refreshRunSheet();
+  toast(`Restored ${r.songs} songs, ${r.setlists} setlists${r.runsheet ? ' and the Run Sheet' : ''}`);
 }
 
 // ---------------- Settings ----------------
@@ -431,7 +528,7 @@ function renderSettings() {
       if (!await confirmBox('Delete everything on this device?', 'All songs, stage notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
       const { db } = await import('./db.js');
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
-      clearRenderCache(); await loadAll(); render(); toast('Everything deleted');
+      clearRenderCache(); await loadAll(); closeRunSheet(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
   main.replaceChildren(v);
 }
@@ -542,6 +639,7 @@ async function start() {
   else if (r && r.pending === 'restore') { go('settings'); restoreFromDrive(); }
   else if (r && r.pending === 'import') go('import');
   else if (r && r.pending === 'settings') go('settings');
+  else if (r && r.pending === 'runsheet') { go('library'); openRunSheet(); chooseRunSheet(); }
   else go('library');
   if (r && !r.error) toast('Google Drive connected');
 

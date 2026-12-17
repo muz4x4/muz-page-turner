@@ -39,7 +39,7 @@ export async function restoreBackup(text) {
   }
   for (const sl of data.setlists || []) await db.put('setlists', sl);
   if (data.keymap) setKeymap(data.keymap);
-  return { songs: data.songs.length, setlists: (data.setlists || []).length };
+  return { songs: data.songs.filter(s => s.id !== 'runsheet').length, runsheet: data.songs.some(s => s.id === 'runsheet'), setlists: (data.setlists || []).length };
 }
 
 // Save a file to the iPad: share sheet if available ("Save to Files"), else a download.
