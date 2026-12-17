@@ -139,8 +139,21 @@ export function openVideo(song) {
   const step = d => () => setRate(Math.round(((cur.song.ytRate || 1) + d) * 100) / 100);
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
   // Reminder of the Safari setting that lets YouTube Premium (no ads) work in the app.
-  const adsTip = h('p', { class: 'yt-tip', hidden: true },
-    'Ads showing? In iPad Settings search “Prevent Cross-Site Tracking” (Apps › Safari) and turn it OFF. Then swipe this app away and open it again. Sign in to YouTube Premium in Safari first.');
+  const SETTING = 'Prevent Cross-Site Tracking';
+  const copyBtn = h('button', { class: 'btn small', onclick: async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(SETTING); ok = true; } catch {}
+    if (!ok) {
+      const ta = h('textarea', { style: { position: 'fixed', opacity: 0 } }); ta.value = SETTING;
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch {}
+      ta.remove();
+    }
+    toast(ok ? 'Copied. In iPad Settings, tap Search and paste.' : 'Could not copy. Search Settings for: ' + SETTING);
+  } }, 'Copy setting name');
+  const adsTip = h('div', { class: 'yt-tip', hidden: true },
+    h('span', null, `Ads showing? In iPad Settings search “${SETTING}” (Apps › Safari) and turn it OFF. Then swipe this app away and open it again. Sign in to YouTube Premium in Safari first.`),
+    copyBtn);
   const adsBtn = h('button', { class: 'btn small yt-ads', onclick: () => { adsTip.hidden = !adsTip.hidden; } }, 'Ads?');
   const ctrl = h('div', { class: 'yt-ctrl' },
     h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
