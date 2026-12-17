@@ -32,11 +32,11 @@ const ytIcon = () => {
 export function ytButton(song, onChanged) {
   const has = !!song.youtube;
   return h('button', {
-    class: 'btn icon yt-btn' + (has ? '' : ' yt-none'),
+    class: 'btn yt-btn' + (has ? '' : ' yt-none'),
     'aria-label': has ? 'Play YouTube video for ' + song.name : 'Add YouTube link for ' + song.name,
     title: has ? 'Play YouTube' : 'Add YouTube link',
     onclick: e => { e.stopPropagation(); has ? openVideo(song) : editLink(song, onChanged); },
-  }, ytIcon(), has ? null : h('span', { class: 'yt-plus' }, '+'));
+  }, ytIcon(), h('span', { class: 'yt-lbl' }, has ? 'YouTube' : '+ YouTube'));
 }
 
 export function editLink(song, onChanged) {
