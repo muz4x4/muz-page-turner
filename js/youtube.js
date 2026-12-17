@@ -29,13 +29,14 @@ const ytIcon = () => {
 };
 
 // The YouTube button on a song row: plays the video, or asks for a link if there isn't one yet.
-export function ytButton(song, onChanged) {
+// list (optional): a function giving the songs around it (a set, or the filtered library) for Previous / Next song.
+export function ytButton(song, onChanged, list) {
   const has = !!song.youtube;
   return h('button', {
     class: 'btn yt-btn' + (has ? '' : ' yt-none'),
     'aria-label': has ? 'Play YouTube video for ' + song.name : 'Add YouTube link for ' + song.name,
     title: has ? 'Play YouTube' : 'Add YouTube link',
-    onclick: e => { e.stopPropagation(); has ? openVideo(song) : editLink(song, onChanged); },
+    onclick: e => { e.stopPropagation(); has ? openVideo(song, list && list()) : editLink(song, onChanged); },
   }, ytIcon(), h('span', { class: 'yt-lbl' }, has ? 'YouTube' : '+ YouTube'));
 }
 
@@ -103,14 +104,13 @@ function setPos(id, t) {
 const remember = () => { if (cur && cur.ready) { try { setPos(cur.song.youtube, cur.player.getCurrentTime()); } catch {} } };
 const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
-export function openVideo(song) {
+export function openVideo(song, list) {
   if (!song || !song.youtube) return;
+  const songs = (list || []).filter(x => x && x.youtube);
   if (cur) {
-    if (cur.song.id === song.id) { cur.win.front(); return; }
-    remember();
-    cur.song = song;
-    cur.win.setTitle(song.name);
-    if (cur.player && cur.ready) { cur.player.cueVideoById({ videoId: song.youtube, startSeconds: getPos(song.youtube) }); applyRate(); }
+    cur.list = songs.length > 1 ? songs : (songs.length ? songs : cur.list);
+    if (cur.song.id === song.id) { cur.win.front(); cur.showNav(); return; }
+    cur.go(song, false);
     return;
   }
   const linkBtn = h('button', { class: 'btn rs-b', onclick: () => editLink(cur.song) }, 'Link');
@@ -155,7 +155,13 @@ export function openVideo(song) {
     h('span', null, `Ads showing? In iPad Settings search “${SETTING}” (Apps › Safari) and turn it OFF. Then swipe this app away and open it again. Sign in to YouTube Premium in Safari first.`),
     copyBtn);
   const adsBtn = h('button', { class: 'btn small yt-ads', onclick: () => { adsTip.hidden = !adsTip.hidden; } }, 'Ads?');
+  const navPos = h('span', { class: 'yt-navpos' });
+  const prevBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => skip(-1) }, '⏮ Previous song');
+  const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, 'Next song ⏭');
+  const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showNav(); } });
+  const navRow = h('div', { class: 'yt-row yt-nav' }, prevBtn, navPos, nextBtn, autoBtn);
   const ctrl = h('div', { class: 'yt-ctrl' },
+    navRow,
     h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
     h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
       h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rateEl,
@@ -163,7 +169,36 @@ export function openVideo(song) {
     adsTip);
   win.body.append(video, ctrl);
   win.body.classList.add('yt-body');
-  cur = { win, song, player: null, ready: false, timer: null };
+  cur = { win, song, player: null, ready: false, timer: null, list: songs.length > 1 ? songs : [] };
+  const idx = () => cur.list.findIndex(x => x.id === cur.song.id);
+  function showNav() {
+    const L = cur.list, i = idx();
+    navRow.hidden = !(L.length > 1 && i >= 0);
+    if (navRow.hidden) return;
+    navPos.textContent = `${i + 1} of ${L.length}`;
+    prevBtn.disabled = i <= 0; nextBtn.disabled = i >= L.length - 1;
+    autoBtn.textContent = autoNextOn() ? 'Auto-play next: on' : 'Auto-play next: off';
+    autoBtn.classList.toggle('on', autoNextOn());
+  }
+  function go(sg, autoplay) {
+    remember();
+    cur.song = sg; cur.lastSaved = 0;
+    win.setTitle(sg.name);
+    if (cur.player && cur.ready) {
+      const o = { videoId: sg.youtube, startSeconds: autoplay ? 0 : getPos(sg.youtube) };
+      autoplay ? cur.player.loadVideoById(o) : cur.player.cueVideoById(o);
+      applyRate();
+    }
+    showNav();
+  }
+  function skip(d) {
+    const i = idx(), n = cur.list[i + d];
+    if (i < 0 || !n) return;
+    const st = cur.ready ? cur.player.getPlayerState() : -1;
+    go(n, st === 1 || st === 3);
+  }
+  cur.go = go; cur.showNav = showNav;
+  showNav();
 
   function setRate(r) {
     r = Math.min(2, Math.max(0.25, r));
@@ -199,7 +234,10 @@ export function openVideo(song) {
       playerVars: { start: getPos(song.youtube), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => { if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500); },
-        onStateChange: () => tick(),
+        onStateChange: e => {
+          tick();
+          if (e.data === 0 && cur && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { setPos(cur.song.youtube, 0); go(cur.list[i + 1], true); } }
+        },
         onPlaybackRateChange: () => showRate(),
         onError: e => {
           const msg = { 2: 'That YouTube link is not valid.', 5: 'This video can’t play here.', 100: 'This video was removed or is private.', 101: 'The owner doesn’t allow this video to play outside YouTube.', 150: 'The owner doesn’t allow this video to play outside YouTube.' }[e.data] || 'YouTube could not play this video.';
@@ -400,11 +438,12 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   showAuto();
   const el = h('div', { class: 'pv-main' }, banner, video,
     h('div', { class: 'yt-ctrl pv-ctrl' },
-      h('div', { class: 'yt-row' }, h('button', { class: 'btn yt-back', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Song'), playBtn,
-        h('button', { class: 'btn yt-back', 'aria-label': 'Next song', onclick: () => onNext() }, 'Song ⏭'), timeEl, startBtn, ...backs),
+      h('div', { class: 'yt-row yt-nav' }, h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Previous song'),
+        h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => onNext() }, 'Next song ⏭'), autoBtn),
+      h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
       h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
         h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rateEl,
-        h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), ...rateBtns, autoBtn)));
+        h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), ...rateBtns)));
   function setRate(r) { r = Math.min(2, Math.max(0.25, r)); V.song.ytRate = r; saveSong(V.song); if (V.ready) V.player.setPlaybackRate(r); showRate(); }
   function showRate() {
     const r = V.ready ? V.player.getPlaybackRate() : (V.song && V.song.ytRate) || 1;

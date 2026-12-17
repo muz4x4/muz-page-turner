@@ -45,7 +45,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     const row = h('div', { class: 'row sl-row', 'data-idx': idx, onclick: e => { if (!e.target.closest('button, .handle')) onPlay(sl, startIdx); } },
       handle, h('span', { class: 'idx' }, String(idx + 1)),
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
-      ytButton(s, rerender),
+      ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
       h('button', { class: 'btn icon', 'aria-label': 'Move up', disabled: idx === 0, onclick: () => move(idx, idx - 1) }, icon('up')),
       h('button', { class: 'btn icon', 'aria-label': 'Move down', disabled: idx === sl.songIds.length - 1, onclick: () => move(idx, idx + 1) }, icon('down')),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));

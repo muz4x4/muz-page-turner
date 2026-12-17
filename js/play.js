@@ -167,12 +167,42 @@ function layout(song, pi) {
 function stopsFor(si, pi) { return isVideoSong(P.songs[si]) ? 1 : layout(P.songs[si], pi).stops.length; }
 
 // Songs with no PDF (YouTube only): the video fills the stage, with the set's song list beside it.
+// The song list beside (landscape) or under (portrait) the video: drag the bar to resize. Remembered per orientation.
+const PV_KEY = () => 'mpt.pvList.' + (innerWidth > innerHeight ? 'l' : 'p');
+function listSizer(wrap, split, list) {
+  const land = () => innerWidth > innerHeight;
+  const apply = () => {
+    const v = +localStorage.getItem(PV_KEY());
+    wrap.style.removeProperty('--pv-w'); wrap.style.removeProperty('--pv-h');
+    if (v) wrap.style.setProperty(land() ? '--pv-w' : '--pv-h', v + 'px');
+  };
+  let d = null;
+  split.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); split.setPointerCapture(e.pointerId);
+    const r = list.getBoundingClientRect();
+    d = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+    split.classList.add('on');
+  });
+  split.addEventListener('pointermove', e => {
+    if (!d) return;
+    if (land()) { d.v = Math.round(Math.min(innerWidth * 0.7, Math.max(180, d.w - (e.clientX - d.x)))); wrap.style.setProperty('--pv-w', d.v + 'px'); }
+    else { d.v = Math.round(Math.min(innerHeight * 0.6, Math.max(90, d.h - (e.clientY - d.y)))); wrap.style.setProperty('--pv-h', d.v + 'px'); }
+  });
+  const end = () => { if (d && d.v) localStorage.setItem(PV_KEY(), d.v); d = null; split.classList.remove('on'); };
+  split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end);
+  split.addEventListener('dblclick', () => { localStorage.removeItem(PV_KEY()); apply(); });
+  apply();
+  addEventListener('resize', apply);
+}
+
 function showVideoSong(autoplay) {
   const song = P.songs[P.si];
   if (!P.vid) {
     P.vid = videoPanel({ onEnded: () => { if (P && autoNextOn() && P.si < P.songs.length - 1) { P.autoStart = true; next(); } }, onPrev: () => back(), onNext: () => next() });
     P.vidList = h('div', { class: 'pv-list' });
-    P.vidWrap = h('div', { class: 'play-vid' }, P.vid.el, P.vidList);
+    const split = h('div', { class: 'pv-split', role: 'separator', 'aria-label': 'Drag to resize the song list. Double tap to reset.' }, h('span'));
+    P.vidWrap = h('div', { class: 'play-vid' }, P.vid.el, split, P.vidList);
+    listSizer(P.vidWrap, split, P.vidList);
     for (const ev of ['pointerdown', 'pointerup']) P.vidWrap.addEventListener(ev, e => e.stopPropagation());   // no tap-zone page turns here
     P.stage.append(P.vidWrap);
   }

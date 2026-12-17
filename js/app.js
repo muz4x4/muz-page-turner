@@ -17,7 +17,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.20.0';
+export const APP_VERSION = '1.21.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -155,7 +155,7 @@ function renderLibrary() {
     shown = songs;
     chips.setText(libFilter);
     count.textContent = `${state.songs.length} song${state.songs.length === 1 ? '' : 's'} on this device`;
-    songs.forEach((s, i) => listEl.append(songRow(s, i, selMode && { on: selected.has(s.id), toggle: () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); fill(); } })));
+    songs.forEach((s, i) => listEl.append(songRow(s, i, selMode && { on: selected.has(s.id), toggle: () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); fill(); } }, () => shown)));
     listEl.classList.toggle('selecting', selMode);
     updSel();
     nameCol && nameCol.place();
@@ -232,7 +232,7 @@ function nameColumn(listEl) {
   return { head, place };
 }
 
-function songRow(s, i, sel) {
+function songRow(s, i, sel, list) {
   // Tap the name to play the song (practice). The pencil renames it. In select mode a tap ticks it.
   const name = h('button', { class: 'name-input name-play', 'aria-label': (sel ? 'Select ' : 'Play ') + s.name, onclick: () => sel ? sel.toggle() : play([s.id], s.name) },
     icon('play'), h('span', null, s.name));
@@ -265,7 +265,7 @@ function songRow(s, i, sel) {
     h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
       !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
     preview),
-    ytButton(s, render),
+    ytButton(s, render, list),
     h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), 'Edit Song'),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
   return row;
