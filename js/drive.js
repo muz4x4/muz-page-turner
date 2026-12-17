@@ -256,8 +256,9 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
   const folder = await ensureFolder(BACKUP_FOLDER_NAME, work);
   const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
   onProgress('Uploading backup file…', 0);
-  await uploadNew({ name: `Muz Page Turner backup ${stamp}.json`, parents: [folder], mimeType: 'application/json' },
+  await uploadNew({ name: `Muz Page Turner backup ${stamp}.json`, parents: [folder], mimeType: 'application/json', appProperties: { mpt: 'backup' } },
     backupJson, 'application/json');
+  await pruneBackups(folder);
   if (editedPdfs && editedPdfs.length) {
     const pdfFolder = await ensureFolder(PDF_FOLDER_NAME, work);
     const existing = await list(`'${pdfFolder}' in parents and trashed = false and mimeType = 'application/pdf'`, 'files(id,name)');
@@ -278,6 +279,25 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
     }
   }
   return `My Drive › ${WORK_FOLDER_NAME}`;
+}
+
+// Keep the newest KEEP_BACKUPS backup files; move older ones to the Drive bin (recoverable for 30 days).
+// Only touches files in the app's own Backups folder that are the app's backup files.
+const KEEP_BACKUPS = 10;
+const BACKUP_NAME = /^Muz Page Turner backup \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.json$/;
+async function pruneBackups(folder) {
+  ownWrite(folder);
+  const files = (await list(`'${folder}' in parents and trashed = false and 'me' in owners and mimeType = 'application/json'`,
+    'files(id,name,createdTime)', '&orderBy=createdTime desc')).filter(f => BACKUP_NAME.test(f.name));
+  for (const f of files.slice(KEEP_BACKUPS)) {
+    ownIds.add(f.id); // a backup file inside the app's own folder
+    ownWrite(f.id);
+    try {
+      await call(`${API}/files/${f.id}?supportsAllDrives=true`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
+      });
+    } catch (e) { if (e instanceof NeedSignIn) throw e; }
+  }
 }
 
 export async function listDriveBackups() {

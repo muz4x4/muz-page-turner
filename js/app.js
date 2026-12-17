@@ -11,7 +11,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.3.1';
+export const APP_VERSION = '1.3.2';
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
 document.addEventListener('gesturestart', e => e.preventDefault());
 let swReg = null;
@@ -389,7 +389,7 @@ function renderSettings() {
         if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
         try { await afterRestore(await restoreBackup(await f.text())); } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
-    h('p', null, 'A backup holds every song PDF, stage notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in.')));
+    h('p', null, 'A backup holds every song PDF, stage notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in. The 10 newest Drive backups are kept; older ones go to the Drive bin.')));
 
   // Google
   const cid = h('input', { class: 'text-input', value: drive.getClientId(), placeholder: 'xxxxxxxx.apps.googleusercontent.com', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
