@@ -89,23 +89,35 @@ function loadApi() {
 let cur = null; // { win, song, player, ready, timer }
 export const isVideoOpen = () => !!cur;
 
-const RATES = [0.5, 0.75, 1];
+const RATES = [0.25, 0.5, 0.75, 1];
+
+// Where each song's video was left, so it carries on from there next time (kept on this device).
+const POS_KEY = 'mpt.ytPos';
+const getPos = id => { try { return (JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {})[id] || 0; } catch { return 0; } };
+function setPos(id, t) {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch {}
+  all[id] = Math.max(0, Math.floor(t || 0));
+  localStorage.setItem(POS_KEY, JSON.stringify(all));
+}
+const remember = () => { if (cur && cur.ready) { try { setPos(cur.song.youtube, cur.player.getCurrentTime()); } catch {} } };
 const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 export function openVideo(song) {
   if (!song || !song.youtube) return;
   if (cur) {
     if (cur.song.id === song.id) { cur.win.front(); return; }
+    remember();
     cur.song = song;
     cur.win.setTitle(song.name);
-    if (cur.player && cur.ready) { cur.player.cueVideoById(song.youtube); applyRate(); }
+    if (cur.player && cur.ready) { cur.player.cueVideoById({ videoId: song.youtube, startSeconds: getPos(song.youtube) }); applyRate(); }
     return;
   }
   const linkBtn = h('button', { class: 'btn rs-b', onclick: () => editLink(cur.song) }, 'Link');
   const win = createFloatWin({
     key: 'youtube', title: song.name, className: 'yt-win', buttons: [linkBtn],
     defaults: { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } },
-    onClose: () => { if (cur) { clearInterval(cur.timer); try { cur.player && cur.player.destroy(); } catch {} } cur = null; window.removeEventListener('blur', keepKeys); },
+    onClose: () => { remember(); if (cur) { clearInterval(cur.timer); try { cur.player && cur.player.destroy(); } catch {} } cur = null; window.removeEventListener('blur', keepKeys); },
   });
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
@@ -114,6 +126,10 @@ export function openVideo(song) {
     st === 1 || st === 3 ? cur.player.pauseVideo() : cur.player.playVideo();
   } }, 'Play');
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
+  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the start', onclick: () => {
+    if (!cur.ready) return;
+    cur.player.seekTo(0, true); setPos(cur.song.youtube, 0); tick();
+  } }, '⏮ Start');
   const backs = [10, 5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'aria-label': `Back ${n} seconds`, onclick: () => {
     if (!cur.ready) return;
     cur.player.seekTo(Math.max(0, cur.player.getCurrentTime() - n), true);
@@ -123,7 +139,7 @@ export function openVideo(song) {
   const step = d => () => setRate(Math.round(((cur.song.ytRate || 1) + d) * 100) / 100);
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
   const ctrl = h('div', { class: 'yt-ctrl' },
-    h('div', { class: 'yt-row' }, playBtn, timeEl, ...backs),
+    h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
     h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
       h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rateEl,
       h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), ...rateBtns));
@@ -148,7 +164,9 @@ export function openVideo(song) {
   }
   function tick() {
     if (!cur || !cur.ready) return;
-    timeEl.textContent = fmt(cur.player.getCurrentTime()) + ' / ' + fmt(cur.player.getDuration());
+    const t = cur.player.getCurrentTime();
+    if (Math.abs(t - (cur.lastSaved || 0)) >= 2) { setPos(cur.song.youtube, t); cur.lastSaved = t; }
+    timeEl.textContent = fmt(t) + ' / ' + fmt(cur.player.getDuration());
     const st = cur.player.getPlayerState();
     playBtn.textContent = st === 1 || st === 3 ? 'Pause' : 'Play';
   }
@@ -160,7 +178,7 @@ export function openVideo(song) {
     video.replaceChildren(holder);
     cur.player = new window.YT.Player(holder, {
       videoId: song.youtube, width: '100%', height: '100%',
-      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+      playerVars: { start: getPos(song.youtube), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => { if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500); },
         onStateChange: () => tick(),

@@ -50,7 +50,8 @@ export const HELP = [
   { title: 'YouTube video for a song', items: [
     'Each song can have one YouTube link. Tap the red YouTube button on the song (Library or a setlist). The first time it asks for the link: in YouTube tap Share › Copy link, then paste it.',
     'With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.',
-    'Buttons: Play/Pause, back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.5×, 0.75×, 1×). The speed is remembered for each song.',
+    'Buttons: Play/Pause, ⏮ Start (back to the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.',
+    'Close the window and open it again: the video carries on from where you left it.',
     'If Play does nothing the first time, tap the video itself once to start it. That’s an iPad rule for videos.',
     'To change or remove the link: “Link” on the video window, or Library › ⋯.',
     'Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.',
