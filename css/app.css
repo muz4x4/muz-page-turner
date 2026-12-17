@@ -106,6 +106,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .name-play { display: flex; align-items: center; gap: 10px; text-align: left; color: var(--text); overflow: hidden; }
 .name-play span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name-play svg { color: var(--amber); }
+.song-row, .sl-row { cursor: pointer; }
+.lib-row .nm-play { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm-play { background: none; border: 0; padding: 10px 4px; text-align: left; font: inherit; font-weight: 600; color: var(--text); }
 .name-input:focus { outline: none; border-color: var(--amber); }
 .chip { font-size: 12px; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 3px 8px; white-space: nowrap; flex: none; }

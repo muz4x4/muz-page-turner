@@ -11,12 +11,13 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.2.3';
+export const APP_VERSION = '1.2.4';
 let swReg = null;
-document.getElementById('appVer').textContent = 'v' + APP_VERSION;
 const headerUpdateBtn = document.getElementById('updateBtn');
+const UPDATE_LABEL = `Update version ${APP_VERSION}`;
+headerUpdateBtn.textContent = UPDATE_LABEL;
 headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn));
-function markUpdateReady() { headerUpdateBtn.textContent = 'Update ready'; headerUpdateBtn.classList.add('outline'); }
+function markUpdateReady() { headerUpdateBtn.textContent = `New version ready · tap to update (now ${APP_VERSION})`; headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
 const tabbar = document.querySelector('.tabbar');
@@ -51,7 +52,7 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start) });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start), onPlaySong: s => play([s.id], s.name) });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
 }
@@ -129,12 +130,13 @@ function songRow(s, i) {
     h('span', { class: 'cdot', style: hasB ? { background: s.banner.color, borderColor: s.banner.color } : null }),
     h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No stage notes yet'),
     marks ? h('span', { class: 'chip' }, marks) : null);
-  return h('div', { class: 'row' },
+  const row = h('div', { class: 'row song-row', onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     preview,
     h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Stage notes'),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
+  return row;
 }
 
 function openSongEditor(s) {
@@ -485,7 +487,7 @@ function buildId() {
 }
 
 async function checkForUpdate(btn) {
-  const label = btn.textContent === 'Update ready' ? 'Update' : btn.textContent;
+  const label = btn === headerUpdateBtn ? UPDATE_LABEL : btn.textContent;
   if (!swReg) { toast('Updates work once the app is opened from its web address'); return; }
   if (!navigator.onLine) { toast('No internet right now. Try again when you are online.'); return; }
   btn.disabled = true; btn.textContent = 'Checking…';
@@ -528,7 +530,7 @@ async function start() {
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js');
+      const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
       swReg = reg;
       const prompt = w => { markUpdateReady(); toast('A new version of the app is ready.', { label: 'Update', fn: () => w.postMessage('skipWaiting') }); };
       if (reg.waiting && navigator.serviceWorker.controller) prompt(reg.waiting);
@@ -536,6 +538,17 @@ async function start() {
         const w = reg.installing;
         w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller && !isPlaying()) prompt(w); });
       });
+      // At launch nothing is in progress, so install any waiting update straight away.
+      const launchedAt = Date.now();
+      const applyIfFresh = w => { if (w && Date.now() - launchedAt < 15000 && !isPlaying() && !editor) w.postMessage('skipWaiting'); };
+      if (navigator.serviceWorker.controller) {
+        applyIfFresh(reg.waiting);
+        reg.addEventListener('updatefound', () => {
+          const w = reg.installing;
+          w && w.addEventListener('statechange', () => { if (w.state === 'installed') applyIfFresh(w); });
+        });
+        reg.update().catch(() => {});
+      }
       let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
     } catch (e) { console.warn('Service worker', e); }

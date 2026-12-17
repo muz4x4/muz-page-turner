@@ -5,10 +5,10 @@ import { state, songById, saveSetlist, newSetlist, deleteSetlist } from './store
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
 
-export function renderSetlists(container, { onPlay }) {
+export function renderSetlists(container, { onPlay, onPlaySong }) {
   if (!state.setlists.find(s => s.id === currentId)) currentId = state.setlists[0] ? state.setlists[0].id : null;
   const sl = state.setlists.find(s => s.id === currentId);
-  const rerender = () => renderSetlists(container, { onPlay });
+  const rerender = () => renderSetlists(container, { onPlay, onPlaySong });
 
   const tabs = h('div', { class: 'setlist-tabs' },
     ...state.setlists.map(s => h('button', { class: 'setlist-tab' + (s.id === currentId ? ' on' : ''),
@@ -38,9 +38,10 @@ export function renderSetlists(container, { onPlay }) {
     const s = songById(id);
     if (!s) return;
     const handle = h('span', { class: 'handle', 'aria-label': 'Drag to reorder' }, icon('grip'));
-    const row = h('div', { class: 'row sl-row', 'data-idx': idx },
+    const startIdx = sl.songIds.slice(0, idx).filter(x => songById(x)).length;
+    const row = h('div', { class: 'row sl-row', 'data-idx': idx, onclick: e => { if (!e.target.closest('button, .handle')) onPlay(sl, startIdx); } },
       handle, h('span', { class: 'idx' }, String(idx + 1)),
-      h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, sl.songIds.slice(0, idx).filter(x => songById(x)).length) }, s.name),
+      h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
       h('button', { class: 'btn icon', 'aria-label': 'Move up', disabled: idx === 0, onclick: () => move(idx, idx - 1) }, icon('up')),
       h('button', { class: 'btn icon', 'aria-label': 'Move down', disabled: idx === sl.songIds.length - 1, onclick: () => move(idx, idx + 1) }, icon('down')),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
@@ -74,7 +75,8 @@ export function renderSetlists(container, { onPlay }) {
     for (const s of state.songs.filter(x => !f || x.name.toLowerCase().includes(f))) {
       const inSet = sl.songIds.includes(s.id);
       const handle = h('span', { class: 'handle', 'aria-label': 'Drag into setlist' }, icon('grip'));
-      const row = h('div', { class: 'row lib-row' }, handle, h('span', { class: 'nm' }, s.name),
+      const row = h('div', { class: 'row lib-row' }, handle,
+        h('button', { class: 'nm nm-play', 'aria-label': 'Play ' + s.name, onclick: () => onPlaySong(s) }, s.name),
         inSet ? h('span', { class: 'in-set' }, 'In set') : null,
         h('button', { class: 'btn icon', style: { color: 'var(--amber)' }, 'aria-label': 'Add to setlist', onclick: async () => {
           sl.songIds.push(s.id); await saveSetlist(sl); rerender(); toast(`Added ${s.name}`);
@@ -87,7 +89,7 @@ export function renderSetlists(container, { onPlay }) {
   const search = h('input', { type: 'search', placeholder: 'Search library', value: libFilter, 'aria-label': 'Search library' });
   search.addEventListener('input', () => { libFilter = search.value; fillLib(); });
   fillLib();
-  const right = h('div', { class: 'sl-col' }, h('h2', { style: { margin: '0', fontSize: '20px' } }, 'Library'),
+  const right = h('div', { class: 'sl-col' }, h('h2', { style: { margin: '0', fontSize: '20px' } }, 'Library'), h('p', { class: 'hint' }, 'Tap a song to play it, + to add it to this set.'),
     h('label', { class: 'search' }, icon('search'), search), libList);
 
   view.append(h('div', { class: 'sl-cols' }, left, right));
