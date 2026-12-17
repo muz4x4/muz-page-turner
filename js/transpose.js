@@ -71,7 +71,7 @@ export function guessKey(chords) {
 }
 
 // ---------- reading the chord lines from the PDF ----------
-const MAP_VERSION = 4;   // 4: inline [A] chords inside lyric lines   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
+const MAP_VERSION = 5;   // 4: inline [A] chords inside lyric lines   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
 export const needsAnalysis = song => !song.chordMap || song.chordMap.v !== MAP_VERSION;
 
 // x of character idx in a text piece, using real (proportional) character widths scaled to the piece's width.
@@ -130,7 +130,7 @@ export async function analyseSong(song) {
             const [vx, vy] = vp.convertToViewportPoint(x0, line.y);
             const [vx1] = vp.convertToViewportPoint(x1, line.y);
             const w = Math.max(1, vx1 - vx);
-            pageChords.push({ t: m[0], x: +vx.toFixed(2), by: +vy.toFixed(2), w: +w.toFixed(2), room: +(w * 1.1 + fs * 0.35).toFixed(2), fs: +fs.toFixed(2),
+            pageChords.push({ t: m[0], x: +vx.toFixed(2), by: +vy.toFixed(2), w: +w.toFixed(2), room: +(w * 1.06 + fs * 0.35).toFixed(2), fs: +fs.toFixed(2),
               asc: +(st.ascent || 0.8).toFixed(3), desc: +Math.abs(st.descent || 0.25).toFixed(3), mono: st.fontFamily === 'monospace', inl: 1 });
             allChords.push(parseChord(m[1]));
             count++;
@@ -227,9 +227,7 @@ export function transposeChords(song, i) {
   const flats = useFlats(tk.pc, tk.minor);
   const out = [];
   for (const ch of song.chordMap.pages[i] || []) {
-    let text = transposeToken(ch.t, shift, flats);
-    // Inline "[A]" chords sit inside lyrics: drop the brackets so the new name fits in the same space.
-    if (ch.inl) text = text.replace(/^\[|\]$/g, '');
+    const text = transposeToken(ch.t, shift, flats);   // inline "[A]" keeps its brackets; drawing squeezes it to fit
     if (text !== ch.t) out.push({ ch, text });
   }
   return out;
@@ -242,9 +240,9 @@ export function drawTransposed(ctx, song, i, s, offsetY = 0) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(ch.x * s - 1, top - 1, ch.w * s + 2, (ch.asc + ch.desc) * ch.fs * s + 2);
     ctx.fillStyle = ch.c || '#000';
+    const room = Math.max(ch.w, ch.room - ch.fs * 0.35) * s;
     ctx.font = `${ch.b ? 'bold ' : ''}${ch.fs * s}px ${fontFor(ch)}`;
     ctx.textBaseline = 'alphabetic';
-    const room = Math.max(ch.w, ch.room - ch.fs * 0.35) * s;
     ctx.fillText(nt, ch.x * s, ch.by * s + offsetY, room);
   }
 }

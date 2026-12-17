@@ -315,7 +315,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   #updateBtn { padding: 0 10px; }
   .topbar .btn .lbl { display: none; }
   .row { flex-wrap: wrap; }
-  .note-preview { flex-basis: 100%; order: 5; padding-left: 38px; }
   .sl-cols { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr 1fr; }
   .tabbar button { font-size: 14px; }
@@ -409,3 +408,18 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(0,0,0,.35); }
 .song-tag.end { background: rgba(90,92,98,.95); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .pg-ind.pulse { animation: none; } }
+
+/* song rows: details line up in columns */
+.song-row .name-play { flex: 0 0 clamp(140px, 26vw, 320px); }
+.song-details { display: flex; align-items: center; gap: 10px; flex: 1 1 0; min-width: 0; }
+.song-details .pages-chip { min-width: 64px; text-align: center; }
+@media (max-width: 1100px) {
+  .song-row { flex-wrap: wrap; row-gap: 6px; }
+  .song-row .name-play { flex: 1 1 0; }
+  .song-details { order: 10; flex: 0 0 100%; padding-left: 38px; min-height: 26px; }
+}
+.song-row .key-chip { min-width: 84px; text-align: center; }
+.key-chip.none { background: transparent; }
+.note-preview .sep { color: var(--muted); font-weight: 700; }
+.edit-song-btn { gap: 8px; }
+.edit-song-btn svg { width: 22px; height: 22px; color: var(--amber); }

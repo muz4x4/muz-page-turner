@@ -16,7 +16,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.14.0';
+export const APP_VERSION = '1.15.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -157,17 +157,19 @@ function songRow(s, i) {
   const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
   const preview = h('span', { class: 'note-preview' },
-    h('span', { class: 'cdot', style: hasB ? { background: s.banner.color, borderColor: s.banner.color } : null }),
-    h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No notes yet'),
+    hasB || marks ? h('span', { class: 'sep' }, '|') : null,
+    hasB ? h('span', { class: 'cdot', style: { background: s.banner.color, borderColor: s.banner.color } }) : null,
+    hasB ? h('span', { class: 't' }, s.banner.text.replace(/\n/g, ' · ')) : null,
     marks ? h('span', { class: 'chip' }, marks) : null);
   const row = h('div', { class: 'row song-row', 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
-    h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
-    s.key && s.key.orig ? h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : ''), title: 'Key' },
-      isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`) : null,
-    preview,
+    h('span', { class: 'song-details' },
+    h('span', { class: 'chip pages-chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
+    h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
+      !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
+    preview),
     ytButton(s, render),
-    h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Edit Song'),
+    h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), 'Edit Song'),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
   return row;
 }
@@ -184,7 +186,7 @@ function songMenu(s) {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'menu-list' },
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
-        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, 'Edit Song'),
+        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
         h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, 'Replace PDF (keeps name, setlists and notes)'),
