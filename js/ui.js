@@ -64,7 +64,7 @@ export function toast(msg, action) {
     action ? h('button', { onclick: () => { el.remove(); action.fn(); } }, action.label) : null);
   document.body.appendChild(el);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), action ? 10000 : 3500);
+  toastTimer = setTimeout(() => el.remove(), action ? (action.ms || 10000) : 3500);
 }
 
 export function modal(build, { onClose } = {}) {

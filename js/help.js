@@ -39,6 +39,7 @@ export const HELP = [
     'Drag a song by its dots to reorder the set. ✕ removes a song from the set (it stays in the library). In portrait the YouTube button in a set shows just the red icon.',
     'Tap a song in the set to play from that song onwards. “Play setlist” starts at the top.',
     'Copy or move a set to another gig: open the set, then tap “Copy to gig…” or “Move to gig…” under it and tap the gig. A copy is separate from the original (changing one set doesn’t change the other); copying to this gig makes a duplicate. If the gig already has a set with that name, the new one is called e.g. “Set 1 (2)”. Moving a set out of Basic Set asks first, because new gigs are copied from Basic Set. Tap “Go to gig” on the message to jump there.',
+    'Combine two sets: open the set whose songs you want to add, tap “Merge into…”, then tap the set to add them to (in this gig or another). The songs go on the end, in order; songs already in that set are skipped. “Delete … after merging” is ticked, so the first set goes away; untick it to keep both. Changed your mind? Tap Undo on the message at the bottom (about 20 seconds) and both sets go back exactly as they were.',
   ] },
   { title: 'Play', items: [
     'Pedal: right = next, left = back. At the end of a song, next goes to the next song.',

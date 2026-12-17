@@ -162,6 +162,20 @@ export async function sendSetlistTo(sl, gigId, move) {
   await db.put('setlists', copy);
   return copy;
 }
+// Append one set's songs to another (skipping songs already there). Returns an undo function.
+export async function mergeSetlists(from, into, removeFrom) {
+  const before = { into: [...into.songIds], from: { ...from, songIds: [...from.songIds] } };
+  const add = from.songIds.filter(id => !into.songIds.includes(id));
+  into.songIds.push(...add);
+  await saveSetlist(into);
+  if (removeFrom) await deleteSetlist(from.id);
+  const undo = async () => {
+    into.songIds = before.into; await saveSetlist(into);
+    if (removeFrom) { state.allSetlists.push(before.from); await db.put('setlists', before.from); }
+    state.allSetlists.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  };
+  return { added: add.length, skipped: from.songIds.length - add.length, undo };
+}
 export async function newSetlist(name) {
   const sl = { id: uid(), name, songIds: [], gigId: state.gig.id, createdAt: Date.now(), updatedAt: Date.now() };
   state.allSetlists.push(sl);

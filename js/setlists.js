@@ -3,7 +3,7 @@ import { ytButton } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
-import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig } from './store.js';
+import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
@@ -61,10 +61,38 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     h('div', { class: 'sl-actions' },
       h('button', { class: 'btn small', onclick: () => sendTo(false) }, 'Copy to gig…'),
       h('button', { class: 'btn small', onclick: () => sendTo(true) }, 'Move to gig…'),
+      h('button', { class: 'btn small', onclick: () => mergeInto() }, 'Merge into…'),
     h('button', { class: 'btn danger small', onclick: async () => {
       if (!await confirmBox('Delete this setlist?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete setlist', true)) return;
       await deleteSetlist(sl.id); currentId = null; rerender();
     } }, 'Delete setlist')));
+
+  function mergeInto() {
+    const here = state.gig;
+    const gigs = [here, ...state.gigs.filter(g => g.id !== here.id && !g.archived)];
+    const groups = gigs.map(g => ({ g, sets: state.allSetlists.filter(x => x.gigId === g.id && x.id !== sl.id) })).filter(x => x.sets.length);
+    modal((box, close) => {
+      const del = h('input', { type: 'checkbox', checked: true });
+      const pick = async target => {
+        close();
+        const r = await mergeSetlists(sl, target, del.checked);
+        if (del.checked || target.gigId === here.id) { currentId = target.gigId === here.id ? target.id : null; localStorage.setItem('mpt.currentSetlist', currentId || ''); }
+        rerender();
+        const msg = `Added ${r.added} song${r.added === 1 ? '' : 's'} to “${target.name}”` + (r.skipped ? ` (${r.skipped} already there)` : '') + (del.checked ? `. “${sl.name}” deleted.` : '.');
+        toast(msg, { label: 'Undo', ms: 20000, fn: async () => {
+          await r.undo(); currentId = sl.id; localStorage.setItem('mpt.currentSetlist', sl.id); rerender(); toast('Merge undone: both sets are back as they were');
+        } });
+      };
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, `Merge “${sl.name}” into…`), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        h('p', { class: 'hint' }, `Its songs are added to the end of the set you tap, in order. Songs already in that set are skipped. You can Undo straight after.`),
+        h('label', { class: 'check-row' }, del, h('span', null, `Delete “${sl.name}” after merging`)),
+        groups.length ? h('div', { class: 'list' }, ...groups.flatMap(({ g, sets }) => [
+          h('div', { class: 'merge-gig' }, gigLabel(g) + (g.id === here.id ? ' (this gig)' : '')),
+          ...sets.map(x => h('button', { class: 'row gig-pick', onclick: () => pick(x) }, h('span', { class: 'nm' }, x.name),
+            h('small', { class: 'sub' }, `${x.songIds.length} song${x.songIds.length === 1 ? '' : 's'}`)))]))
+          : h('p', null, 'There is no other set to merge into yet.'));
+    });
+  }
 
   function sendTo(move) {
     const here = state.gig;
