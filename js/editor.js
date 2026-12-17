@@ -12,10 +12,11 @@ import { uid } from './db.js';
 import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift, keyName } from './transpose.js';
 
 const DEFAULT_PREFS = { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true, fingerDraw: false,
-  fit: { land: 'width', port: 'page' }, railHidden: { land: false, port: false } };
+  fit: { land: 'width', port: 'page' }, railHidden: { land: false, port: false }, landOpen: { banner: true, key: true } };
 const prefs = { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem('mpt.editorPrefs') || 'null') || {}) };
 prefs.fit = { ...DEFAULT_PREFS.fit, ...(prefs.fit || {}) };
 prefs.railHidden = { ...DEFAULT_PREFS.railHidden, ...(prefs.railHidden || {}) };
+prefs.landOpen = { ...DEFAULT_PREFS.landOpen, ...(prefs.landOpen || {}) };
 if (!['draw', 'text', 'erase'].includes(prefs.mode)) prefs.mode = 'draw';
 const savePrefs = () => localStorage.setItem('mpt.editorPrefs', JSON.stringify(prefs));
 const orient = () => (innerWidth > innerHeight ? 'land' : 'port');
@@ -76,16 +77,19 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
   const undoBtn = railBtn('undo', 'Undo', doUndo);
-  const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => togglePanel('banner'));
-  const keyBtn = noBanner ? null : railBtn('key', 'Key', () => togglePanel('key'));
+  const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => secTap('banner'));
+  const keyBtn = noBanner ? null : railBtn('key', 'Key', () => secTap('key'));
   const hideBtn = railBtn('hide', 'Hide', () => setRailHidden(true), { aria: 'Hide tools' });
+  const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
     h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn)),
     h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
-    h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn, fitBtn, hideBtn));
+    noBanner ? null : h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn),
+    secEls.banner, secEls.key,
+    h('div', { class: 'rail-grp rail-two' }, fitBtn, hideBtn));
   root.append(stage, rail);
   container.replaceChildren(root);
 
@@ -97,8 +101,9 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     for (const [m, b] of Object.entries(modeBtns)) b.classList.toggle('on', prefs.mode === m);
     fingerBtn.classList.toggle('lit', prefs.fingerDraw);
     fingerBtn.querySelector('span').replaceChildren('Finger', h('i', { class: 'land-only' }, ' draw'), prefs.fingerDraw ? ': on' : ': off');
-    if (bannerBtn) bannerBtn.classList.toggle('on', panel === 'banner');
-    if (keyBtn) keyBtn.classList.toggle('on', panel === 'key');
+    const secOn = n => (o === 'land' ? !!prefs.landOpen[n] : panel === n);
+    if (bannerBtn) bannerBtn.classList.toggle('on', secOn('banner'));
+    if (keyBtn) keyBtn.classList.toggle('on', secOn('key'));
     undoBtn.disabled = !undo.length;
     prevBtn.disabled = pi === 0;
     nextBtn.disabled = pi >= song.pageCount - 1;
@@ -108,12 +113,28 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     wrap.className = 'page-wrap mode-' + prefs.mode;
     if (keyBtn) {
       const k = song.key, kn = o => keyName({ pc: o, minor: k.orig.minor });
-      keyBtn.querySelector('span').textContent = k && k.orig ? (songShift(song) ? `Key ${keyName(k.orig)} → ${kn(k.to)}` : `Key ${keyName(k.orig)}`) : 'Key';
+      keyBtn.querySelector('span').replaceChildren('Key', h('i', { class: 'land-only' }, k && k.orig ? (songShift(song) ? ` ${keyName(k.orig)} → ${kn(k.to)}` : ` ${keyName(k.orig)}`) : ''));
     }
-    if (bannerBtn) bannerBtn.querySelector('span').textContent = (song.banner.text || '').trim() ? 'Banner ✓' : 'Banner';
+    if (bannerBtn) bannerBtn.querySelector('span').replaceChildren('Banner', h('i', { class: 'land-only' }, (song.banner.text || '').trim() ? ' ✓' : ''));
   }
   const inline = () => orient() === 'land';
   let optsFor = null;
+  // Banner and Key: inline sections in the landscape panel, pop-up panels in portrait.
+  function secTap(name) {
+    if (inline()) { prefs.landOpen[name] = !prefs.landOpen[name]; savePrefs(); refreshSec(name); refreshRail(); }
+    else togglePanel(name);
+  }
+  function refreshSec(name) {
+    const el = secEls[name];
+    if (!el) return;
+    if (inline() && prefs.landOpen[name]) {
+      const body = h('div', { class: 'panel-body' });
+      el.replaceChildren(h('div', { class: 'opts-title' }, name === 'key' ? 'Key' : 'Banner'), body);
+      el.hidden = false;
+      buildPanel(name, body, true);
+    } else { el.hidden = true; el.replaceChildren(); }
+    if (panel === name) { if (inline()) closePanel(); else openPanel(name); }
+  }
   function refreshOpts() {      // redraw the tool options wherever they are shown
     if (inline()) {
       optsFor = prefs.mode;
@@ -185,10 +206,10 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
       ta.value = song.banner.text || '';
       let t = null;
       ta.addEventListener('input', () => { song.banner.text = ta.value; save(); clearTimeout(t); t = setTimeout(() => fit(true), 150); });
-      const opt = (label, on, fn) => h('button', { class: 'btn small' + (on ? ' on' : ''), onclick: () => { fn(); save(); fit(true); openPanel('banner'); } }, label);
+      const opt = (label, on, fn) => h('button', { class: 'btn small' + (on ? ' on' : ''), onclick: () => { fn(); save(); fit(true); refreshSec('banner'); } }, label);
       body.append(ta,
         h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (song.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
-          onclick: () => { song.banner.color = c; save(); fit(true); openPanel('banner'); } }))),
+          onclick: () => { song.banner.color = c; save(); fit(true); refreshSec('banner'); } }))),
         h('div', { class: 'tool-row' }, ...['s', 'm', 'l'].map(sz => opt({ s: 'Small', m: 'Medium', l: 'Large' }[sz], song.banner.size === sz, () => { song.banner.size = sz; }))),
         h('div', { class: 'tool-row' }, opt('First page only', !song.banner.allPages, () => { song.banner.allPages = false; }), opt('Every page', song.banner.allPages, () => { song.banner.allPages = true; })));
     } else if (name === 'key') {
@@ -203,7 +224,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
       try { await analyseSong(song); await flush(); }
       catch (e) { body.replaceChildren(h('p', { class: 'hint' }, 'Could not read the chords: ' + e.message)); return; }
     }
-    if (panel !== 'key') return;
+    if (!body.isConnected) return;
     const k = song.key;
     if (!song.chordMap.count || !k || !k.orig) { body.replaceChildren(h('p', { class: 'hint' }, 'No chord lines found in this song, so it can’t be transposed.')); return; }
     const kv = o => o.pc + (o.minor ? 'm' : '');
@@ -224,7 +245,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
       songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
   }
-  async function keyChanged() { await flush(); hiRes(); refreshRail(); if (panel === 'key') openPanel('key'); }
+  async function keyChanged() { await flush(); hiRes(); refreshRail(); refreshSec('key'); }
 
   // ---------- sizing, zoom and panning ----------
   function fit(keep) {
@@ -546,7 +567,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     clearTimeout(roT);
     roT = setTimeout(() => {
       const o = orient();
-      if (o !== lastOrient) { lastOrient = o; refreshRail(); refreshOpts(); fit(false); }  // new orientation: its own fit and tool layout
+      if (o !== lastOrient) { lastOrient = o; refreshRail(); refreshOpts(); refreshSec('banner'); refreshSec('key'); fit(false); }  // new orientation: its own fit and tool layout
       else fit(true);                                                       // same orientation: keep place and zoom
     }, 120);
   });
@@ -554,6 +575,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)));
   refreshRail();
   refreshOpts();
+  refreshSec('banner'); refreshSec('key');
   requestAnimationFrame(() => fit(false));
   showHint();
 

@@ -74,7 +74,7 @@ export const HELP = [
     'Drawings and text boxes stay where you put them, so check they still line up after a key change.',
   ] },
   { title: 'Edit Song', items: [
-    'Library › Edit Song opens the song full screen. In landscape the tools fill a panel on the right (about a quarter of the screen) and the options for Draw, Text or Erase are always on show there. In portrait the tools are one row across the top; tap Draw, Text or Erase again to see its options. “Hide” tucks the tools away; “Tools” brings them back.',
+    'Library › Edit Song opens the song full screen. In landscape the tools fill a panel on the right (about a quarter of the screen) and the options for Draw, Text or Erase, the Banner and the Key are all on show there (tap Banner or Key to fold its section away). In portrait the tools are one row across the top; tap Draw, Text or Erase again to see its options. “Hide” tucks the tools away; “Tools” brings them back.',
     'One finger moves the page. Two fingers zoom. The Apple Pencil draws (or erases). Turn on “Finger draw” (it lights up amber and says on) to draw with a finger too.',
     '“Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.',
     'Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.',

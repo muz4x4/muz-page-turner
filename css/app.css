@@ -240,6 +240,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .rail-pages { justify-content: flex-end; }
   .rail-pages .rail-btn { min-height: 44px; width: 40px; padding: 0; background: transparent; }
   .rail-pages .rail-btn span { display: none; }
+  .rail-opts[hidden] { display: none; }
   .rail-opts { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
   .rail-opts .opts-title { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
   .rail-opts .swatch { width: 36px; height: 36px; }
