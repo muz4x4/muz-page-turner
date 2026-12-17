@@ -329,3 +329,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .yt-rate { min-width: 54px; text-align: center; font-weight: 800; color: var(--amber); }
 .yt-ads { margin-left: auto; color: var(--muted); }
 .yt-tip { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-clear { flex: none; width: 40px; height: 40px; margin-right: -6px; border: 0; border-radius: 50%; background: var(--panel2, #2a2c31); color: var(--text); display: flex; align-items: center; justify-content: center; }
+.search-clear svg { width: 18px !important; height: 18px !important; color: var(--text) !important; }

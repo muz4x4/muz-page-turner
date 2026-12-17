@@ -100,3 +100,28 @@ export function pickFiles(accept, multiple = true) {
     inp.click();
   });
 }
+
+// Every search box (label.search) gets a big ✕ button that clears it. Added automatically.
+function addClear(label) {
+  const input = label.querySelector('input');
+  if (!input || label.querySelector('.search-clear')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'search-clear';
+  btn.setAttribute('aria-label', 'Clear search');
+  btn.appendChild(icon('x'));
+  const sync = () => { btn.hidden = !input.value; };
+  btn.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    sync(); input.focus();
+  });
+  input.addEventListener('input', sync);
+  label.appendChild(btn);
+  sync();
+}
+const scan = root => { if (root.querySelectorAll) root.querySelectorAll('label.search').forEach(addClear); };
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('label.search')) addClear(n); scan(n); } })
+  .observe(document.documentElement, { childList: true, subtree: true });
+scan(document);
