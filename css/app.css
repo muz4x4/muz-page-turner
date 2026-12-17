@@ -452,3 +452,9 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .play.video-mode .play-btn { display: none; }
 .share-gigs { display: flex; flex-direction: column; gap: 10px; max-height: 40vh; overflow: auto; margin: 8px 0; }
 .share-hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+.sf-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.sf-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 15px; font-weight: 600; }
+.sf-chip.on { background: var(--amber); border-color: var(--amber); color: #1a1a1a; }
+.sf-n { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.1); }
+.sf-chip.on .sf-n { background: rgba(0,0,0,.18); }
+.az span.dim { opacity: .3; }

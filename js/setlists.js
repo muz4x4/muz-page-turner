@@ -2,6 +2,7 @@
 import { ytButton } from './youtube.js';
 import { gigBar } from './gigs.js';
 import { h, icon, confirmBox, toast, alphaIndex, letterOf } from './ui.js';
+import { filterChips, filterSongs, getFilter } from './songfilter.js';
 import { state, songById, saveSetlist, newSetlist, deleteSetlist } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
@@ -72,10 +73,13 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
 
   // ----- right: library -----
   const libList = h('div', { class: 'list', 'data-sk': 'lib' });
+  const chips = filterChips('setlists', () => fillLib());
   const fillLib = () => {
     libList.replaceChildren();
-    const f = libFilter.toLowerCase();
-    for (const s of state.songs.filter(x => !f || x.name.toLowerCase().includes(f))) {
+    chips.setText(libFilter);
+    const shown = filterSongs('setlists', libFilter);
+    if (state.songs.length && !shown.length) libList.append(h('div', { class: 'empty' }, getFilter('setlists').id === 'all' ? 'No songs match.' : 'No songs match this filter.'));
+    for (const s of shown) {
       const inSet = sl.songIds.includes(s.id);
       const handle = h('span', { class: 'handle', 'aria-label': 'Drag into setlist' }, icon('grip'));
       const row = h('div', { class: 'row lib-row', 'data-letter': letterOf(s.name) }, handle,
@@ -93,7 +97,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   search.addEventListener('input', () => { libFilter = search.value; fillLib(); });
   fillLib();
   const right = h('div', { class: 'sl-col' }, h('h2', { style: { margin: '0', fontSize: '20px' } }, 'Library'), h('p', { class: 'hint' }, 'Tap a song to play it, + to add it to this set.'),
-    h('label', { class: 'search' }, icon('search'), search), alphaIndex(libList));
+    h('label', { class: 'search' }, icon('search'), search), chips.el, alphaIndex(libList));
 
   view.append(h('div', { class: 'sl-cols' }, left, right));
   container.replaceChildren(view);

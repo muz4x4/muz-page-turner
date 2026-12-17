@@ -5,6 +5,7 @@ import { ytButton, editLink, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount, BANNER_COLORS } from './annot.js';
+import { filterChips, filterSongs, getFilter } from './songfilter.js';
 import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './transpose.js';
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
@@ -16,7 +17,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.17.0';
+export const APP_VERSION = '1.18.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -113,16 +114,17 @@ function renderLibrary() {
   const search = h('input', { type: 'search', placeholder: 'Search songs', value: libFilter, 'aria-label': 'Search songs' });
   const listEl = h('div', { class: 'list' });
   const count = h('span', { class: 'sub' });
+  const chips = filterChips('library', () => fill());
   const fill = () => {
     listEl.replaceChildren();
-    const f = libFilter.toLowerCase();
-    const songs = state.songs.filter(s => !f || s.name.toLowerCase().includes(f));
+    const songs = filterSongs('library', libFilter);
+    chips.setText(libFilter);
     count.textContent = `${state.songs.length} song${state.songs.length === 1 ? '' : 's'} on this device`;
     songs.forEach((s, i) => listEl.append(songRow(s, i)));
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
         h('p', null, 'Tap “Add PDFs from Files” to bring in PDFs saved on this iPad, or import from The Pints.')));
-    } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, 'No songs match.'));
+    } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
   search.addEventListener('input', () => { libFilter = search.value; fill(); });
   fill();
@@ -133,6 +135,7 @@ function renderLibrary() {
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
       h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube')),
     h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Edit Song opens the banner, drawing, text and key editor.'),
+    chips.el,
     alphaIndex(listEl)));
 }
 

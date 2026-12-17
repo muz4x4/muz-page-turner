@@ -27,7 +27,8 @@ export const HELP = [
     'Search: type part of a name in the search box. The ✕ in the box clears it. Search boxes in Setlists and Import have the ✕ too.',
     'Under each name: pages | key | your notes (banner text, or e.g. “1 drawing · 2 text”), lined up in columns. Nothing is shown when a song has no notes. An amber key like “G → A” means the song is transposed.',
     'The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.',
-    'Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.',
+    'Filter chips under the buttons: All, Sheets (songs with a PDF), ▶ YouTube only, Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.',
+    'Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. Letters with no songs showing are dimmed. The Setlists library list has it too.',
     '“Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.',
   ] },
   { title: 'Setlists', items: [

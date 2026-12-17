@@ -148,7 +148,14 @@ export function alphaIndex(list) {
     groups = [];
     for (let k = 0; k < LETTERS.length; k += size) groups.push(LETTERS.slice(k, k + size));
     strip.replaceChildren(...groups.map(g => h('span', null, g.length === 1 ? g[0] : g[0] + '–' + g[g.length - 1])));
+    dim();
   };
+  // Letters with no songs in the list (after search or filter) are dimmed.
+  const dim = () => {
+    const have = new Set([...list.querySelectorAll('[data-letter]')].map(r => r.dataset.letter));
+    groups.forEach((g, k) => strip.children[k] && strip.children[k].classList.toggle('dim', !g.some(l => have.has(l))));
+  };
+  new MutationObserver(dim).observe(list, { childList: true });
   const jump = clientY => {
     const r = strip.getBoundingClientRect();
     if (!groups.length) return;
