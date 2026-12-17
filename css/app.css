@@ -249,6 +249,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 /* ---------- small screens (iPhone) ---------- */
 @media (max-width: 700px) {
   .brand span.long { display: none; }
+  #updateBtn { padding: 0 10px; }
   .topbar .btn .lbl { display: none; }
   .row { flex-wrap: wrap; }
   .note-preview { flex-basis: 100%; order: 5; padding-left: 38px; }

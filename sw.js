@@ -12,7 +12,10 @@ self.addEventListener('install', e => {
   })());
 });
 
-self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
+self.addEventListener('message', e => {
+  if (e.data === 'skipWaiting') self.skipWaiting();
+  if (e.data === 'version' && e.ports[0]) e.ports[0].postMessage(self.APP_FILES_VERSION);
+});
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {

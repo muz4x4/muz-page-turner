@@ -11,7 +11,12 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
+let swReg = null;
+document.getElementById('appVer').textContent = 'v' + APP_VERSION;
+const headerUpdateBtn = document.getElementById('updateBtn');
+headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn));
+function markUpdateReady() { headerUpdateBtn.textContent = 'Update ready'; headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
 const tabbar = document.querySelector('.tabbar');
@@ -340,6 +345,14 @@ async function afterRestore(r) {
 function renderSettings() {
   const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Settings')));
 
+  const build = h('span', null, '');
+  buildId().then(id => { if (id) build.textContent = ` (build ${id})`; });
+  const upBtn = h('button', { class: 'btn primary', onclick: () => checkForUpdate(upBtn) }, 'Check for updates');
+  v.append(h('div', { class: 'card' }, h('h2', null, 'App version'),
+    h('p', null, `Muz Page Turner version ${APP_VERSION}`, build),
+    h('div', null, upBtn),
+    h('p', null, 'Updating only replaces the app itself. Your songs, stage notes and setlists stay on this device.')));
+
   v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
     h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
     h('div', null, h('button', { class: 'btn primary', onclick: openPedalSetup }, 'Pedal setup and test'))));
@@ -406,7 +419,6 @@ function renderSettings() {
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
-  v.append(h('p', { class: 'hint' }, `Muz Page Turner ${APP_VERSION}`));
   main.replaceChildren(v);
 }
 
@@ -450,6 +462,48 @@ function openPedalSetup() {
   }, { onClose: () => cancelLearn() });
 }
 
+// ---------------- version & updates ----------------
+function buildId() {
+  const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+  if (!c) return Promise.resolve('');
+  return new Promise(res => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = e => res(String(e.data || '').slice(0, 7));
+    c.postMessage('version', [ch.port2]);
+    setTimeout(() => res(''), 1500);
+  });
+}
+
+async function checkForUpdate(btn) {
+  const label = btn.textContent === 'Update ready' ? 'Update' : btn.textContent;
+  if (!swReg) { toast('Updates work once the app is opened from its web address'); return; }
+  if (!navigator.onLine) { toast('No internet right now. Try again when you are online.'); return; }
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    await swReg.update();
+    let w = swReg.waiting || swReg.installing;
+    if (w && w.state !== 'installed' && w.state !== 'activated') {
+      btn.textContent = 'Downloading update…';
+      await new Promise(res => {
+        const done = () => { if (w.state === 'installed' || w.state === 'redundant' || w.state === 'activated') res(); };
+        w.addEventListener('statechange', done);
+        setTimeout(res, 60000);
+      });
+      w = swReg.waiting;
+    }
+    if (w) {
+      btn.textContent = 'Updating…';
+      w.postMessage('skipWaiting'); // page reloads when the new version takes over
+    } else {
+      toast(`You have the latest version (${APP_VERSION})`);
+      btn.disabled = false; btn.textContent = label;
+    }
+  } catch (e) {
+    toast('Could not check for updates: ' + e.message);
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
 // ---------------- start-up ----------------
 async function start() {
   const r = drive.handleRedirect();
@@ -465,7 +519,8 @@ async function start() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js');
-      const prompt = w => toast('A new version of the app is ready.', { label: 'Update', fn: () => w.postMessage('skipWaiting') });
+      swReg = reg;
+      const prompt = w => { markUpdateReady(); toast('A new version of the app is ready.', { label: 'Update', fn: () => w.postMessage('skipWaiting') }); };
       if (reg.waiting && navigator.serviceWorker.controller) prompt(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;
