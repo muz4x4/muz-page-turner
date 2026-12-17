@@ -10,8 +10,9 @@ import * as drive from './drive.js';
 import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
+import { HELP } from './help.js';
 
-export const APP_VERSION = '1.3.5';
+export const APP_VERSION = '1.4.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -35,6 +36,7 @@ const pedalPill = document.getElementById('pedalPill');
 pedalPill.addEventListener('click', openPedalSetup);
 document.getElementById('backupBtn').addEventListener('click', () => backupNow());
 document.getElementById('playBtn').addEventListener('click', choosePlay);
+document.getElementById('helpBtn').addEventListener('click', () => go('help'));
 onPedalSeen(() => {
   pedalSeenAt = Date.now();
   pedalPill.classList.add('seen', 'flash');
@@ -59,6 +61,7 @@ function render() {
   else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start), onPlaySong: s => play([s.id], s.name) });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
+  else if (view === 'help') renderHelp();
 }
 
 function play(ids, title, startSong = 0) {
@@ -431,6 +434,21 @@ function renderSettings() {
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
+  main.replaceChildren(v);
+}
+
+// ---------------- Help ----------------
+function renderHelp() {
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Help'),
+    h('span', { class: 'sub' }, `Muz Page Turner ${APP_VERSION}`)));
+  const jump = h('div', { class: 'help-jump' });
+  HELP.forEach((sec, k) => {
+    const id = 'help-' + k;
+    jump.append(h('button', { class: 'btn small', onclick: () => document.getElementById(id).scrollIntoView({ block: 'start' }) }, sec.title));
+  });
+  v.append(jump);
+  HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('h2', null, sec.title),
+    h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))))));
   main.replaceChildren(v);
 }
 
