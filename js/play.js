@@ -1,0 +1,259 @@
+// Stage mode: full screen, pedal / tap / swipe page turns through a setlist.
+//  Portrait: whole page fits the screen.
+//  Landscape: page at full width; first press shows the bottom half, next press the next page.
+import { h, icon, modal } from './ui.js';
+import { renderPage, pageSize } from './pdfrender.js';
+import { setPedalHandler, onPedalSeen } from './pedal.js';
+import { songById } from './store.js';
+
+let P = null; // current play session
+
+export function isPlaying() { return !!P; }
+
+export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
+  const songs = songIds.map(songById).filter(Boolean);
+  if (!songs.length) return;
+  const root = h('div', { class: 'play' });
+  const stage = h('div', { class: 'play-stage' });
+  const bar = h('div', { class: 'play-bar' });
+  root.append(bar, stage);
+  document.body.appendChild(root);
+
+  P = { root, stage, bar, songs, title, si: Math.min(startSong, songs.length - 1), pi: 0, hi: 0, canvas: null, onExit, token: 0 };
+
+  // ----- top bar -----
+  const exitBtn = h('button', { class: 'btn', onclick: exit }, 'Exit');
+  P.posEl = h('span', { class: 'pos' });
+  P.titleEl = h('button', { class: 'title', onclick: jumpList, 'aria-label': 'Jump to a song' });
+  P.pgEl = h('span', { class: 'pg' });
+  P.nextEl = h('span', { class: 'next-up' });
+  P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
+  const zonesBtn = h('button', { class: 'btn', onclick: () => showZones(2500) }, 'Tap zones');
+  const btnsBtn = h('button', { class: 'btn', onclick: () => {
+    const hide = localStorage.getItem('mpt.hideButtons') !== '1';
+    localStorage.setItem('mpt.hideButtons', hide ? '1' : '0');
+    root.classList.toggle('no-btns', hide);
+  } }, 'Buttons');
+  root.classList.toggle('no-btns', localStorage.getItem('mpt.hideButtons') === '1');
+  bar.append(exitBtn, P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, zonesBtn, btnsBtn);
+
+  // ----- on-screen buttons -----
+  const backBtn = h('button', { class: 'play-btn back', 'aria-label': 'Back' }, 'Back', h('small', null, 'Left pedal'));
+  const nextBtn = h('button', { class: 'play-btn next', 'aria-label': 'Next' }, 'Next', h('small', null, 'Right pedal'));
+  for (const [b, fn] of [[backBtn, back], [nextBtn, next]]) {
+    b.addEventListener('pointerdown', e => e.stopPropagation());
+    b.addEventListener('pointerup', e => { e.stopPropagation(); fn(); });
+  }
+  P.loading = h('div', { class: 'play-loading', hidden: true }, 'Loading…');
+  P.toastEl = h('div', { class: 'play-toast', style: { opacity: 0 } });
+  stage.append(P.loading, backBtn, nextBtn, P.toastEl);
+
+  // ----- touch: tap zones + swipe -----
+  let down = null;
+  stage.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) { down = null; return; }
+    down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  stage.addEventListener('pointercancel', () => { down = null; });
+  stage.addEventListener('pointerup', e => {
+    if (!down || !e.isPrimary) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = performance.now() - down.t;
+    down = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) { dx < 0 ? next() : back(); return; }
+    if (Math.hypot(dx, dy) < 18 && dt < 700) {
+      const r = stage.getBoundingClientRect();
+      (e.clientX - r.left < r.width / 3) ? back() : next();
+    }
+  });
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+
+  setPedalHandler(dir => (dir === 'next' ? next() : back()));
+  P.unseen = onPedalSeen(() => {
+    P.dotEl.classList.add('seen', 'flash');
+    setTimeout(() => P && P.dotEl.classList.remove('flash'), 180);
+  });
+  P.onResize = () => { if (P) show(false); };
+  window.addEventListener('resize', P.onResize);
+  P.onVis = () => { if (document.visibilityState === 'visible') wakeLock(); };
+  document.addEventListener('visibilitychange', P.onVis);
+
+  enterFullscreen();
+  wakeLock();
+  show(false);
+  showZones(1800);
+  flash(`1/${songs.length} · ${songs[P.si].name}`);
+}
+
+function exit() {
+  if (!P) return;
+  const { onExit } = P;
+  window.removeEventListener('resize', P.onResize);
+  document.removeEventListener('visibilitychange', P.onVis);
+  P.unseen();
+  if (P.lock) P.lock.release().catch(() => {});
+  P.root.remove();
+  P = null;
+  setPedalHandler(null);
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+  onExit && onExit();
+}
+
+function enterFullscreen() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return;
+  const el = document.documentElement;
+  try {
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch {}
+}
+
+async function wakeLock() {
+  try { if (P && navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch {}
+}
+
+// Layout for one page: display size, offset, and the scroll stops ("halves").
+function layout(song, pi) {
+  const r = P.stage.getBoundingClientRect();
+  const sw = r.width, sh = r.height;
+  const { w: pw, h: ph } = pageSize(song, pi);
+  const landscape = sw > sh * 1.05;
+  let scale = landscape ? sw / pw : Math.min(sw / pw, sh / ph);
+  const dw = pw * scale, dh = ph * scale;
+  const left = (sw - dw) / 2;
+  let stops, top;
+  if (!landscape || dh <= sh * 1.02) { stops = [0]; top = Math.max(0, (sh - dh) / 2); }
+  else { stops = [0, dh - sh]; top = 0; }
+  return { sw, sh, dw, dh, left, top, stops, landscape };
+}
+
+function stopsFor(si, pi) { return layout(P.songs[si], pi).stops.length; }
+
+async function show(animate) {
+  const song = P.songs[P.si];
+  const L = layout(song, P.pi);
+  if (P.hi > L.stops.length - 1) P.hi = L.stops.length - 1;
+  updateBar(L);
+  const key = `${song.id}:${P.pi}`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (P.canvasKey === key && P.canvas && Math.abs(parseFloat(P.canvas.style.width) - L.dw) < 1) {
+    place(P.canvas, L, animate);
+  } else {
+    const my = ++P.token;
+    const slow = setTimeout(() => { if (P && P.token === my) P.loading.hidden = false; }, 200);
+    let canvas;
+    try { canvas = await renderPage(song, P.pi, L.dw * dpr); }
+    catch (e) { clearTimeout(slow); if (P) { P.loading.hidden = false; P.loading.textContent = 'Could not show this page: ' + e.message; } return; }
+    clearTimeout(slow);
+    if (!P || P.token !== my) return;
+    P.loading.hidden = true;
+    P.loading.textContent = 'Loading…';
+    if (P.canvas && P.canvas !== canvas) P.canvas.remove();
+    canvas.classList.remove('anim');
+    P.stage.insertBefore(canvas, P.stage.firstChild);
+    P.canvas = canvas; P.canvasKey = key;
+    place(canvas, L, false);
+  }
+  prefetch(dpr);
+}
+
+function place(canvas, L, animate) {
+  canvas.style.width = L.dw + 'px';
+  canvas.style.height = L.dh + 'px';
+  canvas.style.left = L.left + 'px';
+  canvas.style.top = L.top + 'px';
+  canvas.classList.toggle('anim', !!animate);
+  canvas.style.transform = `translateY(${-L.stops[P.hi]}px)`;
+}
+
+function prefetch(dpr) {
+  const targets = [];
+  const s = P.songs[P.si];
+  if (P.pi + 1 < s.pageCount) targets.push([s, P.pi + 1]);
+  else if (P.si + 1 < P.songs.length) targets.push([P.songs[P.si + 1], 0]);
+  if (P.pi > 0) targets.push([s, P.pi - 1]);
+  if (P.pi + 2 < s.pageCount) targets.push([s, P.pi + 2]);
+  setTimeout(() => {
+    for (const [song, pi] of targets) {
+      if (!P) return;
+      renderPage(song, pi, layout(song, pi).dw * dpr).catch(() => {});
+    }
+  }, 60);
+}
+
+function updateBar(L) {
+  const song = P.songs[P.si];
+  P.posEl.textContent = `${P.si + 1}/${P.songs.length}`;
+  P.titleEl.textContent = song.name;
+  let pg = `p${P.pi + 1}/${song.pageCount}`;
+  if (L.stops.length > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
+  P.pgEl.textContent = pg;
+  const lastView = P.pi === song.pageCount - 1 && P.hi === L.stops.length - 1;
+  const nextSong = P.songs[P.si + 1];
+  P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
+}
+
+function next() {
+  if (!P) return;
+  const song = P.songs[P.si];
+  const n = stopsFor(P.si, P.pi);
+  if (P.hi < n - 1) { P.hi++; show(true); return; }
+  if (P.pi < song.pageCount - 1) { P.pi++; P.hi = 0; show(false); return; }
+  if (P.si < P.songs.length - 1) {
+    P.si++; P.pi = 0; P.hi = 0; show(false);
+    flash(`${P.si + 1}/${P.songs.length} · ${P.songs[P.si].name}`);
+    return;
+  }
+  flash('End of setlist');
+}
+
+function back() {
+  if (!P) return;
+  if (P.hi > 0) { P.hi--; show(true); return; }
+  if (P.pi > 0) { P.pi--; P.hi = stopsFor(P.si, P.pi) - 1; show(false); return; }
+  if (P.si > 0) {
+    P.si--;
+    const s = P.songs[P.si];
+    P.pi = s.pageCount - 1; P.hi = stopsFor(P.si, P.pi) - 1; show(false);
+    flash(`Back to ${P.si + 1}/${P.songs.length} · ${s.name}`);
+    return;
+  }
+  flash('Start of setlist');
+}
+
+function goSong(i) {
+  P.si = i; P.pi = 0; P.hi = 0; show(false);
+  flash(`${i + 1}/${P.songs.length} · ${P.songs[i].name}`);
+}
+
+let flashTimer = null;
+function flash(msg) {
+  if (!P) return;
+  P.toastEl.textContent = msg;
+  P.toastEl.style.opacity = 1;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { if (P) P.toastEl.style.opacity = 0; }, 1600);
+}
+
+function showZones(ms) {
+  if (!P) return;
+  const z = h('div', { class: 'zone-hint' },
+    h('div', { class: 'zb' }, h('span', null, 'Tap: Back')),
+    h('div', { class: 'zn' }, h('span', null, 'Tap: Next · or swipe left')));
+  P.stage.appendChild(z);
+  setTimeout(() => { z.style.opacity = 0; }, ms);
+  setTimeout(() => z.remove(), ms + 700);
+}
+
+function jumpList() {
+  modal((box, close) => {
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, P.title || 'Songs'), h('button', { class: 'btn primary', onclick: close }, 'Close')));
+    const list = h('div', { class: 'list' });
+    P.songs.forEach((s, i) => list.append(
+      h('button', { class: 'pick-row' + (i === P.si ? ' cur' : ''), onclick: () => { close(); goSong(i); } },
+        h('span', { class: 'idx', style: { color: 'var(--amber)', fontWeight: 700, width: '28px' } }, String(i + 1)),
+        h('b', null, s.name), h('span', { class: 'chip' }, `${s.pageCount} p`))));
+    box.append(list);
+  });
+}

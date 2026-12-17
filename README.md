@@ -1,0 +1,44 @@
+# Muz Page Turner
+
+An offline page turner for the iRig BlueTurn pedal, made for iPad (portrait first, landscape works too). iPhone works for reading.
+
+**Open it:** https://muz4x4.github.io/irig-bluetooth-pageturner/
+
+## Install on the iPad
+
+1. Open the link above in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately from the Home Screen app.
+
+Once installed it works with no internet. Songs, stage notes and setlists are stored on the iPad.
+
+## What it does
+
+- **Library**: every song, sorted A–Z. Tap a name to correct it. Search by name.
+- **Stage notes**: a coloured banner at the top of the page (intro, count-in, tuning), finger or Apple Pencil drawing (draw, erase, undo), and text boxes you can type into and drag anywhere. Text boxes have no background so the music stays visible (an optional thin white outline keeps text readable over notes). Notes are saved as a layer over the original PDF.
+- **Setlists**: drag songs in from the library and drag to reorder (or use + and the arrows).
+- **Play**: full screen. Pedal right = next, left = back. At the end of a song, next goes to the next song.
+  - Portrait shows the whole page.
+  - Landscape shows the page at full width: top half, then bottom half, then the next page.
+  - If the pedal fails: tap the right two-thirds of the screen (or swipe left) for next, tap the left third (or swipe right) for back, or use the Back / Next buttons.
+- **Pedal**: the BlueTurn is a Bluetooth keyboard. Pedal keys are caught before anything else, so they turn the page even while a text box is selected. Default keys: Right / Down / Page Down / Space = next, Left / Up / Page Up = back. **Learn key** sets any other key.
+- **Import**: PDFs from the Files app now. Search and convert `.docx` songs from the shared Google Drive folder *The Pints* after the one-time Google setup.
+- **Backup**: save a backup file to the iPad, or back up to your own Google Drive (after setup). Drive backup also saves each song as a PDF with the stage notes drawn in.
+
+## The Pints is read-only
+
+The app never changes anything in The Pints. To convert a `.docx`, it copies the file into a temporary Google Doc in a folder called *Muz Page Turner* in your **own** Drive, exports that as PDF, and deletes the temporary copy. All write calls go through one guard (`ownWrite` in `js/drive.js`) that refuses any target the app didn't create in your own Drive.
+
+## At gigs
+
+- Run the app full screen (not in Split View or Slide Over): iPadOS only sends pedal presses to the app in front.
+- Settings › Display & Brightness › Auto-Lock › Never (the app also asks the screen to stay on).
+- Optional: Settings › Accessibility › Guided Access locks the iPad to this app.
+
+## For developers
+
+Plain HTML, CSS and JavaScript modules, no build step. PDF rendering by [PDF.js](https://mozilla.github.io/pdf.js/) and PDF export by [pdf-lib](https://pdf-lib.js.org/), both vendored in `vendor/` with their licences.
+
+After changing any file, run `node tools/build-sw.mjs` to refresh the offline file list (`sw-files.js`) so installed copies pick up the update.
+
+Google setup (once): create a Google Cloud project, enable the Google Drive API, set up the OAuth consent screen (Testing, add your own account as a test user), and create an OAuth client ID of type *Web application* with the app's address as an authorised JavaScript origin and as an authorised redirect URI. Paste the client ID into Settings › Google Drive.

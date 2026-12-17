@@ -1,0 +1,480 @@
+// Muz Page Turner: main app shell, Library, Import and Settings screens.
+import { h, icon, toast, modal, confirmBox, pickFiles } from './ui.js';
+import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs } from './store.js';
+import { annCount } from './annot.js';
+import { openEditor } from './editor.js';
+import { renderSetlists, setlistSongs } from './setlists.js';
+import { startPlay, isPlaying } from './play.js';
+import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, setPedalHandler } from './pedal.js';
+import * as drive from './drive.js';
+import { makeBackup, restoreBackup, saveFile } from './backup.js';
+import { exportAnnotatedPdf } from './export.js';
+import { clearRenderCache, forgetDoc } from './pdfrender.js';
+
+export const APP_VERSION = '1.0.0';
+
+const main = document.querySelector('main');
+const tabbar = document.querySelector('.tabbar');
+let view = 'library';
+let editor = null;
+let libFilter = '';
+let pedalSeenAt = 0;
+
+// ---------------- header ----------------
+const pedalPill = document.getElementById('pedalPill');
+pedalPill.addEventListener('click', openPedalSetup);
+document.getElementById('backupBtn').addEventListener('click', () => backupNow());
+document.getElementById('playBtn').addEventListener('click', choosePlay);
+onPedalSeen(() => {
+  pedalSeenAt = Date.now();
+  pedalPill.classList.add('seen', 'flash');
+  setTimeout(() => pedalPill.classList.remove('flash'), 180);
+});
+
+tabbar.addEventListener('click', e => {
+  const b = e.target.closest('button[data-view]');
+  if (b) go(b.dataset.view);
+});
+
+function go(v) {
+  if (editor) { editor.cleanup(); editor = null; }
+  setPedalHandler(null);
+  view = v;
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  render();
+}
+
+function render() {
+  if (view === 'library') renderLibrary();
+  else if (view === 'setlists') renderSetlists(main, { onPlay: sl => play(setlistSongs(sl), sl.name) });
+  else if (view === 'import') renderImport();
+  else if (view === 'settings') renderSettings();
+}
+
+function play(ids, title, startSong = 0) {
+  if (!ids.length) { toast('Nothing to play yet'); return; }
+  if (editor) { editor.cleanup(); editor = null; }
+  startPlay(ids, { title, startSong, onExit: () => render() });
+}
+
+function choosePlay() {
+  modal((box, close) => {
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Cancel')));
+    const list = h('div', { class: 'list' });
+    for (const sl of state.setlists) {
+      const n = setlistSongs(sl).length;
+      list.append(h('button', { class: 'pick-row', disabled: !n, onclick: () => { close(); play(setlistSongs(sl), sl.name); } },
+        icon('play'), h('b', null, sl.name), h('span', { class: 'chip' }, `${n} songs`)));
+    }
+    list.append(h('button', { class: 'pick-row', disabled: !state.songs.length, onclick: () => { close(); play(state.songs.map(s => s.id), 'All songs'); } },
+      icon('play'), h('b', null, 'Whole library (A–Z)'), h('span', { class: 'chip' }, `${state.songs.length} songs`)));
+    box.append(h('p', { class: 'hint' }, 'Pick a setlist. In Play: pedal, tap (left third = back, rest = next) or swipe.'), list);
+  });
+}
+
+// ---------------- Library ----------------
+function renderLibrary() {
+  const search = h('input', { type: 'search', placeholder: 'Search songs', value: libFilter, 'aria-label': 'Search songs' });
+  const listEl = h('div', { class: 'list' });
+  const count = h('span', { class: 'sub' });
+  const fill = () => {
+    listEl.replaceChildren();
+    const f = libFilter.toLowerCase();
+    const songs = state.songs.filter(s => !f || s.name.toLowerCase().includes(f));
+    count.textContent = `${state.songs.length} song${state.songs.length === 1 ? '' : 's'} on this device`;
+    songs.forEach((s, i) => listEl.append(songRow(s, i)));
+    if (!state.songs.length) {
+      listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
+        h('p', null, 'Tap “Add PDFs from Files” to bring in PDFs saved on this iPad, or import from The Pints.')));
+    } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, 'No songs match.'));
+  };
+  search.addEventListener('input', () => { libFilter = search.value; fill(); });
+  fill();
+  main.replaceChildren(h('div', { class: 'view' },
+    h('div', { class: 'view-head' }, h('h1', null, 'Song library'), count, h('label', { class: 'search' }, icon('search'), search)),
+    h('div', { class: 'view-head' },
+      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
+      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints')),
+    h('p', { class: 'hint' }, 'Tap a song name to correct it. Stage notes opens the banner, drawing and text editor.'),
+    listEl));
+}
+
+function songRow(s, i) {
+  const name = h('input', { class: 'name-input', value: s.name, 'aria-label': 'Song name' });
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') name.blur(); });
+  name.addEventListener('change', async () => {
+    const v = name.value.trim();
+    if (!v) { name.value = s.name; return; }
+    s.name = v; await saveSong(s); sortSongs(); toast('Name saved');
+  });
+  const { strokes, texts } = annCount(s);
+  const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
+  const hasB = s.banner && s.banner.text && s.banner.text.trim();
+  const preview = h('span', { class: 'note-preview' },
+    h('span', { class: 'cdot', style: hasB ? { background: s.banner.color, borderColor: s.banner.color } : null }),
+    h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No stage notes yet'),
+    marks ? h('span', { class: 'chip' }, marks) : null);
+  return h('div', { class: 'row' },
+    h('span', { class: 'num' }, String(i + 1)), name,
+    h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
+    preview,
+    h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Stage notes'),
+    h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
+}
+
+function openSongEditor(s) {
+  if (editor) editor.cleanup();
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === 'library'));
+  view = 'library';
+  editor = openEditor(main, s, { onDone: () => { editor = null; render(); } });
+}
+
+function songMenu(s) {
+  modal((box, close) => {
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('div', { class: 'menu-list' },
+        h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
+        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, 'Stage notes'),
+        h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with stage notes'),
+        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, 'Replace PDF (keeps name, setlists and notes)'),
+        h('button', { class: 'btn danger', onclick: async () => {
+          close();
+          if (!await confirmBox('Delete this song?', `“${s.name}” and its stage notes will be removed from this device and from every setlist.`, 'Delete song', true)) return;
+          await deleteSong(s.id); render(); toast('Song deleted');
+        } }, icon('x'), 'Delete song')));
+  });
+}
+
+async function exportOne(s) {
+  try {
+    toast('Making PDF…');
+    const bytes = await exportAnnotatedPdf(s);
+    await saveFile(`${s.name}.pdf`, bytes, 'application/pdf');
+  } catch (e) { toast('Could not make the PDF: ' + e.message); }
+}
+
+async function replacePdf(s) {
+  const [file] = await pickFiles('application/pdf,.pdf', false);
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const { inspectPdf } = await import('./pdfrender.js');
+    const info = await inspectPdf(buf);
+    const { db } = await import('./db.js');
+    await db.put('pdfs', { id: s.id, data: buf });
+    forgetDoc(s.id);
+    s.pageCount = info.pageCount; s.pageSizes = info.pageSizes;
+    await saveSong(s); render(); toast('PDF replaced');
+  } catch (e) { toast('Could not read that PDF: ' + e.message); }
+}
+
+async function importFromFiles() {
+  const files = await pickFiles('application/pdf,.pdf', true);
+  if (!files.length) return;
+  let ok = 0;
+  for (const f of files) {
+    try {
+      toast(`Adding ${f.name}…`);
+      await addSongFromPdf(f.name, await f.arrayBuffer(), { type: 'file', name: f.name });
+      ok++;
+    } catch (e) { toast(`Couldn't read ${f.name}: ${e.message}`); }
+  }
+  if (ok) toast(`Added ${ok} song${ok > 1 ? 's' : ''}`);
+  askPersist();
+  render();
+}
+
+async function askPersist() {
+  try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
+}
+
+// ---------------- Import (Files + The Pints) ----------------
+let pintsResults = null;
+let pintsTerm = '';
+const convertStatus = new Map(); // driveId -> text
+
+function renderImport() {
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Import')));
+  v.append(h('div', { class: 'card' },
+    h('h2', null, 'From this iPad (Files app)'),
+    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
+    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
+
+  const pints = h('div', { class: 'card' });
+  v.append(pints);
+  const head = h('div', { class: 'view-head' }, h('h2', null, `From ${drive.getPintsName()} (Google Drive)`),
+    h('span', { class: 'badge-ro' }, icon('lock'), 'Read-only: nothing in The Pints is ever changed'));
+  pints.append(head);
+
+  if (!drive.isConfigured()) {
+    pints.append(h('p', null, 'This needs a one-time Google setup (about 10 minutes, done once). Claude will walk you through it one step at a time in the chat.'),
+      h('div', null, h('button', { class: 'btn', onclick: () => go('settings') }, 'Open Google settings')));
+  } else if (!drive.isSignedIn()) {
+    pints.append(h('p', null, 'Connect your Google account to search The Pints. You will be sent to Google and brought back here.'),
+      h('div', null, h('button', { class: 'btn primary', onclick: () => drive.signIn('import') }, 'Connect Google Drive')));
+  } else {
+    pints.append(h('div', { class: 'steps' },
+      h('div', null, h('b', null, '1 '), 'Copy the .docx into a temp file in your own Drive'),
+      h('div', null, h('b', null, '2 '), 'Google converts it to PDF'),
+      h('div', null, h('b', null, '3 '), 'Temp copy deleted'),
+      h('div', null, h('b', null, '4 '), 'PDF saved on this device, works offline')));
+    const input = h('input', { type: 'search', placeholder: 'Search The Pints by song name', value: pintsTerm, 'aria-label': 'Search The Pints' });
+    const results = h('div', { class: 'list', style: { maxHeight: '60vh' } });
+    const status = h('p', { class: 'hint' });
+    let t = null;
+    const run = async () => {
+      pintsTerm = input.value;
+      status.textContent = 'Searching…';
+      try { pintsResults = await drive.searchPints(pintsTerm); status.textContent = `${pintsResults.length} file${pintsResults.length === 1 ? '' : 's'}`; fillResults(); }
+      catch (e) { handleDriveError(e, status, 'import'); }
+    };
+    input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 450); });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); run(); } });
+    const fillResults = () => {
+      results.replaceChildren();
+      for (const f of pintsResults || []) {
+        const base = f.name.replace(/\.(docx?|pdf)$/i, '').toLowerCase();
+        const inLib = state.songs.some(s => (s.source && s.source.driveId === f.id) || s.name.toLowerCase() === base);
+        const st = convertStatus.get(f.id);
+        let right;
+        if (st && st !== 'done') right = h('span', { class: st.startsWith('Error') ? 'status-err' : 'status-busy' }, st);
+        else if (inLib || st === 'done') right = h('span', { class: 'status-ok' }, 'In library');
+        else right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults) }, 'Convert and add');
+        results.append(h('div', { class: 'row' }, icon('doc'), h('span', { style: { flex: 1, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, f.name),
+          h('span', { class: 'sub' }, f.modifiedTime ? 'Modified ' + new Date(f.modifiedTime).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''), right));
+      }
+      if (pintsResults && !pintsResults.length) results.append(h('div', { class: 'empty' }, 'No files found.'));
+    };
+    pints.append(h('label', { class: 'search' }, icon('search'), input), status, results);
+    if (pintsResults) fillResults(); else run();
+  }
+  main.replaceChildren(v);
+}
+
+async function convertOne(f, refresh) {
+  const set = s => { convertStatus.set(f.id, s); if (view === 'import') refresh(); };
+  try {
+    const pdf = await drive.convertToPdf(f, step => set(step));
+    set('Saving to this device…');
+    await addSongFromPdf(f.name, pdf, { type: 'drive', driveId: f.id, name: f.name });
+    set('done');
+    toast(`Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
+    askPersist();
+  } catch (e) {
+    if (e instanceof drive.NeedSignIn) { convertStatus.delete(f.id); toast(e.message, { label: 'Connect', fn: () => drive.signIn('import') }); refresh(); return; }
+    set('Error: ' + e.message);
+  }
+}
+
+function handleDriveError(e, statusEl, pending) {
+  if (e instanceof drive.NeedSignIn) {
+    statusEl.textContent = e.message;
+    toast(e.message, { label: 'Connect', fn: () => drive.signIn(pending) });
+  } else {
+    statusEl.className = 'status-err';
+    statusEl.textContent = e.message;
+  }
+}
+
+// ---------------- Backup ----------------
+async function backupNow() {
+  if (!drive.isConfigured()) {
+    toast('Drive backup needs the one-time Google setup. For now you can save a backup file to this iPad.', { label: 'Settings', fn: () => go('settings') });
+    return;
+  }
+  if (!drive.isSignedIn()) { drive.signIn('backup'); return; }
+  const prog = h('div', { class: 'progress' }, h('div'));
+  const label = h('p', { class: 'hint' }, 'Preparing…');
+  let closeIt;
+  modal((box, close) => { closeIt = close; box.append(h('h2', null, 'Backing up to your Drive'), label, prog); });
+  try {
+    const json = await makeBackup();
+    const edited = [];
+    for (const s of state.songs) {
+      label.textContent = `Making PDF with stage notes: ${s.name}`;
+      try { edited.push({ name: s.name, bytes: await exportAnnotatedPdf(s) }); } catch {}
+    }
+    const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; });
+    closeIt();
+    localStorage.setItem('mpt.lastBackup', new Date().toISOString());
+    toast(`Backed up ${state.songs.length} songs and ${state.setlists.length} setlists to ${where}`);
+  } catch (e) {
+    closeIt();
+    if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
+    else toast('Backup failed: ' + e.message);
+  }
+}
+
+async function restoreFromDrive() {
+  try {
+    const files = await drive.listDriveBackups();
+    if (!files.length) { toast('No backups found in your Drive yet'); return; }
+    modal((box, close) => {
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Restore from my Drive'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        h('p', { class: 'hint' }, 'Restoring replaces everything on this device with the backup.'));
+      const list = h('div', { class: 'list' });
+      for (const f of files.slice(0, 15)) {
+        list.append(h('button', { class: 'pick-row', onclick: async () => {
+          close();
+          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.`, 'Restore', true)) return;
+          try { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); await afterRestore(r); }
+          catch (e) { toast('Restore failed: ' + e.message); }
+        } }, h('b', null, f.name)));
+      }
+      box.append(list);
+    });
+  } catch (e) {
+    if (e instanceof drive.NeedSignIn) drive.signIn('restore');
+    else toast('Could not list backups: ' + e.message);
+  }
+}
+
+async function afterRestore(r) {
+  clearRenderCache();
+  await loadAll();
+  render();
+  toast(`Restored ${r.songs} songs and ${r.setlists} setlists`);
+}
+
+// ---------------- Settings ----------------
+function renderSettings() {
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Settings')));
+
+  v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
+    h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
+    h('div', null, h('button', { class: 'btn primary', onclick: openPedalSetup }, 'Pedal setup and test'))));
+
+  // Backup
+  const last = localStorage.getItem('mpt.lastBackup');
+  v.append(h('div', { class: 'card' }, h('h2', null, 'Backup'),
+    h('p', null, last ? `Last Drive backup: ${new Date(last).toLocaleString('en-AU')}` : 'No Drive backup yet.'),
+    h('div', { class: 'view-head' },
+      h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: backupNow }, icon('cloud'), 'Back up to my Drive'),
+      h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
+    h('div', { class: 'view-head' },
+      h('button', { class: 'btn', onclick: async () => {
+        try { toast('Preparing backup file…'); await saveFile(`Muz Page Turner backup ${new Date().toISOString().slice(0, 10)}.json`, await makeBackup(), 'application/json'); }
+        catch (e) { toast('Could not save: ' + e.message); }
+      } }, 'Save backup file to this iPad'),
+      h('button', { class: 'btn', onclick: async () => {
+        const [f] = await pickFiles('application/json,.json', false);
+        if (!f) return;
+        if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
+        try { await afterRestore(await restoreBackup(await f.text())); } catch (e) { toast(e.message); }
+      } }, 'Restore from backup file')),
+    h('p', null, 'A backup holds every song PDF, stage notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in.')));
+
+  // Google
+  const cid = h('input', { class: 'text-input', value: drive.getClientId(), placeholder: 'xxxxxxxx.apps.googleusercontent.com', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+  const pname = h('input', { class: 'text-input', value: drive.getPintsName() });
+  const gStatus = drive.isConfigured() ? (drive.isSignedIn() ? 'Connected' : 'Set up, not connected right now') : 'Not set up yet';
+  v.append(h('div', { class: 'card' }, h('h2', null, 'Google Drive'),
+    h('p', null, `Status: ${gStatus}. Used to search The Pints (read-only), convert .docx to PDF, and back up to your own Drive.`),
+    h('div', { class: 'grid2' },
+      h('div', { class: 'field' }, h('label', null, 'Google OAuth client ID'), cid),
+      h('div', { class: 'field' }, h('label', null, 'Shared folder name'), pname)),
+    h('p', null, `Web address to give Google: ${location.origin + location.pathname}`),
+    h('div', { class: 'view-head' },
+      h('button', { class: 'btn primary', onclick: () => {
+        drive.setClientId(cid.value); drive.setPintsName(pname.value);
+        if (cid.value.trim() && !drive.isConfigured()) toast('That client ID doesn’t look right. It ends in .apps.googleusercontent.com');
+        else toast('Saved'); render();
+      } }, 'Save'),
+      drive.isConfigured() && !drive.isSignedIn() ? h('button', { class: 'btn', onclick: () => drive.signIn('settings') }, 'Connect Google Drive') : null,
+      drive.isSignedIn() ? h('button', { class: 'btn', onclick: () => { drive.signOut(); render(); } }, 'Disconnect') : null)));
+
+  // Storage + install
+  const storeP = h('p', null, 'Checking storage…');
+  (async () => {
+    try {
+      const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+      const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
+      storeP.textContent = `${state.songs.length} songs. ${est ? `Using ${(est.usage / 1048576).toFixed(1)} MB.` : ''} ${persisted ? 'Storage is protected.' : ''}`;
+    } catch { storeP.textContent = `${state.songs.length} songs.`; }
+  })();
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  v.append(h('div', { class: 'card' }, h('h2', null, 'This device'), storeP,
+    standalone ? h('p', null, 'Running as a Home Screen app. Works offline.')
+      : h('p', null, 'Install: tap Share, then “Add to Home Screen”. Then always open it from the Home Screen icon. Songs added in Safari are kept separately from the Home Screen app, so add your songs inside the installed app.'),
+    h('p', null, 'At gigs: open the app full screen, set Auto-Lock to Never (Settings › Display & Brightness), and use Guided Access (Settings › Accessibility) so the pedal can’t reach another app.')));
+
+  v.append(h('div', { class: 'card' }, h('h2', null, 'Start again'),
+    h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
+    h('div', null, h('button', { class: 'btn danger', onclick: async () => {
+      if (!await confirmBox('Delete everything on this device?', 'All songs, stage notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
+      const { db } = await import('./db.js');
+      await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
+      clearRenderCache(); await loadAll(); render(); toast('Everything deleted');
+    } }, 'Delete everything'))));
+  v.append(h('p', { class: 'hint' }, `Muz Page Turner ${APP_VERSION}`));
+  main.replaceChildren(v);
+}
+
+// ---------------- Pedal setup ----------------
+function openPedalSetup() {
+  let lastEl;
+  modal((box, close) => {
+    const km = getKeymap();
+    lastEl = h('b', null, pedalSeenAt ? 'Working' : 'Press either pedal to test');
+    const dot = h('span', { class: 'cdot', style: pedalSeenAt ? { background: 'var(--green)', borderColor: 'var(--green)' } : null });
+    const off = onPedalSeen((key, dir) => {
+      lastEl.textContent = `Working · last press: ${dir === 'next' ? 'Next' : 'Back'} (${keyLabel(key)})`;
+      dot.style.background = dot.style.borderColor = 'var(--green)';
+    });
+    const nextKeys = h('span', { class: 'keys' }, km.next.map(keyLabel).join(' · '));
+    const backKeys = h('span', { class: 'keys' }, km.back.map(keyLabel).join(' · '));
+    const learn = (dir, btn, el) => async () => {
+      btn.textContent = 'Press the pedal…';
+      const k = await learnKey(dir);
+      btn.textContent = 'Learn key';
+      if (k) { toast(`${dir === 'next' ? 'Next' : 'Back'} = ${keyLabel(k)}`); }
+      nextKeys.textContent = getKeymap().next.map(keyLabel).join(' · ');
+      backKeys.textContent = getKeymap().back.map(keyLabel).join(' · ');
+    };
+    const lnBtn = h('button', { class: 'btn' }, 'Learn key');
+    const lbBtn = h('button', { class: 'btn' }, 'Learn key');
+    lnBtn.onclick = learn('next', lnBtn); lbBtn.onclick = learn('back', lbBtn);
+    box.append(
+      h('div', { class: 'modal-head' }, h('h2', null, 'BlueTurn pedal'), h('button', { class: 'btn primary', onclick: () => { off(); cancelLearn(); close(); } }, 'Done')),
+      h('div', { class: 'card' }, h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, dot, lastEl),
+        h('p', null, 'Press either pedal to test. The app only knows the pedal works when a key arrives; iPadOS doesn’t tell web apps whether it’s connected.')),
+      h('div', { class: 'list' },
+        h('div', { class: 'keyrow' }, h('b', { style: { color: 'var(--amber)' } }, 'Next page'), nextKeys, lnBtn),
+        h('div', { class: 'keyrow' }, h('b', { style: { color: 'var(--blue)' } }, 'Back'), backKeys, lbBtn)),
+      h('div', null, h('button', { class: 'btn small', onclick: () => { resetKeymap(); nextKeys.textContent = getKeymap().next.map(keyLabel).join(' · '); backKeys.textContent = getKeymap().back.map(keyLabel).join(' · '); } }, 'Reset to defaults')),
+      h('div', { class: 'always-on' }, h('b', null, 'Always on. '), 'Pedal keys are caught before anything else, so they still turn the page while a text box is selected. (Space is the one exception: it types a space while you are typing.)'),
+      h('ol', null,
+        h('li', null, 'In Play the pedal turns the setlist pages. In Stage notes it flips the page you are editing.'),
+        h('li', null, 'The pedal only reaches this app while it is the app in front. If another app is open in Split View or Slide Over and you tapped it last, iPadOS sends the pedal there. At gigs, run this app full screen. Guided Access can lock the iPad to it.'),
+        h('li', null, 'While the pedal is connected, iPadOS treats it as a keyboard and may hide the on-screen keyboard. To type stage notes, tap the keyboard button at the bottom right of the screen.')));
+  }, { onClose: () => cancelLearn() });
+}
+
+// ---------------- start-up ----------------
+async function start() {
+  const r = drive.handleRedirect();
+  await loadAll();
+  if (r && r.error) toast('Google sign-in: ' + r.error);
+  if (r && r.pending === 'backup') { go('library'); backupNow(); }
+  else if (r && r.pending === 'restore') { go('settings'); restoreFromDrive(); }
+  else if (r && r.pending === 'import') go('import');
+  else if (r && r.pending === 'settings') go('settings');
+  else go('library');
+  if (r && !r.error) toast('Google Drive connected');
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js');
+      const prompt = w => toast('A new version of the app is ready.', { label: 'Update', fn: () => w.postMessage('skipWaiting') });
+      if (reg.waiting && navigator.serviceWorker.controller) prompt(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller && !isPlaying()) prompt(w); });
+      });
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+    } catch (e) { console.warn('Service worker', e); }
+  }
+}
+
+start();

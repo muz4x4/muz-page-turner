@@ -1,0 +1,101 @@
+// Small DOM helpers, icons, modals and toasts.
+
+export function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k === 'html') el.innerHTML = v;
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+  }
+  append(el, children);
+  return el;
+}
+
+function append(el, children) {
+  for (const c of children) {
+    if (c == null || c === false) continue;
+    if (Array.isArray(c)) append(el, c);
+    else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+}
+
+const P = {
+  logo: '<rect x="4" y="2" width="16" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  search: '<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 15V10m-2.5 2.5L12 10l2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  left: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  right: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  up: '<path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  down: '<path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  grip: '<circle cx="9" cy="6" r="1.6" fill="currentColor"/><circle cx="15" cy="6" r="1.6" fill="currentColor"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="12" r="1.6" fill="currentColor"/><circle cx="9" cy="18" r="1.6" fill="currentColor"/><circle cx="15" cy="18" r="1.6" fill="currentColor"/>',
+  move: '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  more: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
+  plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/>',
+  doc: '<path d="M6 2h8l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h7M9 16h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
+
+export function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('width', '18');
+  s.setAttribute('height', '18');
+  s.style.flex = 'none';
+  s.innerHTML = P[name] || '';
+  return s;
+}
+
+let toastTimer = null;
+export function toast(msg, action) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const el = h('div', { class: 'toast', role: 'status' }, h('span', null, msg),
+    action ? h('button', { onclick: () => { el.remove(); action.fn(); } }, action.label) : null);
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), action ? 10000 : 3500);
+}
+
+export function modal(build, { onClose } = {}) {
+  const back = h('div', { class: 'modal-back' });
+  const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
+  back.appendChild(box);
+  const close = () => { back.remove(); onClose && onClose(); };
+  back.addEventListener('pointerdown', e => { if (e.target === back) close(); });
+  build(box, close);
+  document.body.appendChild(back);
+  return close;
+}
+
+export function confirmBox(title, text, okLabel = 'OK', danger = false) {
+  return new Promise(resolve => {
+    modal((box, close) => {
+      box.append(
+        h('div', { class: 'modal-head' }, h('h2', null, title)),
+        h('p', { style: { margin: 0, color: 'var(--muted)' } }, text),
+        h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
+          h('button', { class: 'btn', onclick: () => { resolve(false); close(); } }, 'Cancel'),
+          h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => { resolve(true); close(); } }, okLabel)),
+      );
+    }, { onClose: () => resolve(false) });
+  });
+}
+
+export function pickFiles(accept, multiple = true) {
+  return new Promise(resolve => {
+    const inp = h('input', { type: 'file', accept, style: { display: 'none' } });
+    if (multiple) inp.multiple = true;
+    inp.addEventListener('change', () => { resolve([...inp.files]); inp.remove(); });
+    document.body.appendChild(inp);
+    inp.click();
+  });
+}
