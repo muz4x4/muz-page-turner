@@ -35,7 +35,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   nameInput.addEventListener('change', async () => { sl.name = nameInput.value.trim() || 'Setlist'; await saveSetlist(sl); rerender(); });
   nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameInput.blur(); });
 
-  const setList = h('div', { class: 'list', 'data-drop': 'set' });
+  const setList = h('div', { class: 'list', 'data-drop': 'set', 'data-sk': 'set-' + sl.id });
   sl.songIds.forEach((id, idx) => {
     const s = songById(id);
     if (!s) return;
@@ -71,7 +71,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     } }, 'Delete setlist'));
 
   // ----- right: library -----
-  const libList = h('div', { class: 'list' });
+  const libList = h('div', { class: 'list', 'data-sk': 'lib' });
   const fillLib = () => {
     libList.replaceChildren();
     const f = libFilter.toLowerCase();

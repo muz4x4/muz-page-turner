@@ -16,7 +16,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.10.2';
+export const APP_VERSION = '1.10.3';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -29,6 +29,20 @@ headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn))
 function markUpdateReady() { headerUpdateBtn.textContent = `New version ready · tap to update (now ${APP_VERSION})`; headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
+
+// Keep each list's scroll position when a screen is redrawn (after Edit Song, YouTube, rename, Play...).
+const scrollMem = {};
+const scrollers = () => [...main.querySelectorAll('.view, .list')].filter(el => !el.closest('.ed'));
+const scrollKey = (el, all = scrollers()) => view + ':' + (el.dataset.sk || all.indexOf(el));
+main.addEventListener('scroll', e => {
+  const el = e.target;
+  if (el instanceof Element && el.matches('.view, .list') && !el.closest('.ed')) scrollMem[scrollKey(el)] = el.scrollTop;
+}, true);
+function restoreScroll() {
+  const all = scrollers();
+  for (const el of all) { const y = scrollMem[scrollKey(el, all)]; if (y) el.scrollTop = y; }
+}
+new MutationObserver(() => { restoreScroll(); requestAnimationFrame(restoreScroll); }).observe(main, { childList: true });
 const tabbar = document.querySelector('.tabbar');
 let view = 'library';
 let editor = null;
