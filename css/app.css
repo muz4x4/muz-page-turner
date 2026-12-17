@@ -171,6 +171,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 /* ---------- editor ---------- */
 .ed { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; height: 100%; padding: 14px 20px 12px; min-height: 0; }
 .ed-head { display: flex; align-items: center; gap: 10px; }
+.ed-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ed-hint { margin: 0; font-size: 14px; font-weight: 600; color: var(--amber); }
 .ed-head h1 { margin: 0; font-size: 22px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pageinfo { color: var(--muted); font-size: 15px; min-width: 96px; text-align: center; }
 .ed-stage { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }

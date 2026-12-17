@@ -11,7 +11,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
 document.addEventListener('gesturestart', e => e.preventDefault());
 let swReg = null;

@@ -34,7 +34,8 @@ export function openEditor(container, song, { onDone }) {
   const prevBtn = h('button', { class: 'btn icon', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, icon('left'));
   const nextBtn = h('button', { class: 'btn icon', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, icon('right'));
   const doneBtn = h('button', { class: 'btn primary', onclick: done }, 'Done');
-  root.append(h('div', { class: 'ed-head' }, titleEl, fitBtn, prevBtn, pageInfo, nextBtn, doneBtn));
+  const gestureHint = h('p', { class: 'ed-hint' }, 'One finger to draw · Two fingers to move and zoom');
+  root.append(h('div', { class: 'ed-head' }, h('div', { class: 'ed-title' }, titleEl, gestureHint), fitBtn, prevBtn, pageInfo, nextBtn, doneBtn));
 
   const stage = h('div', { class: 'ed-stage' });
   const wrap = h('div', { class: 'page-wrap' });
@@ -113,6 +114,9 @@ export function openEditor(container, song, { onDone }) {
     delTextBtn.disabled = !tb;
     undoBtn.disabled = !undo.length;
     wrap.className = 'page-wrap mode-' + prefs.mode;
+    gestureHint.textContent = { draw: 'One finger to draw · Two fingers to move and zoom',
+      text: 'Tap the page to add text · Two fingers to move and zoom',
+      erase: 'One finger to erase · Two fingers to move and zoom' }[prefs.mode];
     fitBtn.disabled = zoom.z === 1;
     prevBtn.disabled = pi === 0;
     nextBtn.disabled = pi >= song.pageCount - 1;
