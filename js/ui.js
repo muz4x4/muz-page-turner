@@ -125,3 +125,51 @@ const scan = root => { if (root.querySelectorAll) root.querySelectorAll('label.s
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('label.search')) addClear(n); scan(n); } })
   .observe(document.documentElement, { childList: true, subtree: true });
 scan(document);
+
+// A–Z picker down the right of a scrolling list. Rows need data-letter (set by letterOf).
+// If the screen is too short for every letter, letters are grouped (A–C, D–F …).
+const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+export function letterOf(name) {
+  const c = (name || '').trim().charAt(0).normalize('NFD').charAt(0).toUpperCase();
+  return c >= 'A' && c <= 'Z' ? c : '#';
+}
+export function alphaIndex(list) {
+  const strip = h('div', { class: 'az', 'aria-label': 'Jump to letter' });
+  const bubble = h('div', { class: 'az-bubble', hidden: true });
+  const wrap = h('div', { class: 'az-wrap' }, list, strip, bubble);
+  let groups = [];
+  const build = () => {
+    const hgt = strip.clientHeight;
+    if (hgt < 40) return;
+    const fit = Math.max(3, Math.floor(hgt / 22));
+    const n = Math.min(LETTERS.length, fit);
+    const size = Math.ceil(LETTERS.length / n);
+    groups = [];
+    for (let k = 0; k < LETTERS.length; k += size) groups.push(LETTERS.slice(k, k + size));
+    strip.replaceChildren(...groups.map(g => h('span', null, g.length === 1 ? g[0] : g[0] + '–' + g[g.length - 1])));
+  };
+  const jump = clientY => {
+    const r = strip.getBoundingClientRect();
+    if (!groups.length) return;
+    const gi = Math.min(groups.length - 1, Math.max(0, Math.floor((clientY - r.top) / r.height * groups.length)));
+    const g = groups[gi];
+    const rows = [...list.querySelectorAll('[data-letter]')];
+    // first row in this group, else the next one after it
+    const from = LETTERS.indexOf(g[0]);
+    let target = null;
+    for (const row of rows) if (LETTERS.indexOf(row.dataset.letter) >= from) { target = row; break; }
+    if (!target && rows.length) target = rows[rows.length - 1];
+    if (target) list.scrollTop = target.offsetTop - list.firstElementChild.offsetTop;
+    bubble.textContent = strip.children[gi].textContent;
+    bubble.hidden = false;
+    [...strip.children].forEach((s, k) => s.classList.toggle('on', k === gi));
+  };
+  let active = false;
+  strip.addEventListener('pointerdown', e => { e.preventDefault(); active = true; strip.setPointerCapture(e.pointerId); jump(e.clientY); });
+  strip.addEventListener('pointermove', e => { if (active) jump(e.clientY); });
+  const end = () => { active = false; setTimeout(() => { if (!active) { bubble.hidden = true; [...strip.children].forEach(s => s.classList.remove('on')); } }, 500); };
+  strip.addEventListener('pointerup', end);
+  strip.addEventListener('pointercancel', end);
+  new ResizeObserver(build).observe(strip);
+  return wrap;
+}

@@ -28,7 +28,8 @@ The same help is in the app: tap **Help** at the bottom right.
 
 1. Tap a song to play it (practice).
 2. Tap the pencil to rename a song. The list is always A–Z.
-3. “Stage notes” opens the editor. ⋯ has Play, Save PDF with stage notes, Replace PDF and Delete.
+3. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.
+4. “Stage notes” opens the editor. ⋯ has Play, Save PDF with stage notes, Replace PDF and Delete.
 
 ## Setlists
 

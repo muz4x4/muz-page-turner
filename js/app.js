@@ -1,5 +1,5 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
-import { h, icon, toast, modal, confirmBox, pickFiles } from './ui.js';
+import { h, icon, toast, modal, confirmBox, pickFiles, alphaIndex, letterOf } from './ui.js';
 import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet } from './store.js';
 import { ytButton, editLink } from './youtube.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
@@ -14,7 +14,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.6.5';
+export const APP_VERSION = '1.7.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -115,7 +115,7 @@ function renderLibrary() {
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints')),
     h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Stage notes opens the banner, drawing and text editor.'),
-    listEl));
+    alphaIndex(listEl)));
 }
 
 function songRow(s, i) {
@@ -143,7 +143,7 @@ function songRow(s, i) {
     h('span', { class: 'cdot', style: hasB ? { background: s.banner.color, borderColor: s.banner.color } : null }),
     h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No stage notes yet'),
     marks ? h('span', { class: 'chip' }, marks) : null);
-  const row = h('div', { class: 'row song-row', onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
+  const row = h('div', { class: 'row song-row', 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     preview,
