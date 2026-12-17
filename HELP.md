@@ -65,7 +65,7 @@ The same help is in the app: tap **Help** at the bottom right.
 6. To change or remove the link: “Link” on the video window, or Library › ⋯.
 7. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
 8. In Play a “YouTube” button appears at the top when the current song has a link.
-9. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. Leave it off: if you turn it back on, the ads come back.
+9. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back.
 
 ## Stage notes editor
 
