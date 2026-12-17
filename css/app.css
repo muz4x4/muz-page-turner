@@ -395,3 +395,17 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .gig-row .sub { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .modal .gig-bar { margin-left: 0; }
 .gig-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Play: pages-left indicators ---------- */
+.pg-ind { position: absolute; z-index: 3; top: 14%; bottom: 24%; width: 26px; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  background: rgba(24, 119, 242, .88); color: #fff; font-size: 34px; font-weight: 800; line-height: 1; box-shadow: 0 0 12px rgba(24,119,242,.55); }
+.pg-ind.left { left: calc(0px + var(--sal)); border-radius: 0 12px 12px 0; }
+.pg-ind.right { right: calc(0px + var(--sar)); border-radius: 12px 0 0 12px; }
+.pg-ind[hidden], .song-tag[hidden] { display: none; }
+.pg-ind.pulse { animation: pgPulse .45s ease-out; }
+@keyframes pgPulse { 0% { background: #7fb8ff; width: 44px; } 100% { background: rgba(24,119,242,.88); width: 26px; } }
+.song-tag { position: absolute; z-index: 3; right: calc(0px + var(--sar)); top: 14%; max-height: 62%; pointer-events: none; writing-mode: vertical-rl;
+  background: rgba(245,166,35,.95); color: var(--amber-ink); font-weight: 800; font-size: 16px; letter-spacing: .04em; padding: 14px 6px; border-radius: 12px 0 0 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(0,0,0,.35); }
+.song-tag.end { background: rgba(90,92,98,.95); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .pg-ind.pulse { animation: none; } }

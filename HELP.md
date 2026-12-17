@@ -43,8 +43,9 @@ The same help is in the app: tap **Help** at the bottom right.
 1. Pedal: right = next, left = back. At the end of a song, next goes to the next song.
 2. No pedal? Tap the right two-thirds of the screen (or swipe left) for next, the left third (or swipe right) for back, or use the Back / Next buttons.
 3. Portrait shows the whole page. Landscape shows the top half, then the bottom half, then the next page.
-4. Tap the song title to jump to another song in the set. “Buttons” hides or shows Back / Next.
-5. Exit is the big button at the top left.
+4. Blue bars on the screen edges show there is more of this song that way: right = more ahead, left = more behind. On the last page an amber “NEXT SONG” tag shows what comes next (grey “END OF SET” on the last song). The bar flashes when the page turns.
+5. Tap the song title to jump to another song in the set. “Buttons” hides or shows Back / Next.
+6. Exit is the big button at the top left.
 
 ## Gigs
 

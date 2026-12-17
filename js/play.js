@@ -52,7 +52,11 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     stage.append(P.debugEl);
   }
   P.toastEl = h('div', { class: 'play-toast', style: { opacity: 0 } });
-  stage.append(P.loading, backBtn, nextBtn, P.toastEl);
+  // Page-left indicators: blue bars on the screen edges when there is more of this song that way.
+  P.prevInd = h('div', { class: 'pg-ind left', 'aria-hidden': 'true' }, h('span', null, '‹'));
+  P.nextInd = h('div', { class: 'pg-ind right', 'aria-hidden': 'true' }, h('span', null, '›'));
+  P.songTag = h('div', { class: 'song-tag', 'aria-hidden': 'true' });
+  stage.append(P.loading, P.prevInd, P.nextInd, P.songTag, backBtn, nextBtn, P.toastEl);
 
   // ----- touch: tap zones + swipe -----
   let down = null;
@@ -225,14 +229,24 @@ function updateBar(L) {
   const lastView = P.pi === song.pageCount - 1 && P.hi === L.stops.length - 1;
   const nextSong = P.songs[P.si + 1];
   P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
+  const firstView = P.pi === 0 && P.hi === 0;
+  P.prevInd.hidden = firstView;
+  P.nextInd.hidden = lastView;
+  P.songTag.hidden = !lastView;
+  P.songTag.classList.toggle('end', !nextSong);
+  P.songTag.textContent = nextSong ? `NEXT SONG › ${nextSong.name}` : 'END OF SET';
+}
+function pulse(el) {          // brief flash on the side the page moved towards
+  if (!el || el.hidden) return;
+  el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
 }
 
 function next() {
   if (!P) return;
   const song = P.songs[P.si];
   const n = stopsFor(P.si, P.pi);
-  if (P.hi < n - 1) { P.hi++; show(true); return; }
-  if (P.pi < song.pageCount - 1) { P.pi++; P.hi = 0; show(false); return; }
+  if (P.hi < n - 1) { P.hi++; show(true); pulse(P.prevInd); return; }
+  if (P.pi < song.pageCount - 1) { P.pi++; P.hi = 0; show(false); pulse(P.prevInd); return; }
   if (P.si < P.songs.length - 1) {
     P.si++; P.pi = 0; P.hi = 0; show(false);
     flash(`${P.si + 1}/${P.songs.length} · ${P.songs[P.si].name}`);
@@ -243,8 +257,8 @@ function next() {
 
 function back() {
   if (!P) return;
-  if (P.hi > 0) { P.hi--; show(true); return; }
-  if (P.pi > 0) { P.pi--; P.hi = stopsFor(P.si, P.pi) - 1; show(false); return; }
+  if (P.hi > 0) { P.hi--; show(true); pulse(P.nextInd); return; }
+  if (P.pi > 0) { P.pi--; P.hi = stopsFor(P.si, P.pi) - 1; show(false); pulse(P.nextInd); return; }
   if (P.si > 0) {
     P.si--;
     const s = P.songs[P.si];
