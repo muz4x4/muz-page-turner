@@ -263,6 +263,11 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .menu-list { display: flex; flex-direction: column; gap: 8px; }
 .menu-list .btn { justify-content: flex-start; }
 
+/* ---------- help ---------- */
+.help-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.help-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.45; }
+.help-list li::marker { color: var(--amber); font-weight: 700; }
+
 /* ---------- small screens (iPhone) ---------- */
 @media (max-width: 700px) {
   .brand span.long { display: none; }

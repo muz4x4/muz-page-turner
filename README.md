@@ -12,6 +12,8 @@ An offline page turner for the iRig BlueTurn pedal, made for iPad (portrait firs
 
 Once installed it works with no internet. Songs, stage notes and setlists are stored on the iPad.
 
+Full help: [HELP.md](HELP.md) (also in the app under **Help**).
+
 ## What it does
 
 - **Library**: every song, sorted A–Z. Tap a name to correct it. Search by name.
