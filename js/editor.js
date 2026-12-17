@@ -153,7 +153,7 @@ export function openEditor(container, song, { onDone }) {
   function hiRes() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     let res = dpr * zoom.z;
-    const maxRes = Math.sqrt(15e6 / Math.max(1, disp.w * (disp.h + bandPx)));
+    const maxRes = Math.sqrt(8e6 / Math.max(1, disp.w * (disp.h + bandPx)));
     res = Math.min(res, maxRes);
     annCanvas.width = Math.round(disp.w * res);
     annCanvas.height = Math.round(disp.h * res);
@@ -423,6 +423,9 @@ export function openEditor(container, song, { onDone }) {
   setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)));
   refreshTools();
 
-  function cleanup() { ro.disconnect(); setPedalHandler(null); }
+  function cleanup() {
+    ro.disconnect(); setPedalHandler(null);
+    for (const c of [pdfCanvas, annCanvas, bannerCanvas]) { c.width = 0; c.height = 0; } // free iPad canvas memory
+  }
   return { cleanup: () => { flush(); cleanup(); } };
 }

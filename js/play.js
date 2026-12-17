@@ -2,7 +2,7 @@
 //  Portrait: whole page fits the screen.
 //  Landscape: page at full width; first press shows the bottom half, next press the next page.
 import { h, icon, modal } from './ui.js';
-import { renderPage, composedSize } from './pdfrender.js';
+import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById } from './store.js';
 
@@ -45,6 +45,10 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     b.addEventListener('pointerup', e => { e.stopPropagation(); fn(); });
   }
   P.loading = h('div', { class: 'play-loading', hidden: true }, 'Loading…');
+  if (localStorage.getItem('mpt.debug') === '1' || /[?&]debug/.test(location.search)) {
+    P.debugEl = h('div', { class: 'play-debug' });
+    stage.append(P.debugEl);
+  }
   P.toastEl = h('div', { class: 'play-toast', style: { opacity: 0 } });
   stage.append(P.loading, backBtn, nextBtn, P.toastEl);
 
@@ -81,9 +85,15 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     const size = Math.round(r.width) + 'x' + Math.round(r.height);
     if (size === P.lastSize || r.width < 50 || r.height < 50) return;
     P.lastSize = size;
+    dbg(`resize ${size}`);
     if (P.canvas) place(P.canvas, layout(P.songs[P.si], P.pi), false);
     clearTimeout(P.resizeTimer);
-    P.resizeTimer = setTimeout(() => { if (P) show(false); }, 250);
+    P.resizeTimer = setTimeout(() => {
+      if (!P) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      keepOnlyWidth(Math.floor(layout(P.songs[P.si], P.pi).dw * dpr));
+      show(false);
+    }, 300);
   };
   P.ro = new ResizeObserver(P.onResize);
   P.ro.observe(stage);
@@ -109,6 +119,7 @@ function exit() {
   P.unseen();
   if (P.lock) P.lock.release().catch(() => {});
   P.root.remove();
+  if (P.canvas) releaseIfUncached(P.canvas);
   P = null;
   setPedalHandler(null);
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -153,20 +164,22 @@ async function show(animate) {
   if (P.hi > L.stops.length - 1) P.hi = L.stops.length - 1;
   updateBar(L);
   const key = `${song.id}:${P.pi}`;
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (P.canvasKey === key && P.canvas && Math.abs(parseFloat(P.canvas.style.width) - L.dw) < 1) {
     place(P.canvas, L, animate);
   } else {
     const my = ++P.token;
     const slow = setTimeout(() => { if (P && P.token === my) P.loading.hidden = false; }, 200);
     let canvas;
+    dbg(`render p${P.pi + 1} ${Math.round(L.dw * dpr)}px`);
     try { canvas = await renderPage(song, P.pi, L.dw * dpr); }
     catch (e) { clearTimeout(slow); if (P) { P.loading.hidden = false; P.loading.textContent = 'Could not show this page: ' + e.message; } return; }
     clearTimeout(slow);
     if (!P || P.token !== my) return;
     P.loading.hidden = true;
     P.loading.textContent = 'Loading…';
-    if (P.canvas && P.canvas !== canvas) P.canvas.remove();
+    if (P.canvas && P.canvas !== canvas) { const old = P.canvas; old.remove(); releaseIfUncached(old); }
+    dbg(`shown ${canvas.width}x${canvas.height} · cache ${cacheInfo().pages} pages ${cacheInfo().mb} MB`);
     canvas.classList.remove('anim');
     P.stage.insertBefore(canvas, P.stage.firstChild);
     P.canvas = canvas; P.canvasKey = key;
@@ -242,6 +255,13 @@ function back() {
 function goSong(i) {
   P.si = i; P.pi = 0; P.hi = 0; show(false);
   flash(`${i + 1}/${P.songs.length} · ${P.songs[i].name}`);
+}
+
+function dbg(msg) {
+  if (!P || !P.debugEl) return;
+  const t = new Date().toLocaleTimeString('en-AU', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0');
+  P.debugLines = [`${t} ${msg}`, ...(P.debugLines || [])].slice(0, 14);
+  P.debugEl.textContent = `win ${innerWidth}x${innerHeight} dpr ${devicePixelRatio}\n` + P.debugLines.join('\n');
 }
 
 let flashTimer = null;

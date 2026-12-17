@@ -47,7 +47,7 @@ export function forgetDoc(songId) {
   const p = docs.get(songId);
   docs.delete(songId);
   if (p) p.then(d => d.loadingTask.destroy()).catch(() => {});
-  for (const k of [...cache.keys()]) if (k.startsWith(songId + ':')) cache.delete(k);
+  for (const k of [...cache.keys()]) if (k.startsWith(songId + ':')) evict(k);
 }
 
 // Inspect raw bytes (on import): page count + page sizes.
@@ -78,10 +78,32 @@ export function composedSize(song, i) {
 
 // Rendered-canvas cache: key = songId:page:pixelWidth:annVersion
 const cache = new Map();
-const MAX_CACHE = 10;
+// iPadOS has a hard limit on total canvas memory. Past it, canvases go blank and the screen
+// flickers. So keep few rendered pages, and free each one's memory the moment it's dropped
+// (setting its size to 0; iOS otherwise holds on to it until garbage collection).
+const MAX_CACHE = 4;
+const stats = { renders: 0, freed: 0 };
+function evict(key) {
+  const c = cache.get(key);
+  cache.delete(key);
+  if (c && !c.isConnected) { c.width = 0; c.height = 0; stats.freed++; }
+}
+export function releaseIfUncached(c) {
+  for (const v of cache.values()) if (v === c) return;
+  c.width = 0; c.height = 0; stats.freed++;
+}
+export function cacheInfo() {
+  let px = 0;
+  for (const c of cache.values()) px += c.width * c.height;
+  return { pages: cache.size, mb: Math.round(px * 4 / 1048576), renders: stats.renders, freed: stats.freed };
+}
+// Drop rendered pages that aren't the given width (after a rotation they're the wrong size).
+export function keepOnlyWidth(pixelWidth) {
+  for (const [k, c] of [...cache.entries()]) if (Math.abs(c.width - pixelWidth) > 2) evict(k);
+}
 const inflight = new Map();
 
-const MAX_PIXELS = 15_000_000; // stay well under iOS canvas limits
+const MAX_PIXELS = 9_000_000; // one page canvas, well under iOS limits
 
 export function renderPage(song, i, pixelWidth, opts = {}) {
   const withAnn = opts.annotations !== false;
@@ -108,8 +130,9 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, canvas, viewport: vp, background: '#ffffff', transform: band ? [1, 0, 0, 1, 0, band] : undefined }).promise;
     if (withAnn) drawAnnotations(ctx, song, i, canvas.width, Math.floor(vp.height), { offsetY: band });
+    stats.renders++;
     cache.set(key, canvas);
-    while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
+    while (cache.size > MAX_CACHE) evict(cache.keys().next().value);
     return canvas;
   })();
   inflight.set(key, job);
@@ -117,4 +140,4 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
   return job;
 }
 
-export function clearRenderCache() { cache.clear(); }
+export function clearRenderCache() { for (const k of [...cache.keys()]) evict(k); }

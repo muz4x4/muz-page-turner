@@ -11,7 +11,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.3.2';
+export const APP_VERSION = '1.3.3';
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
 document.addEventListener('gesturestart', e => e.preventDefault());
 let swReg = null;
@@ -425,6 +425,10 @@ function renderSettings() {
       : h('p', null, 'Install: tap Share, then “Add to Home Screen”. Then always open it from the Home Screen icon. Songs added in Safari are kept separately from the Home Screen app, so add your songs inside the installed app.'),
     h('p', null, 'At gigs: open the app full screen, set Auto-Lock to Never (Settings › Display & Brightness), and use Guided Access (Settings › Accessibility) so the pedal can’t reach another app.')));
 
+  const dbgBox = h('input', { type: 'checkbox', checked: localStorage.getItem('mpt.debug') === '1', style: { width: '24px', height: '24px' },
+    onchange: e => localStorage.setItem('mpt.debug', e.target.checked ? '1' : '0') });
+  v.append(h('div', { class: 'card' }, h('h2', null, 'Troubleshooting'),
+    h('label', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, dbgBox, 'Show debug info in Play (screen sizes and page drawing, for reporting problems)')));
   v.append(h('div', { class: 'card' }, h('h2', null, 'Start again'),
     h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
