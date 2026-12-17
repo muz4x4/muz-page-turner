@@ -269,3 +269,5 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .play-stage canvas.anim { transition: none; }
 }
+.play-bar .btn.play-exit { min-height: 44px; min-width: 96px; padding: 0 16px; font-size: 17px; font-weight: 700; color: #fff; background: rgba(255,255,255,.2); border: 1.5px solid rgba(255,255,255,.45); border-radius: 12px; }
+.play-bar .btn.play-exit svg { width: 18px; height: 18px; }

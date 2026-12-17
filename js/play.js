@@ -22,7 +22,7 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
   P = { root, stage, bar, songs, title, si: Math.min(startSong, songs.length - 1), pi: 0, hi: 0, canvas: null, onExit, token: 0 };
 
   // ----- top bar -----
-  const exitBtn = h('button', { class: 'btn', onclick: exit }, 'Exit');
+  const exitBtn = h('button', { class: 'btn play-exit', onclick: exit, 'aria-label': 'Exit play' }, icon('x'), 'Exit');
   P.posEl = h('span', { class: 'pos' });
   P.titleEl = h('button', { class: 'title', onclick: jumpList, 'aria-label': 'Jump to a song' });
   P.pgEl = h('span', { class: 'pg' });
