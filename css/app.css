@@ -197,9 +197,9 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .tbox.sel .del { display: flex; }
 .tbox .del svg { width: 18px; height: 18px; }
 
-.ed-rail { flex: none; display: flex; align-items: center; gap: 4px; background: #17181b; border-top: 1px solid var(--line); padding: 4px 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ed-rail { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; background: #17181b; border-top: 1px solid var(--line); padding: 4px 4px; scrollbar-width: none; }
 .ed-rail::-webkit-scrollbar { display: none; }
-.rail-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 52px; height: 52px; padding: 2px 4px; border: 0; border-radius: 10px; background: transparent; color: #ddd; font-size: 10.5px; font-weight: 600; line-height: 1.1; -webkit-tap-highlight-color: transparent; }
+.rail-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 54px; height: 56px; padding: 2px 4px; border: 0; border-radius: 10px; background: transparent; color: #ddd; font-size: 12px; font-weight: 600; line-height: 1.1; -webkit-tap-highlight-color: transparent; }
 .rail-btn svg { width: 22px; height: 22px; flex: none; }
 .rail-btn span { white-space: nowrap; }
 .rail-btn:disabled { opacity: .35; }
@@ -221,9 +221,12 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .ed-hint-pop[hidden] { display: none; }
 @media (orientation: landscape) {
   .ed { flex-direction: row; }
-  .ed-rail { flex-direction: column; border-top: 0; border-left: 1px solid var(--line); width: 72px; padding: 6px 4px; overflow-y: auto; overflow-x: hidden; }
-  .rail-btn { width: 62px; min-width: 0; height: 50px; }
-  .rail-pages { flex-direction: column; }
+  .ed-rail { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-top: 0; border-left: 1px solid var(--line); width: 188px; padding: 8px 8px; gap: 3px; overflow-y: auto; overflow-x: hidden; }
+  .rail-btn { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; min-width: 0; height: 46px; padding: 0 10px; font-size: 15px; text-align: left; }
+  .rail-btn.done { justify-content: center; height: 50px; font-size: 17px; margin-bottom: 4px; }
+  .rail-pages { justify-content: space-between; }
+  .rail-pages .rail-btn { width: auto; flex: none; padding: 0 8px; }
+  .rail-pages .rail-btn span { display: none; }
   .ed-panel { left: auto; right: 8px; top: 8px; bottom: auto; width: min(340px, 45%); max-height: calc(100% - 16px); }
 }
 .tool-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

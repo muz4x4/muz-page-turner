@@ -87,7 +87,7 @@ The same help is in the app: tap **Help** at the bottom right.
 ## Edit Song
 
 1. Library › Edit Song opens the song full screen. The tools sit in a slim strip: down the right side in landscape, along the bottom in portrait. “Hide” tucks them away; “Tools” brings them back.
-2. One finger moves the page. Two fingers zoom. The Apple Pencil draws (or erases). Turn on “Finger” (it lights up amber) to draw with a finger too.
+2. One finger moves the page. Two fingers zoom. The Apple Pencil draws (or erases). Turn on “Finger draw” (it lights up amber and says on) to draw with a finger too.
 3. “Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.
 4. Tap Draw, Text or Erase again to open its options (colour, line or text size, white outline). Tap the page or the ✕ to close them.
 5. Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.

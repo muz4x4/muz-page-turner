@@ -73,12 +73,12 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   const pageLbl = h('span', { class: 'rail-page' });
   const nextBtn = h('button', { class: 'rail-btn', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, icon('right'), h('span', null, 'Page'));
   const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = prefs.fit[orient()] === 'width' ? 'page' : 'width'; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
-  const fingerBtn = railBtn('finger', 'Finger', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
+  const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
   const undoBtn = railBtn('undo', 'Undo', doUndo);
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => togglePanel('banner'));
   const keyBtn = noBanner ? null : railBtn('key', 'Key', () => togglePanel('key'));
-  const hideBtn = railBtn('hide', 'Hide', () => setRailHidden(true), { aria: 'Hide tools' });
+  const hideBtn = railBtn('hide', 'Hide tools', () => setRailHidden(true), { aria: 'Hide tools' });
   const rail = h('div', { class: 'ed-rail' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn),
     modeBtns.draw, modeBtns.text, modeBtns.erase, fingerBtn, undoBtn, bannerBtn, keyBtn, fitBtn, hideBtn);
   root.append(stage, rail);
@@ -91,6 +91,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     root.classList.toggle('rail-hidden', !!prefs.railHidden[o]);
     for (const [m, b] of Object.entries(modeBtns)) b.classList.toggle('on', prefs.mode === m);
     fingerBtn.classList.toggle('lit', prefs.fingerDraw);
+    fingerBtn.querySelector('span').textContent = prefs.fingerDraw ? 'Finger draw: on' : 'Finger draw: off';
     if (bannerBtn) bannerBtn.classList.toggle('on', panel === 'banner');
     if (keyBtn) keyBtn.classList.toggle('on', panel === 'key');
     undoBtn.disabled = !undo.length;
