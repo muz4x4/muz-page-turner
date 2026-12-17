@@ -1,9 +1,9 @@
 // Setlists: pick a set, drag songs in from the library, reorder by drag or arrows.
 import { ytButton } from './youtube.js';
-import { gigBar } from './gigs.js';
-import { h, icon, confirmBox, toast, alphaIndex, letterOf } from './ui.js';
+import { gigBar, gigLabel } from './gigs.js';
+import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
-import { state, songById, saveSetlist, newSetlist, deleteSetlist } from './store.js';
+import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
@@ -66,10 +66,38 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       h('button', { class: 'btn primary', disabled: !sl.songIds.length, onclick: () => onPlay(sl) }, icon('play'), 'Play setlist')),
     h('p', { class: 'hint' }, `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`),
     setList,
-    h('button', { class: 'btn danger small', style: { alignSelf: 'flex-start' }, onclick: async () => {
+    h('div', { class: 'sl-actions' },
+      h('button', { class: 'btn small', onclick: () => sendTo(false) }, 'Copy to gig…'),
+      h('button', { class: 'btn small', onclick: () => sendTo(true) }, 'Move to gig…'),
+    h('button', { class: 'btn danger small', onclick: async () => {
       if (!await confirmBox('Delete this setlist?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete setlist', true)) return;
       await deleteSetlist(sl.id); currentId = null; rerender();
-    } }, 'Delete setlist'));
+    } }, 'Delete setlist')));
+
+  function sendTo(move) {
+    const here = state.gig;
+    const gigs = state.gigs.filter(g => !g.archived || g.id === here.id).filter(g => move ? g.id !== here.id : true);
+    modal((box, close) => {
+      const pick = async g => {
+        if (move && here.base && !await confirmBox('Move it out of Basic Set?', `New gigs are copied from Basic Set, so “${sl.name}” won’t be in new gigs any more. Use Copy to keep it in Basic Set too.`, 'Move it')) return;
+        close();
+        const r = await sendSetlistTo(sl, g.id, move);
+        const where = g.id === here.id ? 'this gig' : g.name;
+        if (move) currentId = null;
+        rerender();
+        toast(`${move ? 'Moved' : 'Copied'} “${r.name}” to ${where}`, g.id === here.id ? undefined : { label: 'Go to gig', fn: () => {
+          setCurrentGig(g.id); currentId = r.id; localStorage.setItem('mpt.currentSetlist', r.id); rerender(); onGigChange && onGigChange();
+        } });
+      };
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, `${move ? 'Move' : 'Copy'} “${sl.name}” to…`), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        h('p', { class: 'hint' }, move ? 'The set leaves this gig and goes to the gig you tap.' : 'The copy is separate: changing one set doesn’t change the other. Songs, notes and keys are shared as always.'),
+        gigs.length ? h('div', { class: 'list' }, ...gigs.map(g => h('button', { class: 'row gig-pick', onclick: () => pick(g) },
+          h('span', { class: 'nm' }, gigLabel(g) + (g.id === here.id ? ' (this gig: makes a duplicate)' : '')),
+          g.base ? h('span', { class: 'chip' }, 'Base') : null, g.practice ? h('span', { class: 'chip practice-chip' }, 'Practice') : null,
+          h('small', { class: 'sub' }, (n => `${n} set${n === 1 ? '' : 's'}`)(state.allSetlists.filter(x => x.gigId === g.id).length)))))
+          : h('p', null, 'There are no other gigs yet. Make one in “Change gig” first.'));
+    });
+  }
 
   // ----- right: library -----
   const libList = h('div', { class: 'list', 'data-sk': 'lib' });

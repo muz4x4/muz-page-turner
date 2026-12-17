@@ -38,6 +38,7 @@ export const HELP = [
     'Add songs with + in the library list, or drag them in by the dots.',
     'Drag the dots to reorder, or use the arrows. ✕ removes a song from the set (it stays in the library).',
     'Tap a song in the set to play from that song onwards. “Play setlist” starts at the top.',
+    'Copy or move a set to another gig: open the set, then tap “Copy to gig…” or “Move to gig…” under it and tap the gig. A copy is separate from the original (changing one set doesn’t change the other); copying to this gig makes a duplicate. If the gig already has a set with that name, the new one is called e.g. “Set 1 (2)”. Moving a set out of Basic Set asks first, because new gigs are copied from Basic Set. Tap “Go to gig” on the message to jump there.',
   ] },
   { title: 'Play', items: [
     'Pedal: right = next, left = back. At the end of a song, next goes to the next song.',

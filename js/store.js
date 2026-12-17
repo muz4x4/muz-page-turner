@@ -151,6 +151,17 @@ export async function saveSetlist(sl) {
   await db.put('setlists', sl);
 }
 
+// Copy or move a set to another gig. A copy is independent. Clashing names get " (2)", " (3)"…
+export async function sendSetlistTo(sl, gigId, move) {
+  const taken = new Set(state.allSetlists.filter(x => x.gigId === gigId && !(move && x.id === sl.id)).map(x => x.name.toLowerCase()));
+  let name = sl.name, n = 2;
+  while (taken.has(name.toLowerCase())) name = `${sl.name} (${n++})`;
+  if (move) { sl.gigId = gigId; sl.name = name; delete sl.fromShare; await saveSetlist(sl); return sl; }
+  const copy = { id: uid(), name, songIds: [...sl.songIds], gigId, createdAt: Date.now(), updatedAt: Date.now() };
+  state.allSetlists.push(copy);
+  await db.put('setlists', copy);
+  return copy;
+}
 export async function newSetlist(name) {
   const sl = { id: uid(), name, songIds: [], gigId: state.gig.id, createdAt: Date.now(), updatedAt: Date.now() };
   state.allSetlists.push(sl);

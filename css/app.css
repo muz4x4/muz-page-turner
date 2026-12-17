@@ -476,3 +476,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .sel-count { font-weight: 700; margin-right: auto; }
 .sel-box { width: 26px; height: 26px; flex: none; margin: 0 4px; }
 .song-row.sel { background: rgba(245,166,35,.12); }
+.sl-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.sl-actions .danger { margin-left: auto; }
+.gig-pick { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; font-weight: 600; min-height: 56px; gap: 10px; }
+.gig-pick .nm { flex: 1; }

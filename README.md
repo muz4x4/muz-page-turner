@@ -31,6 +31,7 @@ Full help: [HELP.md](HELP.md) (also in the app under **Help**).
 - **Share with band**: a share file with only the gigs you pick (practice material left out by default); bandmates use "Import shared setup", which merges without wiping their own songs.
 - **Song filters**: All / Sheets / YouTube only / Sheets + YouTube / Sheets, no YouTube chips with counts in the Library and Setlists lists.
 - **Library tools**: playlist tick list before import, adjustable name column width (remembered per orientation), Select mode to delete several songs.
+- **Copy or move sets between gigs**: "Copy to gig…" / "Move to gig…" under each set.
 - **Key and transpose**: the key is guessed from the chords (chord lines, bar lines, strum lines, inline [A] chords) and can be transposed; new chord names are painted over the originals.
 - **Pedal**: the BlueTurn is a Bluetooth keyboard. Pedal keys are caught before anything else, so they turn the page even while a text box is selected. Default keys: Right / Down / Page Down / Space = next, Left / Up / Page Up = back. **Learn key** sets any other key.
 - **Import**: PDFs from the Files app now. Search and convert `.docx` songs from the shared Google Drive folder *The Pints* after the one-time Google setup.
