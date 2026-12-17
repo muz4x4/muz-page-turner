@@ -138,11 +138,16 @@ export function openVideo(song) {
   const rateEl = h('span', { class: 'yt-rate' }, '1×');
   const step = d => () => setRate(Math.round(((cur.song.ytRate || 1) + d) * 100) / 100);
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
+  // Reminder of the Safari setting that lets YouTube Premium (no ads) work in the app.
+  const adsTip = h('p', { class: 'yt-tip', hidden: true },
+    'Ads showing? In iPad Settings search “Prevent Cross-Site Tracking” (Apps › Safari) and turn it OFF. Then swipe this app away and open it again. Sign in to YouTube Premium in Safari first.');
+  const adsBtn = h('button', { class: 'btn small yt-ads', onclick: () => { adsTip.hidden = !adsTip.hidden; } }, 'Ads?');
   const ctrl = h('div', { class: 'yt-ctrl' },
     h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
     h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
       h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rateEl,
-      h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), ...rateBtns));
+      h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), ...rateBtns, adsBtn),
+    adsTip);
   win.body.append(video, ctrl);
   win.body.classList.add('yt-body');
   cur = { win, song, player: null, ready: false, timer: null };

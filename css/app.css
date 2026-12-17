@@ -327,3 +327,5 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .yt-back { min-width: 52px; min-height: 48px; font-weight: 700; }
 .yt-time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 86px; font-size: 14px; }
 .yt-rate { min-width: 54px; text-align: center; font-weight: 800; color: var(--amber); }
+.yt-ads { margin-left: auto; color: var(--muted); }
+.yt-tip { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.35; }

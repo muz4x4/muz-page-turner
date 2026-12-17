@@ -56,6 +56,7 @@ export const HELP = [
     'To change or remove the link: “Link” on the video window, or Library › ⋯.',
     'Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.',
     'In Play a “YouTube” button appears at the top when the current song has a link.',
+    'YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back.',
   ] },
   { title: 'Stage notes editor', items: [
     'Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.',
