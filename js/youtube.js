@@ -311,27 +311,62 @@ export function addFromYouTube(onChanged) {
       status.textContent = 'Reading the playlist…';
       let ids;
       try { ids = await playlistIds(list); } catch (e) { return showErr(e.message); }
-      const songs = [];
-      for (const [k, id] of ids.entries()) {
-        const have = state.songs.find(x => isVideoSong(x) && x.youtube === id);
-        songs.push(have || await addYouTubeSong(`YouTube ${k + 1}`, id));
+      ids = [...new Set(ids)];
+      // Read every title first so the list can be checked before anything is added.
+      const items = ids.map(id => ({ id, have: state.songs.find(x => isVideoSong(x) && x.youtube === id), title: null }));
+      let n = 0, next = 0;
+      const show = () => { status.textContent = `Found ${items.length} videos. Reading titles ${n}/${items.length}…`; };
+      show();
+      const worker = async () => {
+        while (next < items.length) {
+          const it = items[next++];
+          it.title = it.have ? it.have.name : await videoTitle(it.id);
+          n++; show();
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      reviewList(list, items);
+    }
+    function reviewList(list, items) {
+      const setName = h('input', { class: 'text-input', value: 'YouTube playlist ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }), 'aria-label': 'Name of the new set' });
+      const count = h('span', { class: 'yr-count' });
+      const addSel = h('button', { class: 'btn primary', onclick: () => commit() });
+      const rows = items.map((it, k) => {
+        const cb = h('input', { type: 'checkbox', checked: true });
+        cb.addEventListener('change', upd);
+        it.cb = cb;
+        return h('label', { class: 'yr-row' }, cb, h('span', { class: 'yr-n' }, String(k + 1)),
+          h('span', { class: 'yr-title' }, it.title || `YouTube video ${k + 1} (title not found)`,
+            it.have ? h('span', { class: 'yr-have' }, 'Already in your library') : null));
+      });
+      function upd() {
+        const c = items.filter(it => it.cb.checked).length;
+        count.textContent = `${c} of ${items.length} ticked`;
+        addSel.textContent = c ? `Add ${c} song${c === 1 ? '' : 's'} and make the set` : 'Tick at least one';
+        addSel.disabled = !c;
       }
-      const name = 'YouTube playlist ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
-      await newSetlistWith(name, songs.map(x => x.id));
-      onChanged && onChanged();
-      // Fill in the real titles one by one (the window can be closed; it carries on).
-      const fresh = songs.filter(x => /^YouTube \d+$/.test(x.name));
-      let n = 0;
-      status.textContent = `Added ${songs.length} songs and a new set “${name}” in this gig. Reading titles 0/${fresh.length}…`;
-      for (const sg of fresh) {
-        const t = await videoTitle(sg.youtube);
-        if (t) { sg.name = t; await saveSong(sg); }
-        n++;
-        status.textContent = `Added ${songs.length} songs and a new set “${name}” in this gig. Reading titles ${n}/${fresh.length}…`;
+      const all = v => { items.forEach(it => { it.cb.checked = v; }); upd(); };
+      box.replaceChildren(
+        h('div', { class: 'modal-head' }, h('h2', null, 'Pick the videos to add'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        h('p', { class: 'hint' }, 'Untick any you don’t want. Nothing is added until you tap Add. The ticked videos become songs and a new set in this gig, in playlist order.'),
+        h('div', { class: 'yr-bar' }, h('button', { class: 'btn small', onclick: () => all(true) }, 'Select all'),
+          h('button', { class: 'btn small', onclick: () => all(false) }, 'Select none'), count),
+        h('div', { class: 'yr-list' }, ...rows),
+        h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName),
+        h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, addSel));
+      upd();
+      async function commit() {
+        addSel.disabled = true; addSel.textContent = 'Adding…';
+        const songs = [];
+        for (const [k, it] of items.entries()) {
+          if (!it.cb.checked) continue;
+          songs.push(it.have || await addYouTubeSong(it.title || `YouTube video ${k + 1}`, it.id));
+        }
+        const name = setName.value.trim() || 'YouTube playlist';
+        await newSetlistWith(name, songs.map(x => x.id));
+        state.songs.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+        close(); toast(`Added ${songs.length} song${songs.length === 1 ? '' : 's'} in the new set “${name}”`); onChanged && onChanged();
       }
-      state.songs.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
-      status.textContent = `Done: ${songs.length} songs in the new set “${name}” (Setlists). Rename the set there.`;
-      toast(`Playlist added: ${songs.length} songs`); onChanged && onChanged();
     }
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add from YouTube'), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('p', { class: 'hint' }, 'For practice songs with no chord sheet. A video link adds one song. A playlist link adds every video in it and makes a new set in the current gig. In YouTube tap Share › Copy link. Playlists must be public or unlisted. Needs internet.'),

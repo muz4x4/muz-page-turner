@@ -32,9 +32,11 @@ The same help is in the app: tap **Help** at the bottom right.
 3. Search: type part of a name in the search box. The ✕ in the box clears it. Search boxes in Setlists and Import have the ✕ too.
 4. Under each name: pages | key | your notes (banner text, or e.g. “1 drawing · 2 text”), lined up in columns. Nothing is shown when a song has no notes. An amber key like “G → A” means the song is transposed.
 5. The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.
-6. Filter chips under the buttons: All, Sheets (songs with a PDF), ▶ YouTube only, Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.
-7. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. Letters with no songs showing are dimmed. The Setlists library list has it too.
-8. “Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.
+6. Name column width: drag the amber ⟷ handle above the list to make the names wider or narrower. It is remembered, separately for portrait and landscape. Double tap the handle to go back to the normal width.
+7. Delete several songs: tap “Select…”, tick songs (tap a row or its box), or use “Select all shown” (it follows the filter and search). Tap “Delete selected”. The check box lists the songs and any sets they are in; they are taken out of those sets too. Tap Done to finish.
+8. Filter chips under the buttons: All, Sheets (songs with a PDF), ▶ YouTube only, Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.
+9. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. Letters with no songs showing are dimmed. The Setlists library list has it too.
+10. “Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.
 
 ## Setlists
 
@@ -86,8 +88,8 @@ The same help is in the app: tap **Help** at the bottom right.
 ## Practice songs from YouTube
 
 1. A song can be just a YouTube video, with no PDF. Library › “+ Add from YouTube”, paste a video link and tap Add. The song is named from the video title (rename it with the pencil). It shows a red “▶ Video” tag.
-2. Paste a playlist link instead and every video in it is added, plus a new set called “YouTube playlist <date>” in the current gig. Titles fill in one by one; you can close the window while that happens. A link with both a video and a playlist asks “Import whole playlist” or “Just this video”. Playlists must be public or unlisted.
-3. Videos already in the library are not added twice. You can mix video songs and PDF songs in any set.
+2. Paste a playlist link instead and the app reads every video and its full title, then shows a tick list. Untick the ones you don’t want (Select all / Select none help), check the name of the new set, then tap Add. Only the ticked videos become songs, in a new set in the current gig, in playlist order. Videos already in your library are marked and not added twice. A link with both a video and a playlist asks “Import whole playlist” or “Just this video”. Playlists must be public or unlisted.
+3. You can mix video songs and PDF songs in any set.
 4. In Play a video song fills the screen: its banner note on top, the video, then the controls: ⏮ Song and Song ⏭ (skip), Play/Pause, ⏮ Start, back 10 to 1 seconds, and Speed. The speed and the place in each video are remembered.
 5. The list of the set’s songs sits beside the video (landscape) or under it (portrait). Tap any song to jump to it. The pedal skips songs too.
 6. “Auto-play next: on” starts the next song when a video ends. Tap it to turn it off, and each video stops at its end.

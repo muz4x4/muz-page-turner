@@ -17,7 +17,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.18.0';
+export const APP_VERSION = '1.19.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -48,6 +48,8 @@ const tabbar = document.querySelector('.tabbar');
 let view = 'library';
 let editor = null;
 let libFilter = '';
+let selMode = false;            // Library select mode (delete several songs)
+const selected = new Set();
 let pedalSeenAt = 0;
 
 // ---------------- header ----------------
@@ -115,12 +117,48 @@ function renderLibrary() {
   const listEl = h('div', { class: 'list' });
   const count = h('span', { class: 'sub' });
   const chips = filterChips('library', () => fill());
+  const nameCol = nameColumn(listEl);
+  const selCount = h('span', { class: 'sel-count' });
+  const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('x'), 'Delete selected');
+  const selBar = h('div', { class: 'sel-bar', hidden: !selMode },
+    selCount,
+    h('button', { class: 'btn small', onclick: () => { shown.forEach(x => selected.add(x.id)); fill(); } }, 'Select all shown'),
+    h('button', { class: 'btn small', onclick: () => { selected.clear(); fill(); } }, 'Select none'),
+    delBtn,
+    h('button', { class: 'btn primary', onclick: () => { selMode = false; selected.clear(); render(); } }, 'Done'));
+  const selBtn = h('button', { class: 'btn outline', hidden: selMode, onclick: () => { selMode = true; selected.clear(); render(); } }, 'Select…');
+  let shown = [];
+  const updSel = () => {
+    for (const id of [...selected]) if (!state.songs.some(x => x.id === id)) selected.delete(id);
+    selCount.textContent = `${selected.size} selected`;
+    delBtn.disabled = !selected.size;
+  };
+  async function deleteSelected() {
+    const songs = state.songs.filter(x => selected.has(x.id));
+    if (!songs.length) return;
+    const used = new Map();
+    for (const sl of state.allSetlists) {
+      const g = state.gigs.find(x => x.id === sl.gigId);
+      for (const x of songs) if (sl.songIds.includes(x.id)) used.set(sl.id, `${sl.name}${g ? ' (' + g.name + ')' : ''}`);
+    }
+    const inSets = songs.filter(x => state.allSetlists.some(sl => sl.songIds.includes(x.id))).length;
+    const names = songs.slice(0, 8).map(x => x.name).join(', ') + (songs.length > 8 ? `, and ${songs.length - 8} more` : '');
+    const warn = inSets ? ` ${inSets} of them ${inSets === 1 ? 'is' : 'are'} in sets and will be taken out of: ${[...used.values()].slice(0, 6).join(', ')}${used.size > 6 ? '…' : ''}.` : '';
+    if (!await confirmBox(`Delete ${songs.length} song${songs.length === 1 ? '' : 's'}?`, `${names}.${warn} Their notes go too. This can’t be undone unless you have a backup.`, `Delete ${songs.length}`, true)) return;
+    for (const x of songs) await deleteSong(x.id);
+    selected.clear(); toast(`Deleted ${songs.length} song${songs.length === 1 ? '' : 's'}`); render();
+  }
+  const colHead = nameCol.head;
   const fill = () => {
     listEl.replaceChildren();
     const songs = filterSongs('library', libFilter);
+    shown = songs;
     chips.setText(libFilter);
     count.textContent = `${state.songs.length} song${state.songs.length === 1 ? '' : 's'} on this device`;
-    songs.forEach((s, i) => listEl.append(songRow(s, i)));
+    songs.forEach((s, i) => listEl.append(songRow(s, i, selMode && { on: selected.has(s.id), toggle: () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); fill(); } })));
+    listEl.classList.toggle('selecting', selMode);
+    updSel();
+    nameCol && nameCol.place();
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
         h('p', null, 'Tap “Add PDFs from Files” to bring in PDFs saved on this iPad, or import from The Pints.')));
@@ -133,15 +171,70 @@ function renderLibrary() {
     h('div', { class: 'view-head' },
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
-      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube')),
-    h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Edit Song opens the banner, drawing, text and key editor.'),
+      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube'), selBtn),
+    selBar,
+    h('p', { class: 'hint' }, selMode ? 'Tap songs to tick them, then Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil renames it. Edit Song opens the banner, drawing, text and key editor.'),
     chips.el,
+    colHead,
     alphaIndex(listEl)));
+  nameCol.place();
 }
 
-function songRow(s, i) {
-  // Tap the name to play the song (practice). The pencil renames it.
-  const name = h('button', { class: 'name-input name-play', 'aria-label': 'Play ' + s.name, onclick: () => play([s.id], s.name) },
+// Name column width in the Library: drag the handle; remembered per orientation.
+const NAME_W = () => 'mpt.nameW.' + (innerHeight > innerWidth ? 'p' : 'l');
+function nameColumn(listEl) {
+  const grip = h('button', { class: 'lch-grip', 'aria-label': 'Drag to change the name column width. Double tap to reset.' }, h('span', null, '⟷'));
+  const head = h('div', { class: 'lib-colhead' }, h('span', { class: 'lch-lbl' }, 'Drag to change the name width'), grip);
+  const apply = () => {
+    const w = +localStorage.getItem(NAME_W());
+    if (w) listEl.style.setProperty('--name-w', w + 'px'); else listEl.style.removeProperty('--name-w');
+  };
+  const nameEl = () => listEl.querySelector('.song-row .name-play, .song-row .name-input');
+  const place = () => requestAnimationFrame(() => {
+    const n = nameEl();
+    head.hidden = !n;
+    if (!n) return;
+    const x = n.getBoundingClientRect().right - head.getBoundingClientRect().left;
+    grip.style.left = x + 'px'; head.firstChild.style.left = (x + 38) + 'px';
+  });
+  const maxW = () => {
+    const n = nameEl(); if (!n) return 600;
+    const row = n.parentElement, cs = getComputedStyle(row);
+    const kids = [...row.children].filter(k => k !== n);
+    const wrapped = getComputedStyle(row).flexWrap === 'wrap';
+    let used = 0;
+    for (const k of kids) if (!(wrapped && k.classList.contains('song-details'))) used += k.classList.contains('song-details') ? 170 : k.getBoundingClientRect().width;
+    const gap = parseFloat(cs.columnGap) || 10;
+    return Math.max(140, row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - used - gap * kids.length - 4);
+  };
+  let drag = null;
+  grip.addEventListener('pointerdown', e => {
+    const n = nameEl(); if (!n) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, w: n.getBoundingClientRect().width, max: maxW() };
+    grip.classList.add('on');
+  });
+  grip.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const w = Math.round(Math.min(drag.max, Math.max(120, drag.w + e.clientX - drag.x)));
+    listEl.style.setProperty('--name-w', w + 'px'); drag.cur = w; place();
+  });
+  const end = () => {
+    if (!drag) return;
+    if (drag.cur) { localStorage.setItem(NAME_W(), drag.cur); toast('Name width saved'); }
+    drag = null; grip.classList.remove('on');
+  };
+  grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  grip.addEventListener('dblclick', () => { localStorage.removeItem(NAME_W()); apply(); place(); toast('Name width reset'); });
+  apply();
+  const ro = new ResizeObserver(() => { apply(); place(); });
+  ro.observe(listEl);
+  return { head, place };
+}
+
+function songRow(s, i, sel) {
+  // Tap the name to play the song (practice). The pencil renames it. In select mode a tap ticks it.
+  const name = h('button', { class: 'name-input name-play', 'aria-label': (sel ? 'Select ' : 'Play ') + s.name, onclick: () => sel ? sel.toggle() : play([s.id], s.name) },
     icon('play'), h('span', null, s.name));
   const startRename = () => {
     const inp = h('input', { class: 'name-input', value: s.name, 'aria-label': 'Song name' });
@@ -165,8 +258,8 @@ function songRow(s, i) {
     hasB ? h('span', { class: 'cdot', style: { background: s.banner.color, borderColor: s.banner.color } }) : null,
     hasB ? h('span', { class: 't' }, s.banner.text.replace(/\n/g, ' · ')) : null,
     marks ? h('span', { class: 'chip' }, marks) : null);
-  const row = h('div', { class: 'row song-row', 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
-    h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
+  const row = h('div', { class: 'row song-row' + (sel && sel.on ? ' sel' : ''), 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) sel ? sel.toggle() : play([s.id], s.name); } },
+    sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'song-details' },
     isVideoSong(s) ? h('span', { class: 'chip pages-chip vid-chip' }, '▶ Video') : h('span', { class: 'chip pages-chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
