@@ -147,7 +147,11 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const right = h('div', { class: 'sl-col' }, h('h2', { style: { margin: '0', fontSize: '20px' } }, 'Library'), h('p', { class: 'hint' }, 'Tap a song to play it, + to add it to this set.'),
     h('label', { class: 'search' }, icon('search'), search), chips.el, alphaIndex(libList));
 
-  view.append(h('div', { class: 'sl-cols' }, left, right));
+  const cols = h('div', { class: 'sl-cols' });
+  const split = h('div', { class: 'sl-split', role: 'separator', 'aria-label': 'Drag to change the width of the Library. Double tap to reset.' }, h('span'));
+  cols.append(left, split, right);
+  colSizer(cols, split, right);
+  view.append(cols);
   container.replaceChildren(view);
 
   // ----- pointer drag and drop (works with finger, Pencil and mouse) -----
@@ -198,6 +202,31 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       handle.addEventListener('pointercancel', cancel);
     });
   }
+}
+
+// Drag the bar between the set and the Library to change the Library's width. Remembered per orientation.
+const SL_KEY = () => 'mpt.slLib.' + (innerWidth > innerHeight ? 'l' : 'p');
+function colSizer(cols, split, right) {
+  const apply = () => {
+    const v = +localStorage.getItem(SL_KEY());
+    cols.classList.toggle('sized', !!v);
+    if (v) cols.style.setProperty('--sl-lib', v + 'px'); else cols.style.removeProperty('--sl-lib');
+  };
+  let d = null;
+  split.addEventListener('pointerdown', e => {
+    e.preventDefault(); split.setPointerCapture(e.pointerId);
+    d = { x: e.clientX, w: right.getBoundingClientRect().width, max: cols.clientWidth - 260 };
+    split.classList.add('on');
+  });
+  split.addEventListener('pointermove', e => {
+    if (!d) return;
+    d.v = Math.round(Math.min(d.max, Math.max(220, d.w - (e.clientX - d.x))));
+    cols.classList.add('sized'); cols.style.setProperty('--sl-lib', d.v + 'px');
+  });
+  const end = () => { if (d && d.v) localStorage.setItem(SL_KEY(), d.v); d = null; split.classList.remove('on'); };
+  split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end);
+  split.addEventListener('dblclick', () => { localStorage.removeItem(SL_KEY()); apply(); });
+  apply();
 }
 
 export function setlistSongs(sl) { return sl.songIds.filter(id => songById(id)); }

@@ -351,13 +351,43 @@ export async function videoTitle(id) {
   });
 }
 
+// Reads a playlist with its own fresh hidden player, so an earlier playlist can never be returned.
 export async function playlistIds(listId) {
-  const ids = await withHelper(async p => {
-    p.cuePlaylist({ list: listId, listType: 'playlist' });
-    return waitFor(() => { const l = p.getPlaylist && p.getPlaylist(); return l && l.length ? l.slice() : null; }, 15000);
-  });
-  if (!ids || !ids.length) throw new Error('Could not read that playlist. It must be public or unlisted, and the iPad needs internet.');
-  return ids;
+  await loadApi();
+  const box = h('div', { class: 'yt-helper', 'aria-hidden': 'true' });
+  const inner = h('div');
+  box.append(inner); document.body.append(box);
+  let p = null;
+  try {
+    p = await new Promise((resolve, reject) => {
+      const pl = new window.YT.Player(inner, { width: '320', height: '180',
+        playerVars: { listType: 'playlist', list: listId, playsinline: 1, origin: location.origin },
+        events: { onReady: () => resolve(pl), onError: () => {} } });
+      setTimeout(() => reject(new Error('YouTube did not answer')), 20000);
+    });
+    const ids = await waitFor(() => {
+      const pid = p.getPlaylistId ? p.getPlaylistId() : null;
+      if (pid && pid !== listId) return null;          // still the wrong list
+      const l = p.getPlaylist && p.getPlaylist();
+      return l && l.length ? l.slice() : null;
+    }, 15000);
+    if (!ids || !ids.length) throw new Error();
+    return ids;
+  } catch {
+    throw new Error('Could not read that playlist. It must be public or unlisted, and the iPad needs internet.');
+  } finally {
+    try { p && p.destroy(); } catch {}
+    box.remove();
+  }
+}
+
+// The playlist's own name, from YouTube (no key). Null if it can't be read.
+export async function playlistTitle(listId) {
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/playlist?list=' + listId));
+    if (r.ok) { const j = await r.json(); if (j && j.title) return String(j.title).trim(); }
+  } catch {}
+  return null;
 }
 
 // "Add from YouTube": a video link adds one song; a playlist link adds every video and a new set.
@@ -396,7 +426,8 @@ export function addFromYouTube(onChanged) {
     async function importPlaylist(list) {
       status.textContent = 'Reading the playlist…';
       let ids;
-      try { ids = await playlistIds(list); } catch (e) { return showErr(e.message); }
+      let plTitle = null;
+      try { [ids, plTitle] = await Promise.all([playlistIds(list), playlistTitle(list)]); } catch (e) { return showErr(e.message); }
       ids = [...new Set(ids)];
       // Read every title first so the list can be checked before anything is added.
       const items = ids.map(id => ({ id, have: state.songs.find(x => isVideoSong(x) && x.youtube === id), title: null }));
@@ -411,10 +442,10 @@ export function addFromYouTube(onChanged) {
         }
       };
       await Promise.all([worker(), worker(), worker(), worker()]);
-      reviewList(list, items);
+      reviewList(list, items, plTitle);
     }
-    function reviewList(list, items) {
-      const setName = h('input', { class: 'text-input', value: 'YouTube playlist ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }), 'aria-label': 'Name of the new set' });
+    function reviewList(list, items, plTitle) {
+      const setName = h('input', { class: 'text-input', value: plTitle || ('YouTube playlist ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })), 'aria-label': 'Name of the new set' });
       const count = h('span', { class: 'yr-count' });
       const addSel = h('button', { class: 'btn primary', onclick: () => commit() });
       const rows = items.map((it, k) => {
@@ -434,7 +465,8 @@ export function addFromYouTube(onChanged) {
       const all = v => { items.forEach(it => { it.cb.checked = v; }); upd(); };
       box.replaceChildren(
         h('div', { class: 'modal-head' }, h('h2', null, 'Pick the videos to add'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
-        h('p', { class: 'hint' }, 'Untick any you don’t want. Nothing is added until you tap Add. The ticked videos become songs and a new set in this gig, in playlist order.'),
+        h('div', { class: 'yr-pl' }, h('b', null, plTitle || 'Playlist'), h('span', null, ` · ${items.length} video${items.length === 1 ? '' : 's'} · ID ${list}`)),
+        h('p', { class: 'hint' }, 'Check this is the playlist you meant. Untick any you don’t want. Nothing is added until you tap Add. The ticked videos become songs and a new set in this gig, in playlist order.'),
         h('div', { class: 'yr-bar' }, h('button', { class: 'btn small', onclick: () => all(true) }, 'Select all'),
           h('button', { class: 'btn small', onclick: () => all(false) }, 'Select none'), count),
         h('div', { class: 'yr-list' }, ...rows),

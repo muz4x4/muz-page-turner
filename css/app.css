@@ -158,7 +158,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .setlist-tab.on { border-color: var(--amber); background: var(--amber-soft); }
 .setlist-tab.on b { color: var(--amber); }
 .setlist-tab.new { border-style: dashed; color: var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 600; }
-.sl-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.sl-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) 14px minmax(0, 1fr); gap: 6px; flex: 1; min-height: 0; }
 .sl-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .sl-col .list { flex: 1; }
 .sl-col .search { flex: none; }
@@ -316,7 +316,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   #updateBtn { padding: 0 10px; }
   .topbar .btn .lbl { display: none; }
   .row { flex-wrap: wrap; }
-  .sl-cols { grid-template-columns: minmax(0, 1fr); }
+  .sl-cols, .sl-cols.sized { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .sl-split { display: none !important; }
   .steps { grid-template-columns: 1fr 1fr; }
   .tabbar button { font-size: 14px; }
   .view { padding: 14px 12px 10px; }
@@ -496,3 +497,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 @media (max-width: 800px) { .brand span.long { display: none; } .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; } .view-head { flex-wrap: wrap; } }
 @media (orientation: portrait) { .sl-row .yt-btn { width: 56px; padding: 0 8px; } .sl-row .yt-btn .yt-lbl { display: none; } }
 .merge-gig { padding: 10px 12px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.yr-pl { padding: 10px 12px; border-radius: 10px; background: rgba(230,33,23,.12); border: 1px solid rgba(230,33,23,.4); overflow-wrap: anywhere; } .yr-pl span { color: var(--muted); }
+.sl-cols.sized { grid-template-columns: minmax(0, 1fr) 14px var(--sl-lib); }
+.sl-split { display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; border-radius: 7px; }
+.sl-split span { width: 6px; height: 72px; border-radius: 3px; background: var(--amber); opacity: .7; }
+.sl-split.on span, .sl-split:hover span { opacity: 1; }
