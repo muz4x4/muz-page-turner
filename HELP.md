@@ -86,14 +86,13 @@ The same help is in the app: tap **Help** at the bottom right.
 
 ## Edit Song
 
-1. Library › Edit Song opens the song full screen. The tools sit in a slim strip: down the right side in landscape, across the top in portrait. “Hide” tucks them away; “Tools” brings them back.
+1. Library › Edit Song opens the song full screen. In landscape the tools fill a panel on the right (about a quarter of the screen) and the options for Draw, Text or Erase are always on show there. In portrait the tools are one row across the top; tap Draw, Text or Erase again to see its options. “Hide” tucks the tools away; “Tools” brings them back.
 2. One finger moves the page. Two fingers zoom. The Apple Pencil draws (or erases). Turn on “Finger draw” (it lights up amber and says on) to draw with a finger too.
 3. “Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.
-4. Tap Draw, Text or Erase again to open its options (colour, line or text size, white outline). Tap the page or the ✕ to close them.
-5. Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.
-6. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.
-7. Key: change the key the song is played in (see Song key).
-8. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
+4. Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.
+5. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.
+6. Key: change the key the song is played in (see Song key).
+7. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
 
 ## Pedal (BlueTurn)
 

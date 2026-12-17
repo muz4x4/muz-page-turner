@@ -9,7 +9,7 @@ import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_CO
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid } from './db.js';
-import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift } from './transpose.js';
+import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift, keyName } from './transpose.js';
 
 const DEFAULT_PREFS = { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true, fingerDraw: false,
   fit: { land: 'width', port: 'page' }, railHidden: { land: false, port: false } };
@@ -79,8 +79,13 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => togglePanel('banner'));
   const keyBtn = noBanner ? null : railBtn('key', 'Key', () => togglePanel('key'));
   const hideBtn = railBtn('hide', 'Hide', () => setRailHidden(true), { aria: 'Hide tools' });
-  const rail = h('div', { class: 'ed-rail' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn),
-    modeBtns.draw, modeBtns.text, modeBtns.erase, fingerBtn, undoBtn, bannerBtn, keyBtn, fitBtn, hideBtn);
+  const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
+  const rail = h('div', { class: 'ed-rail' },
+    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn)),
+    h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
+    optsEl,
+    h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
+    h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn, fitBtn, hideBtn));
   root.append(stage, rail);
   container.replaceChildren(root);
 
@@ -101,6 +106,22 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     const w = prefs.fit[o] === 'width';
     fitBtn.replaceChildren(svg(w ? 'fitp' : 'fitw'), h('span', null, w ? 'Whole page' : 'Fit width'));
     wrap.className = 'page-wrap mode-' + prefs.mode;
+    if (keyBtn) {
+      const k = song.key, kn = o => keyName({ pc: o, minor: k.orig.minor });
+      keyBtn.querySelector('span').textContent = k && k.orig ? (songShift(song) ? `Key ${keyName(k.orig)} → ${kn(k.to)}` : `Key ${keyName(k.orig)}`) : 'Key';
+    }
+    if (bannerBtn) bannerBtn.querySelector('span').textContent = (song.banner.text || '').trim() ? 'Banner ✓' : 'Banner';
+  }
+  const inline = () => orient() === 'land';
+  let optsFor = null;
+  function refreshOpts() {      // redraw the tool options wherever they are shown
+    if (inline()) {
+      optsFor = prefs.mode;
+      const body = h('div', { class: 'panel-body' });
+      buildPanel(prefs.mode, body, true);
+      optsEl.replaceChildren(h('div', { class: 'opts-title' }, { draw: 'Draw options', text: 'Text options', erase: 'Erase' }[prefs.mode]), body);
+    } else if (optsFor) { optsFor = null; optsEl.replaceChildren(); }
+    if (panel && ['draw', 'text', 'erase'].includes(panel)) { if (inline()) closePanel(); else openPanel(panel); }
   }
 
   // ---------- hint ----------
@@ -116,7 +137,8 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
 
   // ---------- panels (one at a time) ----------
   function toolTap(m) {
-    if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); openPanel(m); showHint(); }
+    if (inline()) { if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); showHint(); } refreshOpts(); }
+    else if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); openPanel(m); showHint(); }
     else togglePanel(m);
     refreshRail();
   }
@@ -133,17 +155,17 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     refreshRail();
   }
   const inkRow = () => h('div', { class: 'tool-row' }, ...INK_COLORS.map(c => h('button', { class: 'swatch' + ((selTb() ? selTb().c : prefs.ink) === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Colour ' + c,
-    onclick: () => { prefs.ink = c; savePrefs(); const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } openPanel(panel); } })));
-  const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); openPanel(panel); showHint(); } },
+    onclick: () => { prefs.ink = c; savePrefs(); const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } refreshOpts(); } })));
+  const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); refreshOpts(); showHint(); } },
     prefs.fingerDraw ? '✏ Finger draws (on)' : '✏ Finger draws (off): finger moves the page');
-  function buildPanel(name, body) {
+  function buildPanel(name, body, inl = false) {
     if (name === 'draw') {
       body.append(inkRow(),
-        h('div', { class: 'tool-row' }, ...['thin', 'thick'].map(w => h('button', { class: 'btn small' + (prefs.width === w ? ' on' : ''), onclick: () => { prefs.width = w; savePrefs(); openPanel('draw'); } }, w === 'thin' ? 'Thin line' : 'Thick line'))),
-        fingerRow(),
+        h('div', { class: 'tool-row' }, ...['thin', 'thick'].map(w => h('button', { class: 'btn small' + (prefs.width === w ? ' on' : ''), onclick: () => { prefs.width = w; savePrefs(); refreshOpts(); } }, w === 'thin' ? 'Thin line' : 'Thick line'))),
+        inl ? '' : fingerRow(),
         h('button', { class: 'btn danger small', onclick: clearPage }, 'Clear this page'));
     } else if (name === 'erase') {
-      body.append(h('p', { class: 'hint' }, 'Rub over a line with the Pencil to remove it.'), fingerRow(), h('button', { class: 'btn danger small', onclick: clearPage }, 'Clear this page'));
+      body.append(h('p', { class: 'hint' }, 'Rub over a line with the Pencil to remove it.'), inl ? '' : fingerRow(), h('button', { class: 'btn danger small', onclick: clearPage }, 'Clear this page'));
     } else if (name === 'text') {
       const tb = selTb();
       body.append(h('p', { class: 'hint' }, 'Tap the page to add a box. Tap a box to select it, tap again to type. Drag a selected box to move it.'),
@@ -151,11 +173,11 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
         h('div', { class: 'tool-row' }, ...['s', 'm', 'l'].map(sz => {
           const cur = tb ? Object.keys(TEXT_SIZES).find(k => Math.abs(TEXT_SIZES[k] - tb.s) < 1e-6) : prefs.textSize;
           return h('button', { class: 'btn small' + (cur === sz ? ' on' : ''), style: { fontSize: { s: '12px', m: '16px', l: '21px' }[sz] }, onclick: () => {
-            prefs.textSize = sz; savePrefs(); const t = selTb(); if (t) { snapshot(); t.s = TEXT_SIZES[sz]; renderTexts(); save(); } openPanel('text');
+            prefs.textSize = sz; savePrefs(); const t = selTb(); if (t) { snapshot(); t.s = TEXT_SIZES[sz]; renderTexts(); save(); } refreshOpts();
           } }, 'A');
         }),
         h('button', { class: 'btn small' + ((tb ? tb.halo !== false : prefs.halo) ? ' on' : ''), onclick: () => {
-          prefs.halo = !(tb ? tb.halo !== false : prefs.halo); savePrefs(); const t = selTb(); if (t) { snapshot(); t.halo = prefs.halo; renderTexts(); save(); } openPanel('text');
+          prefs.halo = !(tb ? tb.halo !== false : prefs.halo); savePrefs(); const t = selTb(); if (t) { snapshot(); t.halo = prefs.halo; renderTexts(); save(); } refreshOpts();
         } }, 'White outline')),
         tb ? h('button', { class: 'btn danger small', onclick: () => removeText(tb.id) }, 'Delete selected text') : '');
     } else if (name === 'banner') {
@@ -202,7 +224,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
       songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
   }
-  async function keyChanged() { await flush(); hiRes(); if (panel === 'key') openPanel('key'); }
+  async function keyChanged() { await flush(); hiRes(); refreshRail(); if (panel === 'key') openPanel('key'); }
 
   // ---------- sizing, zoom and panning ----------
   function fit(keep) {
@@ -420,7 +442,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     selected = id;
     if (prev) { const old = pageAnn(song, pi).texts.find(t => t.id === prev); if (old && !old.t.trim()) { removeText(prev, true); return; } }
     textLayer.querySelectorAll('.tbox').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
-    if (panel === 'text') openPanel('text');
+    if (prefs.mode === 'text' || panel === 'text') refreshOpts();
   }
   let editBefore = null;
   function startEdit(id) {
@@ -458,7 +480,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     renderTexts();
     startEdit(tb.id);
     editBefore = null;     // the add itself is already on the undo stack
-    if (panel === 'text') openPanel('text');
+    if (prefs.mode === 'text' || panel === 'text') refreshOpts();
   }
   function removeText(id, silent) {
     const a = pageAnn(song, pi);
@@ -469,7 +491,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     a.texts = a.texts.filter(t => t.id !== id);
     if (selected === id) selected = null;
     renderTexts(); save(); refreshRail();
-    if (panel === 'text') openPanel('text');
+    if (prefs.mode === 'text' || panel === 'text') refreshOpts();
   }
 
   function eraseAt(x, y) {
@@ -524,13 +546,14 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     clearTimeout(roT);
     roT = setTimeout(() => {
       const o = orient();
-      if (o !== lastOrient) { lastOrient = o; refreshRail(); fit(false); }  // new orientation: its own fit and tool layout
+      if (o !== lastOrient) { lastOrient = o; refreshRail(); refreshOpts(); fit(false); }  // new orientation: its own fit and tool layout
       else fit(true);                                                       // same orientation: keep place and zoom
     }, 120);
   });
   ro.observe(stage);
   setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)));
   refreshRail();
+  refreshOpts();
   requestAnimationFrame(() => fit(false));
   showHint();
 

@@ -210,6 +210,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .rail-btn.done { background: var(--amber); color: var(--amber-ink); min-width: 60px; }
 .rail-pages { flex: none; display: flex; align-items: center; gap: 0; }
 .rail-page { min-width: 40px; text-align: center; color: #fff; font-weight: 700; font-size: 14px; }
+.rail-grp { display: contents; }
+.rail-opts { display: none; }
 .ed.rail-hidden .ed-rail { display: none; }
 .rail-tab { display: none; position: absolute; right: 10px; top: 10px; z-index: 6; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,20,22,.85); color: var(--amber); font-weight: 700; }
 .ed.rail-hidden .rail-tab { display: block; }
@@ -223,14 +225,25 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .ed-hint-pop[hidden] { display: none; }
 @media (orientation: landscape) {
   .ed { flex-direction: row; }
-  .ed-rail { order: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--line); width: clamp(150px, 12.5vw, 220px); padding: 8px 8px; gap: 3px; overflow-y: auto; overflow-x: hidden; }
-  .rail-btn { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; min-width: 0; height: auto; min-height: 46px; padding: 4px 10px; font-size: 15px; text-align: left; }
-  .rail-btn span { white-space: normal; }
+  .ed-rail { order: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--line); width: clamp(260px, 25vw, 360px); padding: 8px 10px; gap: 8px; overflow-y: auto; overflow-x: hidden; }
+  .rail-grp { display: grid; gap: 6px; }
+  .rail-top { grid-template-columns: 1fr auto; align-items: center; }
+  .rail-tools { grid-template-columns: repeat(3, 1fr); }
+  .rail-two { grid-template-columns: 1fr 1fr; }
+  .rail-btn { min-width: 0; width: auto; height: auto; min-height: 56px; padding: 4px 6px; font-size: 13.5px; background: #222327; }
+  .rail-btn span { white-space: normal; text-align: center; }
   .rail-btn .land-only { display: inline; }
-  .rail-btn.done { justify-content: center; height: 50px; font-size: 17px; margin-bottom: 4px; }
-  .rail-pages { justify-content: space-between; }
-  .rail-pages .rail-btn { width: auto; flex: none; padding: 0 8px; }
+  .rail-two .rail-btn { flex-direction: row; justify-content: flex-start; gap: 8px; min-height: 48px; padding: 4px 10px; }
+  .rail-two .rail-btn span { text-align: left; }
+  .rail-btn.on { background: rgba(245,166,35,.22); box-shadow: inset 0 0 0 2px var(--amber); }
+  .rail-btn.done { flex-direction: row; gap: 8px; min-height: 50px; font-size: 17px; }
+  .rail-pages { justify-content: flex-end; }
+  .rail-pages .rail-btn { min-height: 44px; width: 40px; padding: 0; background: transparent; }
   .rail-pages .rail-btn span { display: none; }
+  .rail-opts { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .rail-opts .opts-title { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .rail-opts .swatch { width: 36px; height: 36px; }
+  .rail-opts .tool-row { gap: 7px; }
   .ed-panel { left: auto; right: 8px; top: 8px; bottom: auto; width: min(340px, 45%); max-height: calc(100% - 16px); }
 }
 .tool-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
