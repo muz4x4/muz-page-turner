@@ -78,14 +78,15 @@ The same help is in the app: tap **Help** at the bottom right.
 
 1. Each song can have one YouTube link. A song without one shows a dashed “+ YouTube” button (Library or a setlist): tap it, and in YouTube tap Share › Copy link, then paste it. With a link the button turns red and says “YouTube”.
 2. With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.
-3. Buttons: Play/Pause, ⏮ Start (back to the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.
-4. Close the window and open it again: the video carries on from where you left it.
-5. Opened from a set (or the Library), the YouTube window has big “⏮ Previous song” and “Next song ⏭” buttons and shows e.g. “2 of 9”. They go through the songs in that set (or the Library list as filtered) that have a YouTube link. If a video is playing when you skip, the next one keeps playing. With “Auto-play next: on”, the next video starts when one ends.
-6. If Play does nothing the first time, tap the video itself once to start it. That’s an iPad rule for videos.
-7. To change or remove the link: “Link” on the video window, or Library › ⋯.
-8. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
-9. In Play a “YouTube” button appears at the top when the current song has a link.
-10. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.
+3. Buttons: Play/Pause, ⏮ Start (back to your start mark, or the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.
+4. Set start: play the video to where the song begins, then tap “⚑ Set start”. That song now always opens at that point, and shows e.g. “Start 0:45”. “⏮ Start” goes back to your mark and “⏮ 0:00” to the very beginning of the video. Tap ✕ on the mark to clear it. A pasted link with a time in it (like …&t=45 or ?t=1m5s) sets the start for you. Marks are kept in backups and band shares. The same buttons are in Play for YouTube-only songs.
+5. Without a start mark, close the window and open it again and the video carries on from where you left off.
+6. Opened from a set (or the Library), the YouTube window has big “⏮ Previous song” and “Next song ⏭” buttons and shows e.g. “2 of 9”. They go through the songs in that set (or the Library list as filtered) that have a YouTube link. If a video is playing when you skip, the next one keeps playing. With “Auto-play next: on”, the next video starts when one ends.
+7. If Play does nothing the first time, tap the video itself once to start it. That’s an iPad rule for videos.
+8. To change or remove the link: “Link” on the video window, or Library › ⋯.
+9. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
+10. In Play a “YouTube” button appears at the top when the current song has a link.
+11. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.
 
 ## Practice songs from YouTube
 

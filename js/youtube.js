@@ -5,6 +5,21 @@ import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong } from './
 import { createFloatWin } from './floatwin.js';
 
 // Accepts a full YouTube link (watch, youtu.be, shorts, embed, live, music) or a bare 11-character id.
+// Start time in a link: t=45, t=45s, t=1m30s, start=45.
+export function ytTime(text) {
+  try {
+    const s = (text || '').trim();
+    const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s);
+    const t = u.searchParams.get('t') || u.searchParams.get('start') || (u.hash.match(/t=([\dhms]+)/) || [])[1];
+    if (!t) return null;
+    if (/^\d+$/.test(t)) return +t || null;
+    const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+    if (!m) return null;
+    const v = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+    return v || null;
+  } catch { return null; }
+}
+
 export function ytId(text) {
   const s = (text || '').trim();
   if (/^[\w-]{11}$/.test(s)) return s;
@@ -47,6 +62,9 @@ export function editLink(song, onChanged) {
     const save = async () => {
       const id = ytId(input.value);
       if (!id) { err.hidden = false; err.textContent = 'That doesn’t look like a YouTube link. In the YouTube app tap Share › Copy link, then paste it here.'; return; }
+      const t = ytTime(input.value);
+      if (song.youtube !== id) delete song.ytStart;
+      if (t) song.ytStart = t;
       song.youtube = id; await saveSong(song);
       close(); toast('YouTube link saved'); onChanged && onChanged();
     };
@@ -102,6 +120,31 @@ function setPos(id, t) {
   localStorage.setItem(POS_KEY, JSON.stringify(all));
 }
 const remember = () => { if (cur && cur.ready) { try { setPos(cur.song.youtube, cur.player.getCurrentTime()); } catch {} } };
+// Where a video opens: the song's marked start if it has one, else where it was left.
+const startOf = song => (song.ytStart != null ? song.ytStart : getPos(song.youtube));
+// "Set start" controls shared by both players. getP() gives { song, player, ready }.
+function markControls(getP, after) {
+  const markLbl = h('span', { class: 'yt-mark-t' });
+  const clearBtn = h('button', { class: 'btn small yt-mark-x', 'aria-label': 'Clear the marked start', onclick: async () => {
+    const { song } = getP(); delete song.ytStart; await saveSong(song); show(); toast('Start mark cleared: videos open where you left off');
+  } }, '✕');
+  const mark = h('span', { class: 'yt-mark' }, markLbl, clearBtn);
+  const go = t => { const P = getP(); if (!P.ready) return; P.player.seekTo(Math.max(0, t), true); setPos(P.song.youtube, t); after(); };
+  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, '⏮ Start');
+  const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, '⏮ 0:00');
+  const setBtn = h('button', { class: 'btn yt-back yt-set', onclick: async () => {
+    const P = getP(); if (!P.ready) return;
+    P.song.ytStart = Math.max(0, Math.floor(P.player.getCurrentTime())); await saveSong(P.song); show();
+    toast(`Start set at ${fmt(P.song.ytStart)} for ${P.song.name}`);
+  } }, '⚑ Set start');
+  function show() {
+    const { song } = getP();
+    const has = song && song.ytStart != null;
+    mark.hidden = !has; zeroBtn.hidden = !has;
+    if (has) markLbl.textContent = 'Start ' + fmt(song.ytStart);
+  }
+  return { startBtn, zeroBtn, setBtn, mark, show };
+}
 const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 export function openVideo(song, list) {
@@ -126,10 +169,7 @@ export function openVideo(song, list) {
     st === 1 || st === 3 ? cur.player.pauseVideo() : cur.player.playVideo();
   } }, 'Play');
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
-  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the start', onclick: () => {
-    if (!cur.ready) return;
-    cur.player.seekTo(0, true); setPos(cur.song.youtube, 0); tick();
-  } }, '⏮ Start');
+  const MK = markControls(() => cur, () => tick());
   const backs = [10, 5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'aria-label': `Back ${n} seconds`, onclick: () => {
     if (!cur.ready) return;
     cur.player.seekTo(Math.max(0, cur.player.getCurrentTime() - n), true);
@@ -162,7 +202,8 @@ export function openVideo(song, list) {
   const navRow = h('div', { class: 'yt-row yt-nav' }, prevBtn, navPos, nextBtn, autoBtn);
   const ctrl = h('div', { class: 'yt-ctrl' },
     navRow,
-    h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
+    h('div', { class: 'yt-row' }, playBtn, timeEl, MK.startBtn, MK.zeroBtn, ...backs),
+    h('div', { class: 'yt-row' }, MK.setBtn, MK.mark),
     h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
       h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rateEl,
       h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), ...rateBtns, adsBtn),
@@ -185,11 +226,11 @@ export function openVideo(song, list) {
     cur.song = sg; cur.lastSaved = 0;
     win.setTitle(sg.name);
     if (cur.player && cur.ready) {
-      const o = { videoId: sg.youtube, startSeconds: autoplay ? 0 : getPos(sg.youtube) };
+      const o = { videoId: sg.youtube, startSeconds: autoplay ? (sg.ytStart || 0) : startOf(sg) };
       autoplay ? cur.player.loadVideoById(o) : cur.player.cueVideoById(o);
       applyRate();
     }
-    showNav();
+    showNav(); MK.show();
   }
   function skip(d) {
     const i = idx(), n = cur.list[i + d];
@@ -198,7 +239,7 @@ export function openVideo(song, list) {
     go(n, st === 1 || st === 3);
   }
   cur.go = go; cur.showNav = showNav;
-  showNav();
+  showNav(); MK.show();
 
   function setRate(r) {
     r = Math.min(2, Math.max(0.25, r));
@@ -231,7 +272,7 @@ export function openVideo(song, list) {
     video.replaceChildren(holder);
     cur.player = new window.YT.Player(holder, {
       videoId: song.youtube, width: '100%', height: '100%',
-      playerVars: { start: getPos(song.youtube), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+      playerVars: { start: startOf(song), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => { if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500); },
         onStateChange: e => {
@@ -343,6 +384,8 @@ export function addFromYouTube(onChanged) {
       if (have) { close(); toast(`Already in your library: ${have.name}`); return; }
       const title = await videoTitle(vid);
       const song = await addYouTubeSong(title || 'YouTube video', vid);
+      const t0 = ytTime(input.value);
+      if (t0) { song.ytStart = t0; await saveSong(song); }
       close(); toast(`Added ${song.name}` + (title ? '' : ' (tap the pencil to name it)')); onChanged && onChanged();
     }
     async function importPlaylist(list) {
@@ -430,7 +473,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     st === 1 || st === 3 ? V.player.pauseVideo() : V.player.playVideo();
   } }, 'Play');
   const seek = t => { if (!V.ready) return; V.player.seekTo(Math.max(0, t), true); tick(); };
-  const startBtn = h('button', { class: 'btn yt-back', onclick: () => { seek(0); setPos(V.song.youtube, 0); } }, '⏮ Start');
+  const MK = markControls(() => V, () => tick());
   const backs = [10, 5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'aria-label': `Back ${n} seconds`, onclick: () => V.ready && seek(V.player.getCurrentTime() - n) }, '−' + n + 's'));
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
   const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showAuto(); } });
@@ -440,7 +483,8 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     h('div', { class: 'yt-ctrl pv-ctrl' },
       h('div', { class: 'yt-row yt-nav' }, h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Previous song'),
         h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => onNext() }, 'Next song ⏭'), autoBtn),
-      h('div', { class: 'yt-row' }, playBtn, timeEl, startBtn, ...backs),
+      h('div', { class: 'yt-row' }, playBtn, timeEl, MK.startBtn, MK.zeroBtn, ...backs),
+      h('div', { class: 'yt-row' }, MK.setBtn, MK.mark),
       h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
         h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rateEl,
         h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), ...rateBtns)));
@@ -469,7 +513,8 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     if (V.song && V.ready) { try { setPos(V.song.youtube, V.player.getCurrentTime()); } catch {} }
     V.song = song; V.lastSaved = 0;
     showBanner(); showRate();
-    const start = getPos(song.youtube);
+    MK.show();
+    const start = autoplay && song.ytStart == null ? getPos(song.youtube) : startOf(song);
     if (V.ready) {
       const o = { videoId: song.youtube, startSeconds: start };
       autoplay ? V.player.loadVideoById(o) : V.player.cueVideoById(o);
@@ -484,7 +529,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
       video.replaceChildren(holder);
       V.player = new window.YT.Player(holder, {
         videoId: V.song.youtube, width: '100%', height: '100%',
-        playerVars: { start: getPos(V.song.youtube), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+        playerVars: { start: startOf(V.song), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
           onReady: () => { if (V.dead) return; V.ready = true; V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
           onStateChange: e => { tick(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },

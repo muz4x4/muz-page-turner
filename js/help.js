@@ -68,8 +68,9 @@ export const HELP = [
   { title: 'YouTube video for a song', items: [
     'Each song can have one YouTube link. A song without one shows a dashed “+ YouTube” button (Library or a setlist): tap it, and in YouTube tap Share › Copy link, then paste it. With a link the button turns red and says “YouTube”.',
     'With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.',
-    'Buttons: Play/Pause, ⏮ Start (back to the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.',
-    'Close the window and open it again: the video carries on from where you left it.',
+    'Buttons: Play/Pause, ⏮ Start (back to your start mark, or the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.',
+    'Set start: play the video to where the song begins, then tap “⚑ Set start”. That song now always opens at that point, and shows e.g. “Start 0:45”. “⏮ Start” goes back to your mark and “⏮ 0:00” to the very beginning of the video. Tap ✕ on the mark to clear it. A pasted link with a time in it (like …&t=45 or ?t=1m5s) sets the start for you. Marks are kept in backups and band shares. The same buttons are in Play for YouTube-only songs.',
+    'Without a start mark, close the window and open it again and the video carries on from where you left off.',
     'Opened from a set (or the Library), the YouTube window has big “⏮ Previous song” and “Next song ⏭” buttons and shows e.g. “2 of 9”. They go through the songs in that set (or the Library list as filtered) that have a YouTube link. If a video is playing when you skip, the next one keeps playing. With “Auto-play next: on”, the next video starts when one ends.',
     'If Play does nothing the first time, tap the video itself once to start it. That’s an iPad rule for videos.',
     'To change or remove the link: “Link” on the video window, or Library › ⋯.',

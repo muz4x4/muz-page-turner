@@ -488,3 +488,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .pv-split span { width: 64px; height: 6px; border-radius: 3px; background: var(--amber); opacity: .8; }
 .pv-split.on span { opacity: 1; box-shadow: 0 0 0 3px rgba(245,166,35,.35); }
 @media (orientation: landscape) { .pv-split { width: 18px; height: auto; cursor: col-resize; } .pv-split span { width: 6px; height: 64px; } }
+.yt-set { border-color: rgba(245,166,35,.7); color: var(--amber); font-weight: 800; }
+.yt-mark { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-radius: 999px; background: rgba(245,166,35,.16); border: 1px solid rgba(245,166,35,.5); font-weight: 700; }
+.yt-mark[hidden] { display: none; }
+.yt-mark-x { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; }
