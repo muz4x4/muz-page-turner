@@ -78,7 +78,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
   const undoBtn = railBtn('undo', 'Undo', doUndo);
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => togglePanel('banner'));
   const keyBtn = noBanner ? null : railBtn('key', 'Key', () => togglePanel('key'));
-  const hideBtn = railBtn('hide', 'Hide tools', () => setRailHidden(true), { aria: 'Hide tools' });
+  const hideBtn = railBtn('hide', 'Hide', () => setRailHidden(true), { aria: 'Hide tools' });
   const rail = h('div', { class: 'ed-rail' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn),
     modeBtns.draw, modeBtns.text, modeBtns.erase, fingerBtn, undoBtn, bannerBtn, keyBtn, fitBtn, hideBtn);
   root.append(stage, rail);
@@ -91,7 +91,7 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     root.classList.toggle('rail-hidden', !!prefs.railHidden[o]);
     for (const [m, b] of Object.entries(modeBtns)) b.classList.toggle('on', prefs.mode === m);
     fingerBtn.classList.toggle('lit', prefs.fingerDraw);
-    fingerBtn.querySelector('span').textContent = prefs.fingerDraw ? 'Finger draw: on' : 'Finger draw: off';
+    fingerBtn.querySelector('span').replaceChildren('Finger', h('i', { class: 'land-only' }, ' draw'), prefs.fingerDraw ? ': on' : ': off');
     if (bannerBtn) bannerBtn.classList.toggle('on', panel === 'banner');
     if (keyBtn) keyBtn.classList.toggle('on', panel === 'key');
     undoBtn.disabled = !undo.length;

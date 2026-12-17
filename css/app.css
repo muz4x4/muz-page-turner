@@ -197,10 +197,12 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .tbox.sel .del { display: flex; }
 .tbox .del svg { width: 18px; height: 18px; }
 
-.ed-rail { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; background: #17181b; border-top: 1px solid var(--line); padding: 4px 4px; scrollbar-width: none; }
+.ed-rail { order: -1; flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px; background: #17181b; border-bottom: 1px solid var(--line); padding: 5px 4px; scrollbar-width: none; }
 .ed-rail::-webkit-scrollbar { display: none; }
-.rail-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 54px; height: 56px; padding: 2px 4px; border: 0; border-radius: 10px; background: transparent; color: #ddd; font-size: 12px; font-weight: 600; line-height: 1.1; -webkit-tap-highlight-color: transparent; }
+.rail-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 54px; height: 60px; padding: 2px 3px; border: 0; border-radius: 10px; background: transparent; color: #ddd; font-size: 12px; font-weight: 600; line-height: 1.1; -webkit-tap-highlight-color: transparent; }
 .rail-btn svg { width: 22px; height: 22px; flex: none; }
+.rail-btn i { font-style: normal; }
+.rail-btn .land-only { display: none; }
 .rail-btn span { white-space: nowrap; }
 .rail-btn:disabled { opacity: .35; }
 .rail-btn.on { background: rgba(245,166,35,.2); color: var(--amber); }
@@ -209,10 +211,10 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .rail-pages { flex: none; display: flex; align-items: center; gap: 0; }
 .rail-page { min-width: 40px; text-align: center; color: #fff; font-weight: 700; font-size: 14px; }
 .ed.rail-hidden .ed-rail { display: none; }
-.rail-tab { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 6; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,20,22,.85); color: var(--amber); font-weight: 700; }
+.rail-tab { display: none; position: absolute; right: 10px; top: 10px; z-index: 6; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,20,22,.85); color: var(--amber); font-weight: 700; }
 .ed.rail-hidden .rail-tab { display: block; }
 
-.ed-panel { position: absolute; z-index: 5; left: 8px; right: 8px; bottom: 8px; max-height: 55%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 10px; }
+.ed-panel { position: absolute; z-index: 5; left: 8px; right: 8px; top: 8px; max-height: 55%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 10px; }
 .ed-panel[hidden] { display: none; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .panel-head b { font-size: 16px; }
@@ -221,8 +223,10 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .ed-hint-pop[hidden] { display: none; }
 @media (orientation: landscape) {
   .ed { flex-direction: row; }
-  .ed-rail { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-top: 0; border-left: 1px solid var(--line); width: 188px; padding: 8px 8px; gap: 3px; overflow-y: auto; overflow-x: hidden; }
-  .rail-btn { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; min-width: 0; height: 46px; padding: 0 10px; font-size: 15px; text-align: left; }
+  .ed-rail { order: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--line); width: clamp(150px, 12.5vw, 220px); padding: 8px 8px; gap: 3px; overflow-y: auto; overflow-x: hidden; }
+  .rail-btn { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; min-width: 0; height: auto; min-height: 46px; padding: 4px 10px; font-size: 15px; text-align: left; }
+  .rail-btn span { white-space: normal; }
+  .rail-btn .land-only { display: inline; }
   .rail-btn.done { justify-content: center; height: 50px; font-size: 17px; margin-bottom: 4px; }
   .rail-pages { justify-content: space-between; }
   .rail-pages .rail-btn { width: auto; flex: none; padding: 0 8px; }
