@@ -72,6 +72,8 @@ window.addEventListener('keydown', e => {
   if (!dir) return;
   // Printable keys (like Space) are still typed into a text box; arrows and Page keys never are.
   if (e.key.length === 1 && isTyping(e.target)) return;
+  // Outside Play and the editor (no page to turn), arrows work normally in text fields.
+  if (!handler && isTyping(e.target)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   for (const fn of listeners) fn(e.key, dir);
@@ -84,5 +86,5 @@ window.addEventListener('keydown', e => {
 
 window.addEventListener('keyup', e => {
   const dir = dirFor(e.key);
-  if (dir && !(e.key.length === 1 && isTyping(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (dir && !(e.key.length === 1 && isTyping(e.target)) && !(!handler && isTyping(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
