@@ -11,7 +11,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 
-export const APP_VERSION = '1.3.4';
+export const APP_VERSION = '1.3.5';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -394,22 +394,14 @@ function renderSettings() {
     h('p', null, 'A backup holds every song PDF, stage notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in. The 10 newest Drive backups are kept; older ones go to the Drive bin.')));
 
   // Google
-  const cid = h('input', { class: 'text-input', value: drive.getClientId(), placeholder: 'xxxxxxxx.apps.googleusercontent.com', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
   const pname = h('input', { class: 'text-input', value: drive.getPintsName() });
-  const gStatus = drive.isConfigured() ? (drive.isSignedIn() ? 'Connected' : 'Set up, not connected right now') : 'Not set up yet';
+  const gStatus = drive.isSignedIn() ? 'Connected' : 'Not connected right now';
   v.append(h('div', { class: 'card' }, h('h2', null, 'Google Drive'),
     h('p', null, `Status: ${gStatus}. Used to search The Pints (read-only), convert .docx to PDF, and back up to your own Drive.`),
-    h('div', { class: 'grid2' },
-      h('div', { class: 'field' }, h('label', null, 'Google OAuth client ID'), cid),
-      h('div', { class: 'field' }, h('label', null, 'Shared folder name'), pname)),
-    h('p', null, `Web address to give Google: ${location.origin + location.pathname}`),
+    h('div', { class: 'field' }, h('label', null, 'Shared folder name'), pname),
     h('div', { class: 'view-head' },
-      h('button', { class: 'btn primary', onclick: () => {
-        drive.setClientId(cid.value); drive.setPintsName(pname.value);
-        if (cid.value.trim() && !drive.isConfigured()) toast('That client ID doesn’t look right. It ends in .apps.googleusercontent.com');
-        else toast('Saved'); render();
-      } }, 'Save'),
-      drive.isConfigured() && !drive.isSignedIn() ? h('button', { class: 'btn', onclick: () => drive.signIn('settings') }, 'Connect Google Drive') : null,
+      h('button', { class: 'btn', onclick: () => { drive.setPintsName(pname.value); toast('Saved'); render(); } }, 'Save folder name'),
+      !drive.isSignedIn() ? h('button', { class: 'btn primary', onclick: () => drive.signIn('settings') }, 'Connect Google Drive') : null,
       drive.isSignedIn() ? h('button', { class: 'btn', onclick: () => { drive.signOut(); render(); } }, 'Disconnect') : null)));
 
   // Storage + install
