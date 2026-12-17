@@ -31,7 +31,9 @@ const ownIds = new Set();
 // ids that belong to The Pints. Writes here are always refused.
 const pintsIds = new Set();
 
-export function getClientId() { return (localStorage.getItem(LS.client) || '').trim(); }
+// Muz's Google OAuth client ID (public, not a secret). Settings can override it.
+const DEFAULT_CLIENT_ID = '571941040890-q8ouc0ecu4bm1g54psr2as89u4viha76.apps.googleusercontent.com';
+export function getClientId() { return (localStorage.getItem(LS.client) || DEFAULT_CLIENT_ID).trim(); }
 export function setClientId(id) { localStorage.setItem(LS.client, (id || '').trim()); }
 export function getPintsName() { return localStorage.getItem(LS.pints) || 'The Pints'; }
 export function setPintsName(n) { localStorage.setItem(LS.pints, (n || '').trim() || 'The Pints'); }
