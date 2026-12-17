@@ -10,7 +10,7 @@ const prefs = JSON.parse(localStorage.getItem('mpt.editorPrefs') || 'null') ||
   { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true };
 const savePrefs = () => localStorage.setItem('mpt.editorPrefs', JSON.stringify(prefs));
 
-export function openEditor(container, song, { onDone }) {
+export function openEditor(container, song, { onDone, noBanner = false }) {
   let pi = 0;
   let disp = { w: 0, h: 0 };   // the PDF page area on screen (CSS px, before zoom)
   let bandPx = 0;              // banner strip above the page (CSS px)
@@ -83,7 +83,7 @@ export function openEditor(container, song, { onDone }) {
   const delTextBtn = h('button', { class: 'btn small danger', onclick: () => { const tb = selTb(); if (tb) removeText(tb.id); } }, 'Delete text');
 
   root.append(h('div', { class: 'ed-tools' },
-    h('div', { class: 'tool-group' },
+    noBanner ? null : h('div', { class: 'tool-group' },
       h('h3', null, 'Stage notes banner'),
       bannerText,
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Colour'), ...bannerSw),

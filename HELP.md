@@ -45,6 +45,16 @@ The same help is in the app: tap **Help** at the bottom right.
 4. Tap the song title to jump to another song in the set. “Buttons” hides or shows Back / Next.
 5. Exit is the big button at the top left.
 
+## Run Sheet
+
+1. Tap “Run Sheet” at the top of the main screen to show or hide it. The first time, tap “Choose the Run Sheet file”, search The Pints and tap “Use as Run Sheet”. It is converted to PDF like the songs.
+2. There is only one Run Sheet. Choosing a new file (the ⋯ button on its title bar) replaces it and the writing on it.
+3. Move it by dragging its title bar. Resize it by dragging the amber corner. Zoom with two fingers or the − and + buttons; drag with one finger to look around.
+4. Its place, size and zoom are remembered, separately for portrait and landscape.
+5. It stays on top of everything. If it is open when you start Play, it stays open until you tap Close. The pedal still turns the song pages.
+6. “Edit” opens the same drawing and text box editor as the songs (no banner). Edit is hidden while playing.
+7. The Run Sheet and its writing are included in every backup.
+
 ## Stage notes editor
 
 1. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.

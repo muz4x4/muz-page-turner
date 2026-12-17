@@ -2,10 +2,15 @@
 import { db, uid } from './db.js';
 import { inspectPdf, forgetDoc } from './pdfrender.js';
 
-export const state = { songs: [], setlists: [] };
+export const state = { songs: [], setlists: [], runsheet: null };
+
+// The Run Sheet is stored like a song (PDF + notes) under a fixed id, but kept out of the library.
+export const RUNSHEET_ID = 'runsheet';
 
 export async function loadAll() {
-  state.songs = await db.getAll('songs');
+  const all = await db.getAll('songs');
+  state.runsheet = all.find(s => s.id === RUNSHEET_ID) || null;
+  state.songs = all.filter(s => s.id !== RUNSHEET_ID);
   state.setlists = await db.getAll('setlists');
   sortSongs();
   state.setlists.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -65,4 +70,26 @@ export async function newSetlist(name) {
 export async function deleteSetlist(id) {
   state.setlists = state.setlists.filter(s => s.id !== id);
   await db.del('setlists', id);
+}
+
+// Set (or replace) the one Run Sheet. Notes from an old Run Sheet are dropped.
+export async function setRunSheet(name, buf, source) {
+  const info = await inspectPdf(buf);
+  forgetDoc(RUNSHEET_ID);
+  const rs = {
+    id: RUNSHEET_ID, kind: 'runsheet', name: cleanName(name) || 'Run Sheet', pageCount: info.pageCount, pageSizes: info.pageSizes,
+    banner: { text: '', color: '#f5a623', size: 'm', allPages: false }, ann: {},
+    source: source || { type: 'file', name }, createdAt: Date.now(), updatedAt: Date.now(),
+  };
+  await db.put('pdfs', { id: RUNSHEET_ID, data: buf });
+  await db.put('songs', rs);
+  state.runsheet = rs;
+  return rs;
+}
+
+export async function removeRunSheet() {
+  forgetDoc(RUNSHEET_ID);
+  await db.del('songs', RUNSHEET_ID);
+  await db.del('pdfs', RUNSHEET_ID);
+  state.runsheet = null;
 }
