@@ -1,6 +1,7 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
 import { h, icon, toast, modal, confirmBox, pickFiles } from './ui.js';
 import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet } from './store.js';
+import { ytButton, editLink } from './youtube.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount } from './annot.js';
 import { openEditor } from './editor.js';
@@ -13,7 +14,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -146,6 +147,7 @@ function songRow(s, i) {
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     h('span', { class: 'chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     preview,
+    ytButton(s, render),
     h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Stage notes'),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
   return row;
@@ -164,6 +166,7 @@ function songMenu(s) {
       h('div', { class: 'menu-list' },
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
         h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, 'Stage notes'),
+        h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
         h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with stage notes'),
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, 'Replace PDF (keeps name, setlists and notes)'),
         h('button', { class: 'btn danger', onclick: async () => {

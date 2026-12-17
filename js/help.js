@@ -47,6 +47,15 @@ export const HELP = [
     '“Edit” opens the same drawing and text box editor as the songs (no banner). Edit is hidden while playing.',
     'The Run Sheet and its writing are included in every backup.',
   ] },
+  { title: 'YouTube video for a song', items: [
+    'Each song can have one YouTube link. Tap the red YouTube button on the song (Library or a setlist). The first time it asks for the link: in YouTube tap Share › Copy link, then paste it.',
+    'With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.',
+    'Buttons: Play/Pause, back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.5×, 0.75×, 1×). The speed is remembered for each song.',
+    'If Play does nothing the first time, tap the video itself once to start it. That’s an iPad rule for videos.',
+    'To change or remove the link: “Link” on the video window, or Library › ⋯.',
+    'Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.',
+    'In Play a “YouTube” button appears at the top when the current song has a link.',
+  ] },
   { title: 'Stage notes editor', items: [
     'Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.',
     'One finger or the Pencil draws. Two fingers move and zoom. “Fit page” zooms back out.',
