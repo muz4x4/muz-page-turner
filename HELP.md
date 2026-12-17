@@ -1,6 +1,6 @@
 # Muz Page Turner: help
 
-The same help is in the app: tap **Help** at the top.
+The same help is in the app: tap **Help** at the bottom right.
 
 ## Install and open
 
