@@ -5,6 +5,7 @@ import { h, icon, modal } from './ui.js';
 import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById } from './store.js';
+import { openVideo } from './youtube.js';
 
 let P = null; // current play session
 
@@ -35,7 +36,8 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     root.classList.toggle('no-btns', hide);
   } }, 'Buttons');
   root.classList.toggle('no-btns', localStorage.getItem('mpt.hideButtons') === '1');
-  bar.append(exitBtn, P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, zonesBtn, btnsBtn);
+  P.ytBtn = h('button', { class: 'btn', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, 'YouTube');
+  bar.append(exitBtn, P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.ytBtn, zonesBtn, btnsBtn);
 
   // ----- on-screen buttons -----
   const backBtn = h('button', { class: 'play-btn back', 'aria-label': 'Back' }, 'Back', h('small', null, 'Left pedal'));
@@ -216,6 +218,7 @@ function updateBar(L) {
   const song = P.songs[P.si];
   P.posEl.textContent = `${P.si + 1}/${P.songs.length}`;
   P.titleEl.textContent = song.name;
+  P.ytBtn.hidden = !song.youtube;
   let pg = `p${P.pi + 1}/${song.pageCount}`;
   if (L.stops.length > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;

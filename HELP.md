@@ -55,6 +55,16 @@ The same help is in the app: tap **Help** at the bottom right.
 6. “Edit” opens the same drawing and text box editor as the songs (no banner). Edit is hidden while playing.
 7. The Run Sheet and its writing are included in every backup.
 
+## YouTube video for a song
+
+1. Each song can have one YouTube link. Tap the red YouTube button on the song (Library or a setlist). The first time it asks for the link: in YouTube tap Share › Copy link, then paste it.
+2. With a link set, the button opens the video in a floating window. Move it by the title bar and resize it by the amber corner, like the Run Sheet.
+3. Buttons: Play/Pause, back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.5×, 0.75×, 1×). The speed is remembered for each song.
+4. If Play does nothing the first time, tap the video itself once to start it. That’s an iPad rule for videos.
+5. To change or remove the link: “Link” on the video window, or Library › ⋯.
+6. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
+7. In Play a “YouTube” button appears at the top when the current song has a link.
+
 ## Stage notes editor
 
 1. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.

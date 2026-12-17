@@ -4,6 +4,7 @@
 import { h, icon } from './ui.js';
 import { state } from './store.js';
 import { renderPage, pageSize, releaseIfUncached } from './pdfrender.js';
+import { nextZ } from './floatwin.js';
 
 const LS = 'mpt.runsheet.geo';
 const MIN_W = 280, MIN_H = 200, HEAD = 56;
@@ -75,6 +76,8 @@ export function openRunSheet() {
   const corner = h('div', { class: 'rs-corner', 'aria-label': 'Resize' });
   el.append(head, body, corner);
   document.body.appendChild(el);
+  el.style.zIndex = String(nextZ());
+  el.addEventListener('pointerdown', () => { el.style.zIndex = String(nextZ()); }, true);
 
   W = { el, head, body, pages, title, editBtn, fileBtn, zoomOut, zoomIn, zoom: g.zoom || 1, orient: orient(),
     px: { x: g.x * innerWidth, y: g.y * innerHeight, w: g.w * innerWidth, h: g.h * innerHeight },
