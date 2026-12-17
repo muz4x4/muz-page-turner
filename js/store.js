@@ -2,18 +2,79 @@
 import { db, uid } from './db.js';
 import { inspectPdf, forgetDoc } from './pdfrender.js';
 
-export const state = { songs: [], setlists: [], runsheet: null };
-
-// The Run Sheet is stored like a song (PDF + notes) under a fixed id, but kept out of the library.
-export const RUNSHEET_ID = 'runsheet';
+// Gigs: a gig (e.g. "Royal Hotel 20 Dec") holds its own sets and its own Run Sheet.
+// Gigs are kept in the 'setlists' store with kind 'gig'; each set has a gigId.
+// Run Sheets are kept like songs (PDF + notes) with kind 'runsheet', one per gig.
+const CUR_GIG = 'mpt.gig';
+export const state = {
+  songs: [], gigs: [], allSetlists: [], runsheets: new Map(),
+  get gig() { return this.gigs.find(g => g.id === localStorage.getItem(CUR_GIG)) || this.gigs.find(g => g.base) || this.gigs[0] || null; },
+  get setlists() { const g = this.gig; return this.allSetlists.filter(sl => g && sl.gigId === g.id); },
+  get runsheet() { const g = this.gig; return (g && g.runsheetId && this.runsheets.get(g.runsheetId)) || null; },
+};
+export const RUNSHEET_ID = 'runsheet'; // the original (pre-gigs) Run Sheet keeps this id
+export function setCurrentGig(id) { localStorage.setItem(CUR_GIG, id); }
 
 export async function loadAll() {
   const all = await db.getAll('songs');
-  state.runsheet = all.find(s => s.id === RUNSHEET_ID) || null;
-  state.songs = all.filter(s => s.id !== RUNSHEET_ID);
-  state.setlists = await db.getAll('setlists');
+  state.runsheets = new Map(all.filter(s => s.kind === 'runsheet').map(s => [s.id, s]));
+  state.songs = all.filter(s => s.kind !== 'runsheet');
+  const recs = await db.getAll('setlists');
+  state.gigs = recs.filter(r => r.kind === 'gig');
+  state.allSetlists = recs.filter(r => r.kind !== 'gig');
   sortSongs();
-  state.setlists.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  state.allSetlists.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  // First run with gigs (or an old backup): make the base gig and move everything into it.
+  let base = state.gigs.find(g => g.base);
+  if (!base) {
+    base = { id: uid(), kind: 'gig', name: 'Basic Set', base: true, date: '', runsheetId: state.runsheets.has(RUNSHEET_ID) ? RUNSHEET_ID : null, createdAt: 0 };
+    state.gigs.unshift(base);
+    await db.put('setlists', base);
+  }
+  for (const sl of state.allSetlists) {
+    if (!sl.gigId || !state.gigs.some(g => g.id === sl.gigId)) { sl.gigId = base.id; await db.put('setlists', sl); }
+  }
+  sortGigs();
+}
+
+export function sortGigs() {
+  state.gigs.sort((a, b) => (b.base ? 1 : 0) - (a.base ? 1 : 0) || (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function saveGig(g) { g.updatedAt = Date.now(); await db.put('setlists', g); sortGigs(); }
+
+// New gig copied from another: same sets (new copies) and a copy of its Run Sheet with its notes.
+export async function duplicateGig(from, name, date) {
+  const g = { id: uid(), kind: 'gig', name, date: date || '', base: false, runsheetId: null, createdAt: Date.now() };
+  for (const sl of state.allSetlists.filter(x => x.gigId === from.id)) {
+    const c = { ...structuredClone(sl), id: uid(), gigId: g.id, createdAt: Date.now() + state.allSetlists.length };
+    state.allSetlists.push(c);
+    await db.put('setlists', c);
+  }
+  const rs = from.runsheetId && state.runsheets.get(from.runsheetId);
+  if (rs) {
+    const pdf = await db.get('pdfs', rs.id);
+    if (pdf) {
+      const copy = { ...structuredClone(rs), id: 'runsheet-' + uid() };
+      await db.put('pdfs', { id: copy.id, data: pdf.data });
+      await db.put('songs', copy);
+      state.runsheets.set(copy.id, copy);
+      g.runsheetId = copy.id;
+    }
+  }
+  state.gigs.push(g);
+  await db.put('setlists', g);
+  sortGigs();
+  return g;
+}
+
+export async function deleteGig(g) {
+  if (g.base) throw new Error('The base gig can’t be deleted');
+  for (const sl of state.allSetlists.filter(x => x.gigId === g.id)) await db.del('setlists', sl.id);
+  state.allSetlists = state.allSetlists.filter(x => x.gigId !== g.id);
+  if (g.runsheetId) await dropRunSheet(g.runsheetId);
+  await db.del('setlists', g.id);
+  state.gigs = state.gigs.filter(x => x.id !== g.id);
 }
 
 export function sortSongs() {
@@ -50,7 +111,7 @@ export async function deleteSong(id) {
   await db.del('songs', id);
   await db.del('pdfs', id);
   state.songs = state.songs.filter(s => s.id !== id);
-  for (const sl of state.setlists) {
+  for (const sl of state.allSetlists) {
     if (sl.songIds.includes(id)) { sl.songIds = sl.songIds.filter(x => x !== id); await db.put('setlists', sl); }
   }
 }
@@ -61,35 +122,46 @@ export async function saveSetlist(sl) {
 }
 
 export async function newSetlist(name) {
-  const sl = { id: uid(), name, songIds: [], createdAt: Date.now(), updatedAt: Date.now() };
-  state.setlists.push(sl);
+  const sl = { id: uid(), name, songIds: [], gigId: state.gig.id, createdAt: Date.now(), updatedAt: Date.now() };
+  state.allSetlists.push(sl);
   await db.put('setlists', sl);
   return sl;
 }
 
 export async function deleteSetlist(id) {
-  state.setlists = state.setlists.filter(s => s.id !== id);
+  state.allSetlists = state.allSetlists.filter(s => s.id !== id);
   await db.del('setlists', id);
 }
 
-// Set (or replace) the one Run Sheet. Notes from an old Run Sheet are dropped.
+// Set (or replace) the current gig's Run Sheet. Notes from its old Run Sheet are dropped.
 export async function setRunSheet(name, buf, source) {
   const info = await inspectPdf(buf);
-  forgetDoc(RUNSHEET_ID);
+  const g = state.gig;
+  const id = g.runsheetId || 'runsheet-' + uid();
+  forgetDoc(id);
   const rs = {
-    id: RUNSHEET_ID, kind: 'runsheet', name: cleanName(name) || 'Run Sheet', pageCount: info.pageCount, pageSizes: info.pageSizes,
+    id, kind: 'runsheet', name: cleanName(name) || 'Run Sheet', pageCount: info.pageCount, pageSizes: info.pageSizes,
     banner: { text: '', color: '#f5a623', size: 'm', allPages: false }, ann: {},
     source: source || { type: 'file', name }, createdAt: Date.now(), updatedAt: Date.now(),
   };
-  await db.put('pdfs', { id: RUNSHEET_ID, data: buf });
+  await db.put('pdfs', { id, data: buf });
   await db.put('songs', rs);
-  state.runsheet = rs;
+  state.runsheets.set(id, rs);
+  if (g.runsheetId !== id) { g.runsheetId = id; await saveGig(g); }
   return rs;
 }
 
+async function dropRunSheet(id) {
+  forgetDoc(id);
+  await db.del('songs', id);
+  await db.del('pdfs', id);
+  state.runsheets.delete(id);
+}
+
 export async function removeRunSheet() {
-  forgetDoc(RUNSHEET_ID);
-  await db.del('songs', RUNSHEET_ID);
-  await db.del('pdfs', RUNSHEET_ID);
-  state.runsheet = null;
+  const g = state.gig;
+  if (!g || !g.runsheetId) return;
+  await dropRunSheet(g.runsheetId);
+  g.runsheetId = null;
+  await saveGig(g);
 }

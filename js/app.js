@@ -2,6 +2,7 @@
 import { h, icon, toast, modal, confirmBox, pickFiles, alphaIndex, letterOf } from './ui.js';
 import { state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet } from './store.js';
 import { ytButton, editLink } from './youtube.js';
+import { gigBar, gigLabel } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount } from './annot.js';
 import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './transpose.js';
@@ -15,7 +16,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.9.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -64,7 +65,7 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start), onPlaySong: s => play([s.id], s.name) });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start), onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
@@ -79,7 +80,8 @@ function play(ids, title, startSong = 0) {
 
 function choosePlay() {
   modal((box, close) => {
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Cancel')));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+      gigBar(() => { close(); refreshRunSheet(); render(); choosePlay(); }));
     const list = h('div', { class: 'list' });
     for (const sl of state.setlists) {
       const n = setlistSongs(sl).length;
@@ -423,14 +425,16 @@ async function backupNow() {
       label.textContent = `Making PDF with stage notes: ${s.name}`;
       try { edited.push({ name: s.name, bytes: await exportAnnotatedPdf(s) }); } catch {}
     }
-    if (state.runsheet) {
-      label.textContent = 'Making Run Sheet PDF';
-      try { edited.push({ name: 'Run Sheet - ' + state.runsheet.name, bytes: await exportAnnotatedPdf(state.runsheet) }); } catch {}
+    for (const g of state.gigs) {
+      const rs = g.runsheetId && state.runsheets.get(g.runsheetId);
+      if (!rs) continue;
+      label.textContent = `Making Run Sheet PDF: ${g.name}`;
+      try { edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, bytes: await exportAnnotatedPdf(rs) }); } catch {}
     }
     const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; });
     closeIt();
     localStorage.setItem('mpt.lastBackup', new Date().toISOString());
-    toast(`Backed up ${state.songs.length} songs and ${state.setlists.length} setlists to ${where}`);
+    toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}`);
   } catch (e) {
     closeIt();
     if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
@@ -467,7 +471,7 @@ async function afterRestore(r) {
   await loadAll();
   render();
   refreshRunSheet();
-  toast(`Restored ${r.songs} songs, ${r.setlists} setlists${r.runsheet ? ' and the Run Sheet' : ''}`);
+  toast(`Restored ${r.songs} songs, ${r.setlists} sets${r.gigs ? ` in ${r.gigs} gig${r.gigs === 1 ? '' : 's'}` : ''}${r.runsheet ? ' and Run Sheets' : ''}`);
 }
 
 // ---------------- Settings ----------------

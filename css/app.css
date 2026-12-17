@@ -344,3 +344,14 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .key-chip.on { background: var(--amber); color: var(--amber-ink); font-weight: 700; }
 .key-sel { width: auto; min-width: 120px; height: 44px; padding: 0 10px; font-size: 16px; }
 .hint.warn { color: var(--amber); }
+
+/* ---------- Gigs ---------- */
+.gig-bar { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.gig-bar .lbl { color: var(--muted); font-size: 14px; }
+.gig-name { display: flex; align-items: center; gap: 8px; background: var(--amber-soft); border: 1px solid var(--amber); color: var(--text); border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 17px; min-height: 44px; }
+.gig-name .sub { color: var(--muted); font-size: 13px; }
+.gig-row.on { background: var(--amber-soft); }
+.gig-row.archived .nm { opacity: .55; }
+.gig-row .sub { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.modal .gig-bar { margin-left: 0; }
+.gig-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

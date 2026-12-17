@@ -1,15 +1,16 @@
 // Setlists: pick a set, drag songs in from the library, reorder by drag or arrows.
 import { ytButton } from './youtube.js';
+import { gigBar } from './gigs.js';
 import { h, icon, confirmBox, toast, alphaIndex, letterOf } from './ui.js';
 import { state, songById, saveSetlist, newSetlist, deleteSetlist } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
 
-export function renderSetlists(container, { onPlay, onPlaySong }) {
+export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   if (!state.setlists.find(s => s.id === currentId)) currentId = state.setlists[0] ? state.setlists[0].id : null;
   const sl = state.setlists.find(s => s.id === currentId);
-  const rerender = () => renderSetlists(container, { onPlay, onPlaySong });
+  const rerender = () => renderSetlists(container, { onPlay, onPlaySong, onGigChange });
 
   const tabs = h('div', { class: 'setlist-tabs' },
     ...state.setlists.map(s => h('button', { class: 'setlist-tab' + (s.id === currentId ? ' on' : ''),
@@ -21,10 +22,10 @@ export function renderSetlists(container, { onPlay, onPlaySong }) {
       setTimeout(() => { const i = container.querySelector('.sl-name'); if (i) { i.focus(); i.select(); } }, 50);
     } }, '+ New setlist'));
 
-  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists')), tabs);
+  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
 
   if (!sl) {
-    view.append(h('div', { class: 'empty' }, h('h2', null, 'No setlists yet'), h('p', null, 'Tap “+ New setlist”, then drag songs in from the library.')));
+    view.append(h('div', { class: 'empty' }, h('h2', null, 'No setlists yet'), h('p', null, 'This gig has no sets yet. Tap “+ New setlist”, then drag songs in from the library.')));
     container.replaceChildren(view);
     return;
   }
