@@ -12,7 +12,7 @@ const MINOR_NAMES = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', '
 const FLAT_MAJORS = new Set([1, 3, 5, 8, 10]); // Db Eb F Ab Bb
 
 const CHORD_RE = /^(\(?)([A-G])([#b♯♭]?)((?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?(?:[0-9]+|maj[0-9]*|sus[0-9]*|add[0-9]+|[b#+\-][0-9]+|M[0-9]*|\([^)]*\))*)(?:\/([A-G])([#b♯♭]?))?(\)?)([,.:;*]?)$/;
-const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|[-–—.]+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
+const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
 const acc = a => (a === '♯' ? '#' : a === '♭' ? 'b' : a);
 
 export function parseChord(tok) {
@@ -71,7 +71,7 @@ export function guessKey(chords) {
 }
 
 // ---------- reading the chord lines from the PDF ----------
-const MAP_VERSION = 2;   // 2: bar-line notation (|C#m |% |&)
+const MAP_VERSION = 3;   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
 export const needsAnalysis = song => !song.chordMap || song.chordMap.v !== MAP_VERSION;
 
 export async function analyseSong(song) {
