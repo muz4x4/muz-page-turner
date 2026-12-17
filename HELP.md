@@ -6,7 +6,7 @@ The same help is in the app: tap **Help** at the bottom right.
 
 1. Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.
 2. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.
-3. Once installed it works with no internet. Songs, stage notes and setlists live on this iPad.
+3. Once installed it works with no internet. Songs, notes and setlists live on this iPad.
 
 ## Connect your BlueTurn pedal
 
@@ -29,7 +29,7 @@ The same help is in the app: tap **Help** at the bottom right.
 1. Tap a song to play it (practice).
 2. Tap the pencil to rename a song. The list is always A–Z.
 3. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. The Setlists library list has it too.
-4. “Stage notes” opens the editor. ⋯ has Play, Save PDF with stage notes, Replace PDF and Delete.
+4. “Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.
 
 ## Setlists
 
@@ -51,7 +51,7 @@ The same help is in the app: tap **Help** at the bottom right.
 1. A gig (e.g. “Royal Hotel”, with a date) holds its own sets and its own Run Sheet. “Basic Set” is your base gig: it can’t be deleted.
 2. Setlists › “Change gig” shows all gigs. “+ New gig” copies Basic Set (its sets and Run Sheet), then change a few songs for the venue. ⋯ on a gig: Rename or change date, Duplicate, Archive, Delete.
 3. On stage: Play › check the gig at the top (Change gig if needed) › pick the set. The Run Sheet button shows that gig’s Run Sheet.
-4. Songs are shared: a song’s stage notes, key and YouTube link are the same in every gig.
+4. Songs are shared: a song’s notes, key and YouTube link are the same in every gig.
 5. Backups include every gig, its sets and its Run Sheet.
 
 ## Run Sheet
@@ -79,18 +79,21 @@ The same help is in the app: tap **Help** at the bottom right.
 ## Song key and transpose
 
 1. The app reads the chord lines of each song and guesses its key. The key shows on the song in the Library (amber when it is transposed, e.g. “G → A”).
-2. To change key: Library › Stage notes › Key. If the guess is wrong, set “Song is in” to the right key first (your choice is kept). Then pick a key in “Play in”.
+2. To change key: Library › Edit Song › Key. If the guess is wrong, set “Song is in” to the right key first (your choice is kept). Then pick a key in “Play in”.
 3. “Revert to original key” puts the song back. The original PDF is never changed: new chord names are painted over the old ones on screen, in Play and in saved PDFs.
 4. It works on chord lines (chords above the lyrics). Chords written inside lyrics, like [G], are not changed.
 5. Drawings and text boxes stay where you put them, so check they still line up after a key change.
 
-## Stage notes editor
+## Edit Song
 
-1. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.
-2. One finger or the Pencil draws. Two fingers move and zoom. “Fit page” zooms back out.
-3. Text: pick Text, tap the page, type. Drag the round handle to move it. The text has no background; “White outline” keeps it readable over the music.
-4. Erase removes whole lines you touch. Undo steps back. Clear empties the page (the banner stays).
-5. Everything saves by itself. Tap Done when finished.
+1. Library › Edit Song opens the song full screen. The tools sit in a slim strip: down the right side in landscape, along the bottom in portrait. “Hide” tucks them away; “Tools” brings them back.
+2. One finger moves the page. Two fingers zoom. The Apple Pencil draws (or erases). Turn on “Finger” (it lights up amber) to draw with a finger too.
+3. “Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.
+4. Tap Draw, Text or Erase again to open its options (colour, line or text size, white outline). Tap the page or the ✕ to close them.
+5. Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.
+6. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.
+7. Key: change the key the song is played in (see Song key).
+8. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
 
 ## Pedal (BlueTurn)
 

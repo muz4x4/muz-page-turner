@@ -10,14 +10,14 @@ An offline page turner for the iRig BlueTurn pedal, made for iPad (portrait firs
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 3. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately from the Home Screen app.
 
-Once installed it works with no internet. Songs, stage notes and setlists are stored on the iPad.
+Once installed it works with no internet. Songs, notes and setlists are stored on the iPad.
 
 Full help: [HELP.md](HELP.md) (also in the app under **Help**).
 
 ## What it does
 
 - **Library**: every song, sorted A–Z. Tap a name to correct it. Search by name.
-- **Stage notes**: a coloured banner at the top of the page (intro, count-in, tuning), finger or Apple Pencil drawing (draw, erase, undo), and text boxes you can type into and drag anywhere. Text boxes have no background so the music stays visible (an optional thin white outline keeps text readable over notes). Notes are saved as a layer over the original PDF.
+- **Edit Song**: a coloured banner at the top of the page (intro, count-in, tuning), finger or Apple Pencil drawing (draw, erase, undo), and text boxes you can type into and drag anywhere. Text boxes have no background so the music stays visible (an optional thin white outline keeps text readable over notes). Notes are saved as a layer over the original PDF.
 - **Setlists**: drag songs in from the library and drag to reorder (or use + and the arrows).
 - **Play**: full screen. Pedal right = next, left = back. At the end of a song, next goes to the next song.
   - Portrait shows the whole page.
@@ -25,7 +25,7 @@ Full help: [HELP.md](HELP.md) (also in the app under **Help**).
   - If the pedal fails: tap the right two-thirds of the screen (or swipe left) for next, tap the left third (or swipe right) for back, or use the Back / Next buttons.
 - **Pedal**: the BlueTurn is a Bluetooth keyboard. Pedal keys are caught before anything else, so they turn the page even while a text box is selected. Default keys: Right / Down / Page Down / Space = next, Left / Up / Page Up = back. **Learn key** sets any other key.
 - **Import**: PDFs from the Files app now. Search and convert `.docx` songs from the shared Google Drive folder *The Pints* after the one-time Google setup.
-- **Backup**: save a backup file to the iPad, or back up to your own Google Drive (after setup). Drive backup also saves each song as a PDF with the stage notes drawn in.
+- **Backup**: save a backup file to the iPad, or back up to your own Google Drive (after setup). Drive backup also saves each song as a PDF with the notes drawn in.
 
 ## The Pints is read-only
 

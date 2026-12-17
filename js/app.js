@@ -16,7 +16,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.10.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -117,7 +117,7 @@ function renderLibrary() {
     h('div', { class: 'view-head' },
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints')),
-    h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Stage notes opens the banner, drawing and text editor.'),
+    h('p', { class: 'hint' }, 'Tap a song to play it. The pencil renames it. Edit Song opens the banner, drawing, text and key editor.'),
     alphaIndex(listEl)));
 }
 
@@ -144,7 +144,7 @@ function songRow(s, i) {
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
   const preview = h('span', { class: 'note-preview' },
     h('span', { class: 'cdot', style: hasB ? { background: s.banner.color, borderColor: s.banner.color } : null }),
-    h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No stage notes yet'),
+    h('span', { class: 't' }, hasB ? s.banner.text.replace(/\n/g, ' · ') : 'No notes yet'),
     marks ? h('span', { class: 'chip' }, marks) : null);
   const row = h('div', { class: 'row song-row', 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) play([s.id], s.name); } },
     h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
@@ -153,7 +153,7 @@ function songRow(s, i) {
       isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`) : null,
     preview,
     ytButton(s, render),
-    h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Stage notes'),
+    h('button', { class: 'btn', onclick: () => openSongEditor(s) }, 'Edit Song'),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
   return row;
 }
@@ -170,13 +170,13 @@ function songMenu(s) {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'menu-list' },
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
-        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, 'Stage notes'),
+        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, 'Edit Song'),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
-        h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with stage notes'),
+        h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, 'Replace PDF (keeps name, setlists and notes)'),
         h('button', { class: 'btn danger', onclick: async () => {
           close();
-          if (!await confirmBox('Delete this song?', `“${s.name}” and its stage notes will be removed from this device and from every setlist.`, 'Delete song', true)) return;
+          if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every setlist.`, 'Delete song', true)) return;
           await deleteSong(s.id); render(); toast('Song deleted');
         } }, icon('x'), 'Delete song')));
   });
@@ -422,7 +422,7 @@ async function backupNow() {
     const json = await makeBackup();
     const edited = [];
     for (const s of state.songs) {
-      label.textContent = `Making PDF with stage notes: ${s.name}`;
+      label.textContent = `Making PDF with notes: ${s.name}`;
       try { edited.push({ name: s.name, bytes: await exportAnnotatedPdf(s) }); } catch {}
     }
     for (const g of state.gigs) {
@@ -484,7 +484,7 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'App version'),
     h('p', null, `Muz Page Turner version ${APP_VERSION}`, build),
     h('div', null, upBtn),
-    h('p', null, 'Updating only replaces the app itself. Your songs, stage notes and setlists stay on this device.')));
+    h('p', null, 'Updating only replaces the app itself. Your songs, notes and setlists stay on this device.')));
 
   v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
     h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
@@ -508,7 +508,7 @@ function renderSettings() {
         if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
         try { await afterRestore(await restoreBackup(await f.text())); } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
-    h('p', null, 'A backup holds every song PDF, stage notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in. The 10 newest Drive backups are kept; older ones go to the Drive bin.')));
+    h('p', null, 'A backup holds every song PDF, your notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in. The 10 newest Drive backups are kept; older ones go to the Drive bin.')));
 
   // Google
   const pname = h('input', { class: 'text-input', value: drive.getPintsName() });
@@ -543,7 +543,7 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'Start again'),
     h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
-      if (!await confirmBox('Delete everything on this device?', 'All songs, stage notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
+      if (!await confirmBox('Delete everything on this device?', 'All songs, notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
       const { db } = await import('./db.js');
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); closeRunSheet(); render(); toast('Everything deleted');
@@ -600,9 +600,9 @@ function openPedalSetup() {
       h('div', null, h('button', { class: 'btn small', onclick: () => { resetKeymap(); nextKeys.textContent = getKeymap().next.map(keyLabel).join(' · '); backKeys.textContent = getKeymap().back.map(keyLabel).join(' · '); } }, 'Reset to defaults')),
       h('div', { class: 'always-on' }, h('b', null, 'Always on. '), 'Pedal keys are caught before anything else, so they still turn the page while a text box is selected. (Space is the one exception: it types a space while you are typing.)'),
       h('ol', null,
-        h('li', null, 'In Play the pedal turns the setlist pages. In Stage notes it flips the page you are editing.'),
+        h('li', null, 'In Play the pedal turns the setlist pages. In Edit Song it flips the page you are editing.'),
         h('li', null, 'The pedal only reaches this app while it is the app in front. If another app is open in Split View or Slide Over and you tapped it last, iPadOS sends the pedal there. At gigs, run this app full screen. Guided Access can lock the iPad to it.'),
-        h('li', null, 'While the pedal is connected, iPadOS treats it as a keyboard and may hide the on-screen keyboard. To type stage notes, tap the keyboard button at the bottom right of the screen.')));
+        h('li', null, 'While the pedal is connected, iPadOS treats it as a keyboard and may hide the on-screen keyboard. To type notes, tap the keyboard button at the bottom right of the screen.')));
   }, { onClose: () => cancelLearn() });
 }
 

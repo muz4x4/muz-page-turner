@@ -12,7 +12,7 @@ const MINOR_NAMES = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', '
 const FLAT_MAJORS = new Set([1, 3, 5, 8, 10]); // Db Eb F Ab Bb
 
 const CHORD_RE = /^(\(?)([A-G])([#b♯♭]?)((?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?(?:[0-9]+|maj[0-9]*|sus[0-9]*|add[0-9]+|[b#+\-][0-9]+|M[0-9]*|\([^)]*\))*)(?:\/([A-G])([#b♯♭]?))?(\)?)([,.:;*]?)$/;
-const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|[-–—.]+|N\.?C\.?|\(|\)|%|:|\*+|\d+)$/i;
+const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|[-–—.]+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
 const acc = a => (a === '♯' ? '#' : a === '♭' ? 'b' : a);
 
 export function parseChord(tok) {
@@ -29,7 +29,7 @@ export function keyName(k) { return k ? (k.minor ? MINOR_NAMES : MAJOR_NAMES)[((
 export function keyOptions(minor) { return (minor ? MINOR_NAMES : MAJOR_NAMES).map((n, pc) => ({ pc, name: n })); }
 export const allKeyOptions = () => [...MAJOR_NAMES.map((n, pc) => ({ pc, minor: false, name: n })), ...MINOR_NAMES.map((n, pc) => ({ pc, minor: true, name: n }))];
 
-function useFlats(pc, minor) { return FLAT_MAJORS.has(minor ? (pc + 3) % 12 : pc); }
+function useFlats(pc, minor) { const rel = minor ? (pc + 3) % 12 : pc; return FLAT_MAJORS.has(rel) || (minor && rel === 6); } // Ebm uses flats like its name
 
 export function transposeToken(tok, shift, flats) {
   const c = parseChord(tok);
@@ -71,7 +71,7 @@ export function guessKey(chords) {
 }
 
 // ---------- reading the chord lines from the PDF ----------
-const MAP_VERSION = 1;
+const MAP_VERSION = 2;   // 2: bar-line notation (|C#m |% |&)
 export const needsAnalysis = song => !song.chordMap || song.chordMap.v !== MAP_VERSION;
 
 export async function analyseSong(song) {
@@ -100,7 +100,7 @@ export async function analyseSong(song) {
       const toks = [];
       for (const it of line.items) {
         const n = it.str.length, cw = n ? it.width / n : 0;
-        const re = /\S+/g; let m;
+        const re = /\|+|[^\s|]+/g; let m;   // bar lines are their own tokens: "|C#m" -> "|", "C#m"
         while ((m = re.exec(it.str))) toks.push({ t: m[0], x: it.transform[4] + m.index * cw, w: m[0].length * cw, it });
       }
       if (!toks.length) continue;
