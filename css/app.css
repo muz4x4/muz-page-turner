@@ -450,3 +450,5 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .pv-list { max-height: none; width: clamp(220px, 26vw, 340px); border-top: 0; border-left: 1px solid var(--line); }
 }
 .play.video-mode .play-btn { display: none; }
+.share-gigs { display: flex; flex-direction: column; gap: 10px; max-height: 40vh; overflow: auto; margin: 8px 0; }
+.share-hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }

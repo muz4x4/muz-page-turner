@@ -11,12 +11,12 @@ import { renderSetlists, setlistSongs } from './setlists.js';
 import { startPlay, isPlaying } from './play.js';
 import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, setPedalHandler } from './pedal.js';
 import * as drive from './drive.js';
-import { makeBackup, restoreBackup, saveFile } from './backup.js';
+import { makeBackup, restoreBackup, saveFile, shareInfo, makeShare, readShare, importShare } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.16.0';
+export const APP_VERSION = '1.17.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -506,6 +506,56 @@ async function restoreFromDrive() {
   }
 }
 
+function shareWithBand() {
+  modal((box, close) => {
+    const ticks = state.gigs.map(g => ({ g, el: h('input', { type: 'checkbox', checked: !g.practice }) }));
+    const vid = h('input', { type: 'checkbox' });
+    const noDraw = h('input', { type: 'checkbox' });
+    const sum = h('p', { class: 'hint' });
+    const saveBtn = h('button', { class: 'btn primary', onclick: save }, 'Save share file');
+    const picked = () => ticks.filter(t => t.el.checked).map(t => t.g.id);
+    async function update() {
+      const ids = picked();
+      const { sets, songIds } = await shareInfo(ids, { includeVideo: vid.checked });
+      sum.textContent = ids.length ? `${ids.length} gig${ids.length === 1 ? '' : 's'}, ${sets.length} set${sets.length === 1 ? '' : 's'}, ${songIds.size} song${songIds.size === 1 ? '' : 's'}.` : 'Tick at least one gig.';
+      saveBtn.disabled = !ids.length;
+    }
+    async function save() {
+      saveBtn.disabled = true; sum.textContent = 'Preparing the file…';
+      try {
+        const r = await makeShare(picked(), { includeVideo: vid.checked, drawings: !noDraw.checked });
+        const ok = await saveFile(`Band share ${new Date().toISOString().slice(0, 10)}.json`, r.json, 'application/json');
+        if (ok) { close(); toast(`Share file ready: ${r.gigs} gig${r.gigs === 1 ? '' : 's'}, ${r.songs} songs`); } else update();
+      } catch (e) { toast('Could not make the file: ' + e.message); update(); }
+    }
+    [...ticks.map(t => t.el), vid, noDraw].forEach(el => el.addEventListener('change', update));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Share with band'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, 'Tick the gigs to send. Only the songs used in their sets go in the file.'),
+      h('div', { class: 'share-gigs' }, ...ticks.map(({ g, el }) => h('label', { class: 'check-row' }, el,
+        h('span', null, g.name + (g.date ? ' · ' + g.date : '')), g.practice ? h('span', { class: 'chip practice-chip' }, 'Practice') : null))),
+      h('hr', { class: 'share-hr' }),
+      h('label', { class: 'check-row' }, vid, h('span', null, 'Include YouTube-only songs')),
+      h('label', { class: 'check-row' }, noDraw, h('span', null, 'Leave out my drawings and text boxes (banners stay)')),
+      sum,
+      h('p', { class: 'hint' }, 'Then send the file by AirDrop, Messages or email. Bandmates open the app › Settings › “Import shared setup”.'),
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, saveBtn));
+    update();
+  });
+}
+
+async function importSharedSetup() {
+  const [f] = await pickFiles('application/json,.json', false);
+  if (!f) return;
+  let info;
+  try { info = readShare(await f.text()); } catch (e) { toast(e.message); return; }
+  if (!await confirmBox('Import shared setup?', `Adds or updates ${info.songs} song${info.songs === 1 ? '' : 's'} and the gig${info.gigs.length === 1 ? '' : 's'} ${info.gigs.join(', ')}. Your own songs, sets and practice gigs stay. Songs you already have are updated (PDF, banner, key and link).`, 'Import')) return;
+  try {
+    const r = await importShare(info.data);
+    clearRenderCache(); await loadAll(); render(); refreshRunSheet();
+    toast(`Imported: ${r.added} new song${r.added === 1 ? '' : 's'}, ${r.updated} updated, ${r.sets} set${r.sets === 1 ? '' : 's'}`);
+  } catch (e) { toast('Import failed: ' + e.message); }
+}
+
 async function afterRestore(r) {
   clearRenderCache();
   await loadAll();
@@ -549,6 +599,13 @@ function renderSettings() {
         try { await afterRestore(await restoreBackup(await f.text())); } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
     h('p', null, 'A backup holds every song PDF, your notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in. The 10 newest Drive backups are kept; older ones go to the Drive bin.')));
+
+  // Share with band
+  v.append(h('div', { class: 'card' }, h('h2', null, 'Share with band'),
+    h('p', null, 'Send bandmates only the gigs you pick: their sets, the songs in them (PDF, banner, key, YouTube link) and their Run Sheets. Practice gigs and YouTube-only songs stay off unless you tick them. Your full backup is not changed.'),
+    h('div', { class: 'view-head' },
+      h('button', { class: 'btn primary', onclick: shareWithBand }, 'Share with band…'),
+      h('button', { class: 'btn', onclick: importSharedSetup }, 'Import shared setup'))));
 
   // Google
   const pname = h('input', { class: 'text-input', value: drive.getPintsName() });

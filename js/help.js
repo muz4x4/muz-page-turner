@@ -111,7 +111,9 @@ export const HELP = [
     'Cloud button at the top: backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.',
     'Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.',
     'To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.',
-    'Share your setup with a bandmate: Settings › “Save backup file to this iPad”, then in the Files app share that file (AirDrop, Messages or email). On their iPad they install the app from the Home Screen icon and use Settings › “Restore from backup file”. It gives them all your songs, notes, keys, YouTube links, gigs, sets and Run Sheets, and replaces anything already in their app.',
+    'Share with band: Settings › “Share with band…”. Tick the gigs to send (Practice gigs start unticked). The file holds only those gigs, their sets, the songs in them (PDF, banner, key, YouTube link, drawings) and their Run Sheets. YouTube-only songs are left out unless you tick “Include YouTube-only songs”. Tick “Leave out my drawings and text boxes” to keep those private. Send the file by AirDrop, Messages or email.',
+    'Bandmates: install the app, then Settings › “Import shared setup” and pick the file. It adds or updates those gigs and songs and keeps everything of their own (songs, sets, practice gigs). Your “Basic Set” sets go into their Basic Set. A song they already got from The Pints is updated, not doubled. Importing a newer file updates the sets; sets you deleted are removed from their copy.',
+    'A full backup file is for your own iPads only: “Restore from backup file” replaces everything. A share file can’t be used with Restore, and a full backup can’t be used with Import shared setup.',
     'Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.',
   ] },
   { title: 'Updates', items: [

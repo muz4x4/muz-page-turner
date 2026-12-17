@@ -31,6 +31,7 @@ export async function restoreBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That file is not a Muz Page Turner backup'); }
   if (!data || data.app !== 'muz-page-turner' || !Array.isArray(data.songs)) throw new Error('That file is not a Muz Page Turner backup');
+  if (data.share) throw new Error('That is a band share file. Use “Import shared setup” instead (it keeps your own songs).');
   await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
   for (const s of data.songs) {
     const { pdf, ...meta } = s;
@@ -41,6 +42,97 @@ export async function restoreBackup(text) {
   if (data.keymap) setKeymap(data.keymap);
   const sets = data.setlists || [];
   return { songs: data.songs.filter(s => s.kind !== 'runsheet').length, runsheet: data.songs.some(s => s.kind === 'runsheet'), setlists: sets.filter(x => x.kind !== 'gig').length, gigs: sets.filter(x => x.kind === 'gig').length };
+}
+
+// ---------- Share with band ----------
+// A share file holds only the ticked gigs, their sets, the songs in them and their Run Sheets.
+const isVideo = s => !s.pageCount;
+export async function shareInfo(gigIds, { includeVideo = false } = {}) {
+  const songs = await db.getAll('songs'), recs = await db.getAll('setlists');
+  const byId = new Map(songs.map(s => [s.id, s]));
+  const gigs = recs.filter(r => r.kind === 'gig' && gigIds.includes(r.id));
+  const sets = recs.filter(r => r.kind !== 'gig' && gigIds.includes(r.gigId));
+  const songIds = new Set();
+  for (const sl of sets) for (const id of sl.songIds || []) { const s = byId.get(id); if (s && (includeVideo || !isVideo(s))) songIds.add(id); }
+  return { songs, byId, gigs, sets, songIds };
+}
+
+export async function makeShare(gigIds, { includeVideo = false, drawings = true } = {}) {
+  const { byId, gigs, sets, songIds } = await shareInfo(gigIds, { includeVideo });
+  const out = { app: 'muz-page-turner', format: 1, share: true, drawings, exportedAt: new Date().toISOString(), setlists: [], songs: [] };
+  for (const g of gigs) out.setlists.push({ ...g });
+  for (const sl of sets) out.setlists.push({ ...sl, songIds: (sl.songIds || []).filter(id => songIds.has(id)) });
+  const rsIds = gigs.map(g => g.runsheetId).filter(id => id && byId.has(id));
+  for (const id of [...songIds, ...rsIds]) {
+    const s = { ...byId.get(id) };
+    if (!drawings) delete s.ann;
+    delete s.ytPos;
+    const rec = await db.get('pdfs', id);
+    out.songs.push({ ...s, pdf: rec ? toBase64(rec.data) : null });
+  }
+  return { json: JSON.stringify(out), gigs: gigs.length, sets: sets.length, songs: songIds.size };
+}
+
+// Adds or updates what is in a share file. Nothing of the person's own is removed, except
+// sets that came from an earlier share of the same gig and are no longer in it.
+export function readShare(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('That file is not a Muz Page Turner file'); }
+  if (!data || data.app !== 'muz-page-turner' || !Array.isArray(data.songs)) throw new Error('That file is not a Muz Page Turner file');
+  if (!data.share) throw new Error('That is a full backup, not a band share file. Use “Restore from backup file” to replace everything.');
+  const gigs = (data.setlists || []).filter(r => r.kind === 'gig');
+  return { data, gigs: gigs.map(g => g.name), songs: data.songs.filter(s => s.kind !== 'runsheet').length };
+}
+
+export async function importShare(data) {
+  const mySongs = await db.getAll('songs'), myRecs = await db.getAll('setlists');
+  const mine = new Map(mySongs.map(s => [s.id, s]));
+  const byDrive = new Map(mySongs.filter(s => s.source && s.source.id && s.kind !== 'runsheet').map(s => [s.source.type + ':' + s.source.id, s]));
+  const idMap = new Map();   // file song id -> id on this device
+  let added = 0, updated = 0;
+  for (const f of data.songs) {
+    const { pdf, ...meta } = f;
+    let have = mine.get(meta.id);
+    if (!have && meta.kind !== 'runsheet' && meta.source && meta.source.id) have = byDrive.get(meta.source.type + ':' + meta.source.id);
+    const id = have ? have.id : meta.id;
+    idMap.set(meta.id, id);
+    const rec = { ...(have || {}), ...meta, id };
+    if (!('ann' in meta)) rec.ann = (have && have.ann) || {};   // drawings left out: keep this device's own
+    if (pdf) await db.put('pdfs', { id, data: fromBase64(pdf) });
+    await db.put('songs', rec);
+    if (meta.kind !== 'runsheet') have ? updated++ : added++;
+  }
+  const myGigs = myRecs.filter(r => r.kind === 'gig');
+  const myBase = myGigs.find(g => g.base);
+  const gigMap = new Map();
+  let gigsAdded = 0, gigsUpdated = 0;
+  for (const g of (data.setlists || []).filter(r => r.kind === 'gig')) {
+    // Their base gig goes into this device's base gig; other gigs keep their own id.
+    let target = g.base && myBase ? myBase : myGigs.find(x => x.id === g.id);
+    const rsId = g.runsheetId ? idMap.get(g.runsheetId) || null : null;
+    if (target) {
+      if (!target.base) { target.name = g.name; target.date = g.date; target.practice = !!g.practice; }
+      if (rsId) target.runsheetId = rsId;
+      gigsUpdated++;
+    } else {
+      target = { ...g, base: false, runsheetId: rsId };
+      gigsAdded++;
+    }
+    target.updatedAt = Date.now();
+    await db.put('setlists', target);
+    gigMap.set(g.id, target.id);
+  }
+  const incoming = (data.setlists || []).filter(r => r.kind !== 'gig');
+  const keep = new Set(incoming.map(sl => sl.id));
+  for (const sl of myRecs.filter(r => r.kind !== 'gig' && r.fromShare)) {
+    if (!keep.has(sl.id) && [...gigMap.keys()].includes(sl.fromShare)) await db.del('setlists', sl.id);
+  }
+  for (const sl of incoming) {
+    const gigId = gigMap.get(sl.gigId);
+    if (!gigId) continue;
+    await db.put('setlists', { ...sl, gigId, fromShare: sl.gigId, songIds: (sl.songIds || []).map(id => idMap.get(id) || id) });
+  }
+  return { added, updated, sets: incoming.length, gigsAdded, gigsUpdated };
 }
 
 // Save a file to the iPad: share sheet if available ("Save to Files"), else a download.
