@@ -575,3 +575,26 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .pv-ctrl .yt-skip { min-height: 40px; }
   .pv-main .yt-video { min-height: 90px; }
 }
+
+/* ===== Phone Library (v1.25.3): name on its own line, compact header ===== */
+@media (max-width: 700px), (max-height: 500px) {
+  .lib-head { gap: 6px 10px; }
+  .lib-head h1 { font-size: 22px; }
+  .lib-head .sub { font-size: 13px; }
+  .lib-actions, .view .sf-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .lib-actions::-webkit-scrollbar, .view .sf-chips::-webkit-scrollbar { display: none; }
+  .lib-actions .btn { flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+  .view .sf-chip { flex: none; white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .song-row { flex-wrap: wrap; row-gap: 3px; column-gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  .song-row .num, .song-row .sel-box { flex: 0 0 auto; min-width: 24px; }
+  .song-row .name-play, .song-row .name-input,
+  .list[style*="--name-w"] .song-row .name-play, .list[style*="--name-w"] .song-row .name-input { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .song-row .btn { min-height: 38px; }
+  .song-row .edit-song-btn { padding: 0 10px; font-size: 14px; }
+  .song-details { order: 10; flex: 1 1 100%; padding-left: 30px; min-height: 0; gap: 6px; }
+  .song-details .pages-chip, .song-row .key-chip { min-width: 0; }
+  .song-row > .btn:not(.name-play) { order: 5; }
+  .song-row > .yt-btn { order: 5; }
+}

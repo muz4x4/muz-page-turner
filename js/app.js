@@ -18,7 +18,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.25.2';
+export const APP_VERSION = '1.25.3';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -171,8 +171,8 @@ function renderLibrary() {
   search.addEventListener('input', () => { libFilter = search.value; fill(); });
   fill();
   main.replaceChildren(h('div', { class: 'view' },
-    h('div', { class: 'view-head' }, h('h1', null, 'Song library'), count, h('label', { class: 'search' }, icon('search'), search)),
-    h('div', { class: 'view-head' },
+    h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count, h('label', { class: 'search' }, icon('search'), search)),
+    h('div', { class: 'view-head lib-actions' },
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
       h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube'), selBtn),
