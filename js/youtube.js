@@ -3,6 +3,7 @@
 import { h, icon, toast, modal } from './ui.js';
 import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetlist } from './store.js';
 import { createFloatWin } from './floatwin.js';
+import { controlLayout } from './ytlayout.js';
 
 // Accepts a full YouTube link (watch, youtu.be, shorts, embed, live, music) or a bare 11-character id.
 // Start time in a link: t=45, t=45s, t=1m30s, start=45.
@@ -192,6 +193,18 @@ function markControls(getP, after) {
   return { startBtn, zeroBtn, setBtn, mark, show, closeFine };
 }
 const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+// The 6 button groups shared by both players (see ytlayout.js). b holds the elements.
+function playerGroups(b) {
+  const I = (id, el, big) => ({ id, el, big });
+  return [
+    { id: 'A', name: 'Play ±10 s', items: [I('play', b.play, true), I('back10', b.back10), I('fwd10', b.fwd10)] },
+    { id: 'T', name: 'Time', items: [I('time', b.time)] },
+    { id: 'B', name: 'Songs', items: [I('prev', b.prev), ...(b.navPos ? [I('navpos', b.navPos)] : []), I('next', b.next), I('auto', b.auto)] },
+    { id: 'C', name: 'Small steps', items: b.backs.map(x => I('b' + x.dataset.n, x)) },
+    { id: 'D', name: 'Start', items: [I('set', b.MK.setBtn), I('start', b.MK.startBtn), I('zero', b.MK.zeroBtn), I('mark', b.MK.mark)] },
+    { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x)), ...(b.ads ? [I('ads', b.ads)] : [])] },
+  ];
+}
 // Like fmt but keeps tenths when there are any (a fine-tuned start such as 1:23.4).
 const fmtT = t => { const d = Math.round(Math.max(0, t || 0) * 10); return fmt(Math.floor(d / 10)) + (d % 10 ? '.' + (d % 10) : ''); };
 
@@ -222,11 +235,10 @@ export function openVideo(song, list) {
   } }, 'Play');
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
   const MK = markControls(() => cur, () => tick());
-  const backs = [10, 5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'aria-label': `Back ${n} seconds`, onclick: () => {
-    if (!cur.ready) return;
-    cur.player.seekTo(Math.max(0, cur.player.getCurrentTime() - n), true);
-    tick();
-  } }, '−' + n + 's'));
+  const jump = n => () => { if (!cur.ready) return; cur.player.seekTo(Math.max(0, cur.player.getCurrentTime() + n), true); tick(); };
+  const back10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Back 10 seconds', onclick: jump(-10) }, '−10 s');
+  const fwd10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, '+10 s');
+  const backs = [5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'data-n': n, 'aria-label': `Back ${n} seconds`, onclick: jump(-n) }, '−' + n + 's'));
   const rateEl = h('span', { class: 'yt-rate' }, '1×');
   const step = d => () => setRate(Math.round(((cur.song.ytRate || 1) + d) * 100) / 100);
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
@@ -248,29 +260,27 @@ export function openVideo(song, list) {
     copyBtn);
   const adsBtn = h('button', { class: 'btn small yt-ads', onclick: () => { adsTip.hidden = !adsTip.hidden; } }, 'Ads?');
   const navPos = h('span', { class: 'yt-navpos' });
-  const prevBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => skip(-1) }, '⏮ Previous song');
-  const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, 'Next song ⏭');
+  const prevBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => skip(-1) }, '⏮ Previous');
+  const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, 'Next ⏭');
   const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showNav(); } });
-  const navRow = h('div', { class: 'yt-row yt-nav' }, prevBtn, navPos, nextBtn, autoBtn);
-  const ctrl = h('div', { class: 'yt-ctrl' },
-    navRow,
-    h('div', { class: 'yt-row' }, playBtn, timeEl, MK.startBtn, MK.zeroBtn, ...backs),
-    h('div', { class: 'yt-row' }, MK.setBtn, MK.mark),
-    h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
-      h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rateEl,
-      h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), ...rateBtns, adsBtn),
-    adsTip);
-  win.body.append(video, ctrl);
+  const LY = controlLayout({ key: 'float', sizes: { p: 0.5, l: 0.5 }, groups: playerGroups({
+    play: playBtn, back10, fwd10, time: timeEl, prev: prevBtn, navPos, next: nextBtn, auto: autoBtn, backs, MK,
+    slower: h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rate: rateEl,
+    faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), rateBtns, ads: adsBtn }) });
+  LY.area.classList.add('yt-area');
+  LY.area.append(adsTip);
+  win.body.append(video, LY.bar, LY.area);
   win.body.classList.add('yt-body');
   cur = { win, song, player: null, ready: false, timer: null, list: songs.length > 1 ? songs : [] };
   const idx = () => cur.list.findIndex(x => x.id === cur.song.id);
   function showNav() {
     const L = cur.list, i = idx();
-    navRow.hidden = !(L.length > 1 && i >= 0);
-    if (navRow.hidden) return;
+    const on = L.length > 1 && i >= 0;
+    LY.setAvail('B', on);
+    if (!on) return;
     navPos.textContent = `${i + 1} of ${L.length}`;
     prevBtn.disabled = i <= 0; nextBtn.disabled = i >= L.length - 1;
-    autoBtn.textContent = autoNextOn() ? 'Auto-play next: on' : 'Auto-play next: off';
+    autoBtn.textContent = autoNextOn() ? 'Auto-next: on' : 'Auto-next: off';
     autoBtn.classList.toggle('on', autoNextOn());
   }
   function go(sg, autoplay, resume) {
@@ -615,20 +625,23 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   } }, 'Play');
   const seek = t => { if (!V.ready) return; V.player.seekTo(Math.max(0, t), true); tick(); };
   const MK = markControls(() => V, () => tick());
-  const backs = [10, 5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'aria-label': `Back ${n} seconds`, onclick: () => V.ready && seek(V.player.getCurrentTime() - n) }, '−' + n + 's'));
+  const jump = n => () => V.ready && seek(V.player.getCurrentTime() + n);
+  const back10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Back 10 seconds', onclick: jump(-10) }, '−10 s');
+  const fwd10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, '+10 s');
+  const backs = [5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'data-n': n, 'aria-label': `Back ${n} seconds`, onclick: jump(-n) }, '−' + n + 's'));
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
   const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showAuto(); } });
-  const showAuto = () => { autoBtn.textContent = autoNextOn() ? 'Auto-play next: on' : 'Auto-play next: off'; autoBtn.classList.toggle('on', autoNextOn()); };
+  const showAuto = () => { autoBtn.textContent = autoNextOn() ? 'Auto-next: on' : 'Auto-next: off'; autoBtn.classList.toggle('on', autoNextOn()); };
   showAuto();
-  const el = h('div', { class: 'pv-main' }, banner, video,
-    h('div', { class: 'yt-ctrl pv-ctrl' },
-      h('div', { class: 'yt-row yt-nav' }, h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, h('span', { class: 'u-long' }, '⏮ Previous song'), h('span', { class: 'u-short' }, '⏮ Prev')),
-        h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, h('span', { class: 'u-long' }, 'Next song ⏭'), h('span', { class: 'u-short' }, 'Next ⏭')), autoBtn),
-      h('div', { class: 'yt-row pv-r2' }, playBtn, timeEl, MK.startBtn, MK.zeroBtn, ...backs),
-      h('div', { class: 'yt-row pv-r3' }, MK.setBtn, MK.mark),
-      h('div', { class: 'yt-row pv-r4' }, h('span', { class: 'lbl' }, 'Speed'),
-        h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rateEl,
-        h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), ...rateBtns)));
+  const LY = controlLayout({ key: 'panel', sizes: { p: 0.42, l: 0.5 }, groups: playerGroups({
+    play: playBtn, back10, fwd10, time: timeEl,
+    prev: h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Previous'),
+    next: h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, 'Next ⏭'),
+    auto: autoBtn, backs, MK,
+    slower: h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rate: rateEl,
+    faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), rateBtns }) });
+  LY.area.classList.add('pv-area');
+  const el = h('div', { class: 'pv-main' }, banner, video, LY.bar, LY.area);
   function setRate(r) { r = Math.min(2, Math.max(0.25, r)); V.song.ytRate = r; saveSong(V.song); if (V.ready) V.player.setPlaybackRate(r); showRate(); }
   function showRate() {
     const r = V.ready ? V.player.getPlaybackRate() : (V.song && V.song.ytRate) || 1;
@@ -684,7 +697,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   const keep = () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && el.contains(a)) { a.blur(); window.focus(); } }, 0);
   window.addEventListener('blur', keep);
   function destroy() {
-    V.dead = true; MK.closeFine();
+    V.dead = true; MK.closeFine(); LY.destroy();
     if (V.song && V.ready) { try { setPos(V.song.youtube, V.player.getCurrentTime()); } catch {} }
     clearInterval(V.timer); window.removeEventListener('blur', keep);
     try { V.player && V.player.destroy(); } catch {}
