@@ -18,7 +18,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.28.0';
+export const APP_VERSION = '1.29.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -175,7 +175,8 @@ function renderLibrary() {
     h('div', { class: 'view-head lib-actions' },
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
-      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube'), selBtn),
+      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube'),
+      h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs'), selBtn),
     selBar,
     h('p', { class: 'hint' }, selMode ? 'Tap songs to tick them, then Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil renames it. Edit Song opens the banner, drawing, text and key editor.'),
     chips.el,
@@ -253,7 +254,7 @@ function songRow(s, i, sel, list) {
     inp.addEventListener('blur', () => finish(true));
     name.replaceWith(inp); inp.focus(); inp.select();
   };
-  const renameBtn = h('button', { class: 'btn icon', 'aria-label': 'Rename ' + s.name, onclick: startRename }, icon('pencil'));
+  const renameBtn = h('button', { class: 'btn icon rename-btn', 'aria-label': 'Rename ' + s.name, onclick: startRename }, icon('pencil'));
   const { strokes, texts } = annCount(s);
   const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
@@ -271,7 +272,7 @@ function songRow(s, i, sel, list) {
     preview),
     ytButton(s, render, list),
     h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), 'Edit Song'),
-    h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s) }, icon('more')));
+    h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s, startRename) }, icon('more')));
   return row;
 }
 
@@ -300,10 +301,23 @@ function videoSongEditor(s) {
   }, { onClose: () => render() });
 }
 
-function songMenu(s) {
+// iPhone: one "+ Add songs" button opens big tiles for the three ways to add.
+function addMenu() {
+  modal((box, close) => {
+    const tile = (t, sub, fn) => h('button', { class: 'set-tile add-tile', onclick: () => { close(); fn(); } }, h('b', null, t), h('span', { class: 'st-sub' }, sub));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+      h('div', { class: 'set-grid add-grid' },
+        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles),
+        tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),
+        tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render))));
+  });
+}
+
+function songMenu(s, rename) {
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'menu-list' },
+        rename ? h('button', { class: 'btn', onclick: () => { close(); setTimeout(rename, 50); } }, icon('pencil'), 'Rename') : null,
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
         h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),

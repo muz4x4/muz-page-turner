@@ -622,11 +622,11 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   showAuto();
   const el = h('div', { class: 'pv-main' }, banner, video,
     h('div', { class: 'yt-ctrl pv-ctrl' },
-      h('div', { class: 'yt-row yt-nav' }, h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Previous song'),
-        h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => onNext() }, 'Next song ⏭'), autoBtn),
-      h('div', { class: 'yt-row' }, playBtn, timeEl, MK.startBtn, MK.zeroBtn, ...backs),
-      h('div', { class: 'yt-row' }, MK.setBtn, MK.mark),
-      h('div', { class: 'yt-row' }, h('span', { class: 'lbl' }, 'Speed'),
+      h('div', { class: 'yt-row yt-nav' }, h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, h('span', { class: 'u-long' }, '⏮ Previous song'), h('span', { class: 'u-short' }, '⏮ Prev')),
+        h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, h('span', { class: 'u-long' }, 'Next song ⏭'), h('span', { class: 'u-short' }, 'Next ⏭')), autoBtn),
+      h('div', { class: 'yt-row pv-r2' }, playBtn, timeEl, MK.startBtn, MK.zeroBtn, ...backs),
+      h('div', { class: 'yt-row pv-r3' }, MK.setBtn, MK.mark),
+      h('div', { class: 'yt-row pv-r4' }, h('span', { class: 'lbl' }, 'Speed'),
         h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rateEl,
         h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), ...rateBtns)));
   function setRate(r) { r = Math.min(2, Math.max(0.25, r)); V.song.ytRate = r; saveSong(V.song); if (V.ready) V.player.setPlaybackRate(r); showRate(); }

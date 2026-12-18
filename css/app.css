@@ -619,3 +619,78 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px; line-height: 1.35; }
 /* v1.28.0: move/copy a song to another set */
 .sl-row .sl-send { font-size: 22px; font-weight: 700; }
+
+/* ===== iPhone tidy (v1.29.0). Only phone sizes: narrower than 700 or shorter than 500. iPad untouched. ===== */
+.lib-actions .add-one, .pv-ctrl .u-short { display: none; }
+.add-grid .add-tile { min-height: 96px; }
+.add-grid .add-tile b { font-size: 18px; }
+@media (max-width: 700px), (max-height: 500px) {
+  /* Library: one "+ Add songs" button + Select */
+  .lib-actions > .btn.outline:not(:last-child) { display: none; }
+  .lib-actions .add-one { display: inline-flex; flex: 1 1 0 !important; justify-content: center; }
+  .lib-actions > .btn:last-child { flex: 1 1 0 !important; justify-content: center; }
+  .lib-actions .btn { min-height: 44px !important; font-size: 15px !important; }
+  /* Play (YouTube): Prev | Play | Next, then even back buttons, then mark/time/auto, then speed */
+  .pv-ctrl { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px !important; align-items: center; }
+  .pv-ctrl > .yt-nav, .pv-ctrl > .pv-r2, .pv-ctrl > .pv-r3 { display: contents; }
+  .pv-ctrl::before { content: ''; order: 4; flex: 0 0 100%; height: 0; }
+  .pv-ctrl::after { content: ''; order: 6; flex: 0 0 100%; height: 0; }
+  .pv-ctrl .pv-prev { order: 1; flex: 1 1 0; }
+  .pv-ctrl .yt-play { order: 2; flex: 0 0 84px; min-width: 0 !important; }
+  .pv-ctrl .pv-next { order: 3; flex: 1 1 0; }
+  .pv-ctrl .yt-skip, .pv-ctrl .yt-play { min-height: 48px !important; }
+  .pv-ctrl .u-long { display: none; } .pv-ctrl .u-short { display: inline; }
+  .pv-ctrl .pv-r2 > .yt-back { order: 5; flex: 1 1 0; min-width: 0 !important; padding: 0 !important; justify-content: center; }
+  .pv-ctrl .pv-r2 > .yt-back[hidden] { display: none; }
+  .pv-ctrl .pv-r3 > *, .pv-ctrl .yt-time { order: 7; }
+  .pv-ctrl .yt-time { min-width: 0 !important; }
+  .pv-ctrl .pv-auto { order: 8; margin-left: auto; flex: none !important; min-height: 38px !important; font-size: 13px !important; }
+  .pv-ctrl .pv-r4 { order: 9; flex: 0 0 100%; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  .pv-ctrl .pv-r4 .btn { flex: none; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  /* Library rows: name + details on the left, YouTube / Edit Song / ⋯ icons on the right */
+  .song-row { display: grid !important; grid-template-columns: 22px minmax(0,1fr) 44px 44px 44px; column-gap: 6px !important; row-gap: 0 !important; align-items: center; padding: 8px 8px 8px 4px !important; }
+  .song-row .num, .song-row .sel-box { grid-column: 1; grid-row: 1 / span 2; text-align: center; font-size: 13px; }
+  .song-row .name-play, .song-row .name-input { grid-column: 2; grid-row: 1; min-width: 0; }
+  .song-row .name-play { padding: 0 !important; min-height: 0 !important; background: none !important; border: 0 !important; font-size: 16px !important; font-weight: 700; }
+  .song-row .name-play svg { display: none; }
+  .song-row .name-play span { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+  .song-row > .rename-btn { display: none; }
+  .song-row .song-details { grid-column: 2; grid-row: 2; padding: 2px 0 0 !important; gap: 6px !important; font-size: 12px; flex-wrap: nowrap; min-height: 0 !important; }
+  .song-row .song-details .chip { padding: 0 6px; min-height: 20px; font-size: 12px; min-width: 0 !important; }
+  .song-row .song-details .key-chip.none { display: none; }
+  .song-row .yt-btn, .song-row .edit-song-btn, .song-row > .btn.icon { grid-row: 1 / span 2; width: 44px !important; min-width: 44px; height: 44px; min-height: 44px !important; padding: 0 !important; justify-content: center; }
+  .song-row .yt-btn .yt-lbl { display: none; }
+  .song-row .edit-song-btn { font-size: 0 !important; gap: 0 !important; }
+  .song-row .edit-song-btn svg { width: 22px; height: 22px; }
+  /* Setlists: names wrap to 2 lines, slimmer buttons */
+  .sl-col > .hint { display: none; }
+  .sl-row { padding: 6px !important; gap: 6px !important; }
+  .sl-row .nm { white-space: normal !important; display: block; text-align: left; line-height: 1.25; font-size: 15px; max-height: 2.5em; overflow: hidden; padding: 0 !important; min-height: 0 !important; }
+  .sl-row .yt-btn, .sl-row .sl-send, .sl-row .btn.icon.danger { width: 40px !important; min-width: 40px; height: 40px; min-height: 40px !important; padding: 0 !important; justify-content: center; flex: none; }
+  .sl-row .idx { width: 18px !important; }
+  .sl-row .yt-btn .yt-lbl { display: none; }
+  .sl-actions { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sl-actions .btn { min-height: 44px; justify-content: center; }
+  .sl-actions .sl-ytadd { grid-column: 1 / -1; }
+}
+@media (max-height: 500px) {
+  /* iPhone landscape: slim top bar and tab bar; the page scrolls instead of squashing its parts */
+  .view > * { flex-shrink: 0; }
+  .sl-cols { flex: none !important; } .sl-col > * { flex-shrink: 0; }
+  .sl-col > .list { flex: none !important; max-height: 75vh; overflow: auto; }
+  .sl-col .az-wrap { flex: none !important; height: 80vh; }
+  .topbar { min-height: 44px !important; padding-top: calc(2px + var(--sat)) !important; padding-bottom: 2px !important; }
+  .topbar .btn { min-height: 36px !important; padding: 0 10px !important; font-size: 14px !important; }
+  #updateBtn .u-long { display: none; } #updateBtn .u-short { display: inline; }
+  #runSheetBtn .lbl, .brand > span { display: none; }
+  .tabbar { padding-top: 4px !important; padding-bottom: calc(4px + var(--sab, 0px)) !important; }
+  .tabbar button { min-height: 36px !important; font-size: 14px !important; }
+  .view h1 { font-size: 20px !important; }
+  .lib-head { flex-wrap: nowrap !important; } .lib-head .search { flex: 1 1 auto !important; } .lib-head .sub { display: none; }
+  .set-tile { min-height: 52px !important; padding: 6px 10px !important; } .set-tile b { font-size: 14px !important; } .st-sub { font-size: 11px !important; }
+  .pv-ctrl .yt-skip, .pv-ctrl .yt-play { min-height: 42px !important; }
+  .pv-ctrl .btn { min-height: 34px !important; }
+  .play-bar .next-up, .play-bar .zones-btn { display: none; }
+}
