@@ -617,3 +617,5 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 @media (max-height: 520px) { .ft-track { height: 120px; } .yt-ft { gap: 4px; padding: 8px; } }
 /* v1.27.0: several YouTube links at once */
 textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px; line-height: 1.35; }
+/* v1.28.0: move/copy a song to another set */
+.sl-row .sl-send { font-size: 22px; font-weight: 700; }

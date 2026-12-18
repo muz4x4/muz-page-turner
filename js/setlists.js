@@ -3,7 +3,7 @@ import { ytButton, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
-import { setTilesRow, noteUse } from './setpicker.js';
+import { setTilesRow, noteUse, setTile } from './setpicker.js';
 import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
@@ -45,6 +45,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       handle, h('span', { class: 'idx' }, String(idx + 1)),
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
+      h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSong(sl, idx, s) }, '⇄'),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
     startDrag(handle, row, s.name, { from: 'set', idx });
     setList.append(row);
@@ -66,6 +67,47 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       if (!await confirmBox('Delete this setlist?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete setlist', true)) return;
       await deleteSetlist(sl.id); currentId = null; rerender();
     } }, 'Delete setlist')));
+
+  // Move or copy one song to another set in this gig (added to the end). Undo straight after.
+  function sendSong(from, idx, song) {
+    const MODE = 'mpt.songSend';
+    modal((box, close) => {
+      let move = localStorage.getItem(MODE) !== 'copy';
+      const modeBtns = [['move', 'Move'], ['copy', 'Copy']].map(([k, l]) => h('button', { class: 'sf-chip', onclick: () => { move = k === 'move'; localStorage.setItem(MODE, k); show(); } }, l));
+      const hint = h('p', { class: 'hint' });
+      const show = () => {
+        modeBtns[0].classList.toggle('on', move); modeBtns[1].classList.toggle('on', !move);
+        hint.textContent = move ? `Tap a set: “${song.name}” leaves “${from.name}” and goes on the end of that set.`
+          : `Tap a set: “${song.name}” stays in “${from.name}” and a copy goes on the end of that set.`;
+      };
+      const pick = async to => {
+        close();
+        const before = { from: from.songIds.slice(), to: to.songIds.slice() };
+        const had = to.songIds.includes(song.id);
+        if (!had) to.songIds.push(song.id);
+        if (move) from.songIds.splice(idx, 1);
+        if (!had) await saveSetlist(to);
+        if (move) await saveSetlist(from);
+        rerender();
+        if (had && !move) { toast(`“${song.name}” is already in “${to.name}”`); return; }
+        const msg = had ? `“${song.name}” was already in “${to.name}”, so it was just taken out of “${from.name}”`
+          : `${move ? 'Moved' : 'Copied'} “${song.name}” to “${to.name}”`;
+        toast(msg, { label: 'Undo', ms: 20000, fn: async () => {
+          from.songIds = before.from; to.songIds = before.to;
+          await saveSetlist(from); await saveSetlist(to); rerender(); toast('Undone');
+        } });
+      };
+      const newTile = h('button', { class: 'set-tile new', onclick: async () => {
+        const t = await newSetlist(`Set ${state.setlists.length + 1}`); await pick(t);
+      } }, h('b', null, '+ New set'));
+      const others = state.setlists.filter(x => x.id !== from.id);
+      box.classList.add('modal-full');
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, song.name), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        h('div', { class: 'sf-chips' }, ...modeBtns), hint,
+        h('div', { class: 'set-grid' }, ...others.map(x => setTile(x, { on: false, onPick: pick })), newTile));
+      show();
+    });
+  }
 
   function mergeInto() {
     const here = state.gig;
