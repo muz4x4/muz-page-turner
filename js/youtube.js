@@ -128,24 +128,72 @@ function markControls(getP, after) {
   const clearBtn = h('button', { class: 'btn small yt-mark-x', 'aria-label': 'Clear the marked start', onclick: async () => {
     const { song } = getP(); delete song.ytStart; await saveSong(song); show(); toast('Start mark cleared: videos open where you left off');
   } }, '✕');
-  const mark = h('span', { class: 'yt-mark' }, markLbl, clearBtn);
+  const fineBtn = h('button', { class: 'btn small yt-fine', 'aria-label': 'Fine-tune the start', onclick: () => fineTune() }, '± Fine-tune');
+  const mark = h('span', { class: 'yt-mark' }, markLbl, fineBtn, clearBtn);
+  let fine = null;
+  // A vertical slider, up to 3 s either way. Each move jumps the video to the new start and plays it so you can hear it.
+  function fineTune() {
+    const P = getP(); if (!P.song || P.song.ytStart == null) return;
+    if (fine) { fine.close(); return; }
+    const song = P.song, base = song.ytStart, RANGE = 3;
+    let off = 0, drag = false;
+    const val = h('b', { class: 'ft-val' }), offEl = h('span', { class: 'ft-off' });
+    const thumb = h('div', { class: 'ft-thumb' }), fillEl = h('div', { class: 'ft-fill' });
+    const track = h('div', { class: 'ft-track', role: 'slider', 'aria-label': 'Start adjustment', 'aria-valuemin': -RANGE, 'aria-valuemax': RANGE, tabindex: 0 }, h('div', { class: 'ft-mid' }), fillEl, thumb);
+    const t = () => Math.max(0, Math.round((base + off) * 10) / 10);
+    const draw = () => {
+      const f = (RANGE - off) / (2 * RANGE);          // 0 = top (+3 s), 1 = bottom (−3 s)
+      thumb.style.top = `calc(16px + ${f} * (100% - 32px))`;
+      fillEl.style.top = `calc(16px + ${Math.min(f, 0.5)} * (100% - 32px))`; fillEl.style.bottom = `calc(16px + ${1 - Math.max(f, 0.5)} * (100% - 32px))`;
+      val.textContent = fmtT(t());
+      offEl.textContent = off === 0 ? 'no change' : (off > 0 ? '+' : '−') + Math.abs(off).toFixed(1) + ' s';
+      track.setAttribute('aria-valuenow', off);
+    };
+    const test = () => { const Q = getP(); if (!Q.ready || Q.song !== song) return; Q.player.seekTo(t(), true); Q.player.playVideo(); after(); };
+    const setOff = (o, play) => { off = Math.round(Math.max(-RANGE, Math.min(RANGE, o)) * 10) / 10; if (base + off < 0) off = Math.round(-base * 10) / 10; draw(); if (play) test(); };
+    const fromY = y => { const r = track.getBoundingClientRect(); return RANGE - ((y - r.top - 16) / (r.height - 32)) * 2 * RANGE; };
+    track.addEventListener('pointerdown', e => { e.preventDefault(); drag = true; track.setPointerCapture(e.pointerId); setOff(fromY(e.clientY)); });
+    track.addEventListener('pointermove', e => { if (drag) setOff(fromY(e.clientY)); });
+    const up = () => { if (!drag) return; drag = false; test(); };
+    track.addEventListener('pointerup', up); track.addEventListener('pointercancel', up);
+    track.addEventListener('keydown', e => { if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setOff(off + 0.1, true); } if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setOff(off - 0.1, true); } });
+    const box = h('div', { class: 'yt-ft', role: 'dialog', 'aria-label': 'Fine-tune start' },
+      h('div', { class: 'ft-head' }, 'Fine-tune start'),
+      val, offEl,
+      h('button', { class: 'btn small ft-step', 'aria-label': 'Later by 0.1 second', onclick: () => setOff(off + 0.1, true) }, '▲ +0.1'),
+      h('div', { class: 'ft-scale' }, h('span', null, '+3 s'), track, h('span', null, '−3 s')),
+      h('button', { class: 'btn small ft-step', 'aria-label': 'Earlier by 0.1 second', onclick: () => setOff(off - 0.1, true) }, '▼ −0.1'),
+      h('button', { class: 'btn ft-test', onclick: test }, '▶ Test'),
+      h('button', { class: 'btn primary', onclick: async () => {
+        song.ytStart = t(); await saveSong(song); close(); show(); toast(`Start set at ${fmtT(song.ytStart)} for ${song.name}`);
+      } }, 'Save'),
+      h('button', { class: 'btn', onclick: () => close() }, 'Cancel'));
+    const close = () => { box.remove(); fine = null; fineBtn.classList.remove('on'); };
+    fine = { close, song };
+    fineBtn.classList.add('on');
+    document.body.append(box); draw();
+  }
   const go = t => { const P = getP(); if (!P.ready) return; P.player.seekTo(Math.max(0, t), true); setPos(P.song.youtube, t); after(); };
   const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, '⏮ Start');
   const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, '⏮ 0:00');
   const setBtn = h('button', { class: 'btn yt-back yt-set', onclick: async () => {
     const P = getP(); if (!P.ready) return;
-    P.song.ytStart = Math.max(0, Math.floor(P.player.getCurrentTime())); await saveSong(P.song); show();
-    toast(`Start set at ${fmt(P.song.ytStart)} for ${P.song.name}`);
+    P.song.ytStart = Math.max(0, Math.round(P.player.getCurrentTime() * 10) / 10); await saveSong(P.song); show();
+    toast(`Start set at ${fmtT(P.song.ytStart)} for ${P.song.name}. Tap “± Fine-tune” to nudge it.`);
   } }, '⚑ Set start');
   function show() {
     const { song } = getP();
     const has = song && song.ytStart != null;
     mark.hidden = !has; zeroBtn.hidden = !has;
-    if (has) markLbl.textContent = 'Start ' + fmt(song.ytStart);
+    if (has) markLbl.textContent = 'Start ' + fmtT(song.ytStart);
+    if (fine && fine.song !== song) fine.close();
   }
-  return { startBtn, zeroBtn, setBtn, mark, show };
+  const closeFine = () => { if (fine) fine.close(); };
+  return { startBtn, zeroBtn, setBtn, mark, show, closeFine };
 }
 const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+// Like fmt but keeps tenths when there are any (a fine-tuned start such as 1:23.4).
+const fmtT = t => { const d = Math.round(Math.max(0, t || 0) * 10); return fmt(Math.floor(d / 10)) + (d % 10 ? '.' + (d % 10) : ''); };
 
 export function openVideo(song, list) {
   if (!song || !song.youtube) return;
@@ -164,7 +212,7 @@ export function openVideo(song, list) {
     key: 'youtube', title: song.name, className: 'yt-win', buttons: [linkBtn],
     defaults: { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } },
     keepOnClose: true,
-    onClose: () => { remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
+    onClose: () => { MK.closeFine(); remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
   });
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
@@ -276,10 +324,11 @@ export function openVideo(song, list) {
     video.replaceChildren(holder);
     cur.player = new window.YT.Player(holder, {
       videoId: song.youtube, width: '100%', height: '100%',
-      playerVars: { start: startOf(song), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+      playerVars: { start: Math.floor(startOf(song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => {
           if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500);
+          { const s0 = startOf(cur.song); if (s0 % 1) cur.player.seekTo(s0, true); }
           // Start playing straight away (the tap on the YouTube button allows it). If the iPad blocks it, say so.
           try { cur.player.playVideo(); } catch {}
           setTimeout(() => { if (cur && cur.ready && ![1, 3].includes(cur.player.getPlayerState())) toast('Tap Play (or the video) to start it'); }, 2500);
@@ -570,9 +619,9 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
       video.replaceChildren(holder);
       V.player = new window.YT.Player(holder, {
         videoId: V.song.youtube, width: '100%', height: '100%',
-        playerVars: { start: startOf(V.song), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+        playerVars: { start: Math.floor(startOf(V.song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
-          onReady: () => { if (V.dead) return; V.ready = true; V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
+          onReady: () => { if (V.dead) return; V.ready = true; { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
           onStateChange: e => { tick(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
           onPlaybackRateChange: () => showRate(),
           onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),
@@ -584,7 +633,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   const keep = () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && el.contains(a)) { a.blur(); window.focus(); } }, 0);
   window.addEventListener('blur', keep);
   function destroy() {
-    V.dead = true;
+    V.dead = true; MK.closeFine();
     if (V.song && V.ready) { try { setPos(V.song.youtube, V.player.getCurrentTime()); } catch {} }
     clearInterval(V.timer); window.removeEventListener('blur', keep);
     try { V.player && V.player.destroy(); } catch {}
