@@ -7,6 +7,8 @@ The same help is in the app: tap **Help** at the bottom right.
 1. Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.
 2. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.
 3. Once installed it works with no internet. Songs, notes and setlists live on this iPad.
+4. iPhone: install the same way. The top bar is compact there: the Update button shows just the version (for example “v1.25.1”) and Run Sheet shows as an icon. Each device keeps its own songs.
+5. Copy everything from iPad to iPhone: on the iPad, Settings › “Save backup file to this iPad”, AirDrop the file to the iPhone, then in the iPhone’s Home Screen app Settings › “Restore from backup file”. Or back up to Drive on the iPad and use “Restore from my Drive” on the iPhone. Restore replaces everything on the iPhone.
 
 ## Connect your BlueTurn pedal
 
@@ -142,7 +144,7 @@ The same help is in the app: tap **Help** at the bottom right.
 
 ## Updates
 
-1. Tap “Update version …” at the top to check for a new version. New versions also install by themselves when you open the app.
+1. Tap “Update version …” at the top (on iPhone it shows just the version number) to check for a new version. New versions also install by themselves when you open the app.
 2. Updating never touches your songs, notes or setlists.
 
 ## Before a gig

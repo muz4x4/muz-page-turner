@@ -5,6 +5,8 @@ export const HELP = [
     'Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.',
     'Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.',
     'Once installed it works with no internet. Songs, notes and setlists live on this iPad.',
+    'iPhone: install the same way. The top bar is compact there: the Update button shows just the version (for example “v1.25.1”) and Run Sheet shows as an icon. Each device keeps its own songs.',
+    'Copy everything from iPad to iPhone: on the iPad, Settings › “Save backup file to this iPad”, AirDrop the file to the iPhone, then in the iPhone’s Home Screen app Settings › “Restore from backup file”. Or back up to Drive on the iPad and use “Restore from my Drive” on the iPhone. Restore replaces everything on the iPhone.',
   ] },
   { title: 'Connect your BlueTurn pedal', items: [
     'Check it has two good AAA batteries, then switch it on with the switch underneath. The blue light blinks: it’s ready to pair for about 30 seconds.',
@@ -126,7 +128,7 @@ export const HELP = [
     'Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.',
   ] },
   { title: 'Updates', items: [
-    'Tap “Update version …” at the top to check for a new version. New versions also install by themselves when you open the app.',
+    'Tap “Update version …” at the top (on iPhone it shows just the version number) to check for a new version. New versions also install by themselves when you open the app.',
     'Updating never touches your songs, notes or setlists.',
   ] },
   { title: 'Before a gig', items: [

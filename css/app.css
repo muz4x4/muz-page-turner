@@ -315,6 +315,14 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .brand span.long { display: none; }
   #updateBtn { padding: 0 10px; }
   .topbar .btn .lbl { display: none; }
+  .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; min-height: 56px; }
+  .topbar .btn { padding: 0 10px; min-height: 42px; }
+  .brand { font-size: 17px; gap: 6px; }
+  #playBtn { padding: 0 12px; }
+  .set-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .set-tile { min-height: 64px; padding: 8px 10px; }
+  .set-tile b { font-size: 14px; }
+  .lib-colhead { display: none; }
   .row { flex-wrap: wrap; }
   .sl-cols, .sl-cols.sized { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .sl-split { display: none !important; }
@@ -516,3 +524,25 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .set-grid .set-tile { min-height: 92px; }
 .modal-full .search { flex: none; }
 @media (orientation: portrait) { .set-tile b { font-size: 15px; } .set-tiles { gap: 8px; } }
+#updateBtn .u-short { display: none; }
+@media (max-width: 700px) { #updateBtn .u-long { display: none; } #updateBtn .u-short { display: inline; } }
+@media (max-width: 430px) { .brand > span { display: none; } .topbar .btn { padding: 0 9px; } }
+/* phones: let the page scroll instead of squeezing the lists */
+@media (max-width: 700px) {
+  .sl-cols { flex: none; }
+  .sl-col > .list { flex: none; max-height: 55vh; overflow: auto; }
+  .sl-col .az-wrap { flex: none; height: 60vh; }
+}
+@media (max-height: 500px) {
+  .topbar { min-height: 48px; padding-top: calc(4px + var(--sat)); padding-bottom: 4px; }
+  .tabbar button { min-height: 40px; padding: 4px 8px; }
+  .view > .az-wrap, .view .az-wrap { flex: none; height: 80vh; }
+  .view > .hint { display: none; }
+}
+@media (max-height: 500px) { .lib-colhead { display: none; } }
+@media (max-width: 700px) {
+  .sf-chip { min-height: 34px; padding: 0 10px; font-size: 13px; gap: 6px; }
+  .sf-chips { gap: 6px; }
+  .view > .hint { display: none; }
+  .view-head .btn.outline { min-height: 40px; padding: 0 10px; font-size: 14px; }
+}

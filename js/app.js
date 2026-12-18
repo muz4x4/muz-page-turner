@@ -18,7 +18,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.25.0';
+export const APP_VERSION = '1.25.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -26,9 +26,11 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 let swReg = null;
 const headerUpdateBtn = document.getElementById('updateBtn');
 const UPDATE_LABEL = `Update version ${APP_VERSION}`;
-headerUpdateBtn.textContent = UPDATE_LABEL;
+// Long label on iPad, short on iPhone.
+const setUpdLabel = (long, short) => headerUpdateBtn.replaceChildren(h('span', { class: 'u-long' }, long), h('span', { class: 'u-short' }, short));
+setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION);
 headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn));
-function markUpdateReady() { headerUpdateBtn.textContent = `New version ready · tap to update (now ${APP_VERSION})`; headerUpdateBtn.classList.add('outline'); }
+function markUpdateReady() { setUpdLabel(`New version ready · tap to update (now ${APP_VERSION})`, 'Update!'); headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
 
@@ -835,11 +837,11 @@ async function checkForUpdate(btn) {
       w.postMessage('skipWaiting'); // page reloads when the new version takes over
     } else {
       toast(`You have the latest version (${APP_VERSION})`);
-      btn.disabled = false; btn.textContent = label;
+      btn.disabled = false; btn === headerUpdateBtn ? setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION) : (btn.textContent = label);
     }
   } catch (e) {
     toast('Could not check for updates: ' + e.message);
-    btn.disabled = false; btn.textContent = label;
+    btn.disabled = false; btn === headerUpdateBtn ? setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION) : (btn.textContent = label);
   }
 }
 
