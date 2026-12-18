@@ -767,3 +767,10 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .ytl-in > .yt-mark { border-radius: 12px; padding: 3px 4px; font-size: .9em; }
 .ytl-in > .yt-mark .yt-mark-t { white-space: nowrap; }
 .ytl-in > .yt-mark .btn { font-size: .78em; padding: 2px 5px; }
+/* v1.31.0 set Select mode */
+.sl-hintrow { display: flex; align-items: center; gap: 10px; }
+.sl-hintrow .hint { flex: 1; margin: 6px 0; }
+.sl-pick { cursor: pointer; }
+.sl-pick.sel { background: rgba(245,166,35,.12); }
+.sl-pick .nm { flex: 1; min-width: 0; font-weight: 600; }
+.sl-selbar .sel-count { margin-right: auto; }

@@ -8,6 +8,8 @@ import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo,
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
+let pickSet = null;            // set songs ticked in Select mode (indexes into songIds), or null when not selecting
+let pickFor = null;
 
 export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   if (!state.setlists.find(s => s.id === currentId)) currentId = state.setlists[0] ? state.setlists[0].id : null;
@@ -35,29 +37,56 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   nameInput.addEventListener('change', async () => { sl.name = nameInput.value.trim() || 'Setlist'; await saveSetlist(sl); rerender(); });
   nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameInput.blur(); });
 
-  const setList = h('div', { class: 'list', 'data-drop': 'set', 'data-sk': 'set-' + sl.id });
+  if (pickFor !== sl.id) { pickSet = null; pickFor = null; }
+  const selecting = !!pickSet;
+  const setList = h('div', { class: 'list' + (selecting ? ' selecting' : ''), 'data-drop': 'set', 'data-sk': 'set-' + sl.id });
   sl.songIds.forEach((id, idx) => {
     const s = songById(id);
     if (!s) return;
+    if (selecting) {
+      const on = pickSet.has(idx);
+      const toggle = () => { on ? pickSet.delete(idx) : pickSet.add(idx); rerender(); };
+      setList.append(h('div', { class: 'row sl-row sl-pick' + (on ? ' sel' : ''), 'data-idx': idx, onclick: e => { if (e.target.type !== 'checkbox') toggle(); } },
+        h('input', { type: 'checkbox', class: 'sel-box', checked: on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); toggle(); } }),
+        h('span', { class: 'idx' }, String(idx + 1)), h('span', { class: 'nm' }, s.name)));
+      return;
+    }
     const handle = h('span', { class: 'handle', 'aria-label': 'Drag to reorder' }, icon('grip'));
     const startIdx = sl.songIds.slice(0, idx).filter(x => songById(x)).length;
     const row = h('div', { class: 'row sl-row', 'data-idx': idx, onclick: e => { if (!e.target.closest('button, .handle')) onPlay(sl, startIdx); } },
       handle, h('span', { class: 'idx' }, String(idx + 1)),
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
-      h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSong(sl, idx, s) }, '⇄'),
+      h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSongs(sl, [idx]) }, '⇄'),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
     startDrag(handle, row, s.name, { from: 'set', idx });
     setList.append(row);
   });
-  setList.append(h('div', { class: 'dropzone' }, sl.songIds.length ? 'Drop songs here' : 'Drag songs here from the library, tap +, or “+ Add YouTube” below'));
+  if (!selecting) setList.append(h('div', { class: 'dropzone' }, sl.songIds.length ? 'Drop songs here' : 'Drag songs here from the library, tap +, or “+ Add YouTube” below'));
+
+  // Select mode: tick several songs, then move/copy them to another set, or take them out of this set
+  const live = sl.songIds.map((id, i) => songById(id) ? i : -1).filter(i => i >= 0);
+  const nPick = selecting ? pickSet.size : 0;
+  const selBar = selecting ? h('div', { class: 'sel-bar sl-selbar' },
+    h('span', { class: 'sel-count' }, `${nPick} selected`),
+    h('button', { class: 'btn small', onclick: () => { live.forEach(i => pickSet.add(i)); rerender(); } }, 'Select all'),
+    h('button', { class: 'btn small', onclick: () => { pickSet.clear(); rerender(); } }, 'Select none'),
+    h('button', { class: 'btn small sl-selsend', disabled: !nPick, onclick: () => sendSongs(sl, [...pickSet].sort((a, b) => a - b)) }, '⇄ Move / Copy…'),
+    h('button', { class: 'btn small danger sl-selrm', disabled: !nPick, onclick: async () => {
+      const before = sl.songIds.slice(), n = pickSet.size;
+      sl.songIds = sl.songIds.filter((x, i) => !pickSet.has(i)); pickSet.clear();
+      await saveSetlist(sl); rerender();
+      toast(`Took ${n} song${n === 1 ? '' : 's'} out of “${sl.name}”`, { label: 'Undo', ms: 20000, fn: async () => { sl.songIds = before; await saveSetlist(sl); rerender(); toast('Undone'); } });
+    } }, 'Remove from set'),
+    h('button', { class: 'btn primary small', onclick: () => { pickSet = null; pickFor = null; rerender(); } }, 'Done')) : null;
+  const selBtn = h('button', { class: 'btn small outline sl-select', hidden: selecting || !sl.songIds.length, onclick: () => { pickSet = new Set(); pickFor = sl.id; rerender(); } }, 'Select…');
 
 
   const left = h('div', { class: 'sl-col' },
     h('div', { style: { display: 'flex', gap: '10px' } }, nameInput,
       h('button', { class: 'btn primary', disabled: !sl.songIds.length, onclick: () => onPlay(sl) }, icon('play'), 'Play setlist')),
-    h('p', { class: 'hint' }, `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`),
-    setList,
+    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`), selBtn),
+    selBar, setList,
     h('div', { class: 'sl-actions' },
       h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube'),
       h('button', { class: 'btn small', onclick: () => sendTo(false) }, 'Copy to gig…'),
@@ -68,30 +97,37 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       await deleteSetlist(sl.id); currentId = null; rerender();
     } }, 'Delete setlist')));
 
-  // Move or copy one song to another set in this gig (added to the end). Undo straight after.
-  function sendSong(from, idx, song) {
+  // Move or copy songs (indexes into from.songIds) to another set in this gig, added to the end. Undo straight after.
+  function sendSongs(from, idxs) {
     const MODE = 'mpt.songSend';
+    const songs = idxs.map(i => songById(from.songIds[i])).filter(Boolean);
+    if (!songs.length) return;
+    const one = songs.length === 1;
+    const what = one ? `“${songs[0].name}”` : `${songs.length} songs`;
     modal((box, close) => {
       let move = localStorage.getItem(MODE) !== 'copy';
       const modeBtns = [['move', 'Move'], ['copy', 'Copy']].map(([k, l]) => h('button', { class: 'sf-chip', onclick: () => { move = k === 'move'; localStorage.setItem(MODE, k); show(); } }, l));
       const hint = h('p', { class: 'hint' });
       const show = () => {
         modeBtns[0].classList.toggle('on', move); modeBtns[1].classList.toggle('on', !move);
-        hint.textContent = move ? `Tap a set: “${song.name}” leaves “${from.name}” and goes on the end of that set.`
-          : `Tap a set: “${song.name}” stays in “${from.name}” and a copy goes on the end of that set.`;
+        hint.textContent = move ? `Tap a set: ${what} ${one ? 'leaves' : 'leave'} “${from.name}” and ${one ? 'goes' : 'go'} on the end of that set.`
+          : `Tap a set: ${what} ${one ? 'stays' : 'stay'} in “${from.name}” and ${one ? 'a copy goes' : 'copies go'} on the end of that set.`;
       };
       const pick = async to => {
         close();
         const before = { from: from.songIds.slice(), to: to.songIds.slice() };
-        const had = to.songIds.includes(song.id);
-        if (!had) to.songIds.push(song.id);
-        if (move) from.songIds.splice(idx, 1);
-        if (!had) await saveSetlist(to);
+        const added = [];
+        for (const s of songs) if (!to.songIds.includes(s.id)) { to.songIds.push(s.id); added.push(s); }
+        const skip = songs.length - added.length;
+        if (move) { const drop = new Set(idxs); from.songIds = from.songIds.filter((x, i) => !drop.has(i)); }
+        if (added.length) await saveSetlist(to);
         if (move) await saveSetlist(from);
+        if (pickSet) { pickSet = null; pickFor = null; }
         rerender();
-        if (had && !move) { toast(`“${song.name}” is already in “${to.name}”`); return; }
-        const msg = had ? `“${song.name}” was already in “${to.name}”, so it was just taken out of “${from.name}”`
-          : `${move ? 'Moved' : 'Copied'} “${song.name}” to “${to.name}”`;
+        if (!added.length && !move) { toast(one ? `“${songs[0].name}” is already in “${to.name}”` : `All ${songs.length} songs are already in “${to.name}”`); return; }
+        let msg = one && skip ? `“${songs[0].name}” was already in “${to.name}”, so it was just taken out of “${from.name}”`
+          : `${move ? 'Moved' : 'Copied'} ${one ? what : added.length + ' song' + (added.length === 1 ? '' : 's')} to “${to.name}”`;
+        if (!one && skip) msg += ` (${skip} already there)`;
         toast(msg, { label: 'Undo', ms: 20000, fn: async () => {
           from.songIds = before.from; to.songIds = before.to;
           await saveSetlist(from); await saveSetlist(to); rerender(); toast('Undone');
@@ -102,7 +138,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       } }, h('b', null, '+ New set'));
       const others = state.setlists.filter(x => x.id !== from.id);
       box.classList.add('modal-full');
-      box.append(h('div', { class: 'modal-head' }, h('h2', null, song.name), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, one ? songs[0].name : `${songs.length} songs`), h('button', { class: 'btn', onclick: close }, 'Cancel')),
         h('div', { class: 'sf-chips' }, ...modeBtns), hint,
         h('div', { class: 'set-grid' }, ...others.map(x => setTile(x, { on: false, onPick: pick })), newTile));
       show();
