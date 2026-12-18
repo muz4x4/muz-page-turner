@@ -742,7 +742,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .ytl-area.arranging .ytl-tab { display: flex; position: absolute; left: 6px; right: 6px; top: 4px; height: 24px; z-index: 4; align-items: center; gap: 4px; padding: 0 4px 0 8px; background: rgba(245,166,35,.92); color: #1a1a1a; border-radius: 8px; font-size: 12px; overflow: hidden; }
 .ytl-tab b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ytl-tab button { border: 0; border-radius: 6px; background: rgba(0,0,0,.18); color: #1a1a1a; font: 800 11px inherit; padding: 2px 7px; cursor: pointer; }
-.ytl-area.arranging .ytl-group { padding-top: 30px; }
+.ytl-area.arranging .ytl-group > .ytl-in { position: absolute; left: 4px; right: 4px; top: 30px; bottom: 4px; width: auto; height: auto; }
 .ytl-area.arranging .ytl-group::before { top: 30px; }
 .ytl-stage { position: absolute; inset: 4px; }
 .yt-win .ytl-stage { right: 28px; }
@@ -774,3 +774,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .sl-pick.sel { background: rgba(245,166,35,.12); }
 .sl-pick .nm { flex: 1; min-width: 0; font-weight: 600; }
 .sl-selbar .sel-count { margin-right: auto; }
+/* v1.32.0 player graphics */
+.yt-g { display: inline-flex; flex: none; width: 1.15em; height: 1.15em; }
+.yt-g svg { width: 100%; height: 100%; display: block; }
+.btn:has(> .yt-g) { gap: .35em; }

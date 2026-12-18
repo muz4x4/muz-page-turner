@@ -5,6 +5,35 @@ import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetli
 import { createFloatWin } from './floatwin.js';
 import { controlLayout } from './ytlayout.js';
 
+// Speed ladder for − / +: 0.05 steps from 0.25× to 1.5×, then 2×, 2.5×, 3× (Muz, 19 Dec).
+const STEP_RATES = [...Array.from({ length: 26 }, (_, i) => Math.round((0.25 + i * 0.05) * 100) / 100), 2, 2.5, 3];
+function nextRate(r, dir, player) {
+  r = r || 1;
+  const t = dir > 0 ? STEP_RATES.find(x => x > r + 0.001) : [...STEP_RATES].reverse().find(x => x < r - 0.001);
+  if (t === undefined) return r;
+  let max = 2;
+  try { const av = player && player.getAvailablePlaybackRates && player.getAvailablePlaybackRates(); if (av && av.length) max = Math.max(...av); } catch {}
+  if (t > max + 0.001) { toast(`YouTube only allows up to ${max}× here`); return r; }
+  return t;
+}
+
+// Player button graphics (style A: solid rounded, Muz chose 19 Dec). Sized in em so they grow with the button text.
+const GLYPH = {
+  prev: '<rect x="3" y="4" width="4" height="16" rx="1.5"/><path d="M20 5.2v13.6a1.2 1.2 0 0 1-1.9 1L8.6 13a1.2 1.2 0 0 1 0-2l9.5-6.8a1.2 1.2 0 0 1 1.9 1z"/>',
+  next: '<rect x="17" y="4" width="4" height="16" rx="1.5"/><path d="M4 5.2v13.6a1.2 1.2 0 0 0 1.9 1L15.4 13a1.2 1.2 0 0 0 0-2L5.9 4.2A1.2 1.2 0 0 0 4 5.2z"/>',
+  start: '<rect x="3" y="4" width="4" height="16" rx="1.5" fill="#f5a623"/><path d="M20 5.2v13.6a1.2 1.2 0 0 1-1.9 1L8.6 13a1.2 1.2 0 0 1 0-2l9.5-6.8a1.2 1.2 0 0 1 1.9 1z" opacity=".6"/>',
+  zero: '<rect x="3" y="4" width="4" height="16" rx="1.5"/><path d="M20 5.2v13.6a1.2 1.2 0 0 1-1.9 1L8.6 13a1.2 1.2 0 0 1 0-2l9.5-6.8a1.2 1.2 0 0 1 1.9 1z" opacity=".6"/>',
+  back: '<path d="M12 5l-7 7 7 7M20 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  fwd: '<path d="M4 5l7 7-7 7M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function glyph(name) {
+  const sp = document.createElement('span'); sp.className = 'yt-g yt-g-' + name; sp.setAttribute('aria-hidden', 'true');
+  sp.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor">${GLYPH[name]}</svg>`;
+  return sp;
+}
+// icon + words in a button; after=true puts the icon on the right
+const gl = (name, text, after) => after ? [h('span', null, text), glyph(name)] : [glyph(name), h('span', null, text)];
+
 // Accepts a full YouTube link (watch, youtu.be, shorts, embed, live, music) or a bare 11-character id.
 // Start time in a link: t=45, t=45s, t=1m30s, start=45.
 export function ytTime(text) {
@@ -175,8 +204,8 @@ function markControls(getP, after) {
     document.body.append(box); draw();
   }
   const go = t => { const P = getP(); if (!P.ready) return; P.player.seekTo(Math.max(0, t), true); setPos(P.song.youtube, t); after(); };
-  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, '⏮ Start');
-  const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, '⏮ 0:00');
+  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, ...gl('start', 'Start'));
+  const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, ...gl('zero', '0:00'));
   const setBtn = h('button', { class: 'btn yt-back yt-set', onclick: async () => {
     const P = getP(); if (!P.ready) return;
     P.song.ytStart = Math.max(0, Math.round(P.player.getCurrentTime() * 10) / 10); await saveSong(P.song); show();
@@ -197,11 +226,11 @@ const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60
 function playerGroups(b) {
   const I = (id, el, big) => ({ id, el, big });
   return [
-    { id: 'A', name: 'Play ±10 s', items: [I('play', b.play, true), I('back10', b.back10), I('fwd10', b.fwd10)] },
+    { id: 'A', name: 'Play ±10 s', items: [I('play', b.play, true), I('fwd10', b.fwd10), I('back10', b.back10)], was: ['play', 'back10', 'fwd10'] },
     { id: 'T', name: 'Time', items: [I('time', b.time)] },
     { id: 'B', name: 'Songs', items: [I('prev', b.prev), ...(b.navPos ? [I('navpos', b.navPos)] : []), I('next', b.next), I('auto', b.auto)] },
     { id: 'C', name: 'Small steps', items: b.backs.map(x => I('b' + x.dataset.n, x)) },
-    { id: 'D', name: 'Start', items: [I('set', b.MK.setBtn), I('start', b.MK.startBtn), I('zero', b.MK.zeroBtn), I('mark', b.MK.mark)] },
+    { id: 'D', name: 'Start', items: [I('start', b.MK.startBtn), I('set', b.MK.setBtn), I('zero', b.MK.zeroBtn), I('mark', b.MK.mark)], was: ['set', 'start', 'zero', 'mark'] },
     { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x)), ...(b.ads ? [I('ads', b.ads)] : [])] },
   ];
 }
@@ -236,11 +265,11 @@ export function openVideo(song, list) {
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
   const MK = markControls(() => cur, () => tick());
   const jump = n => () => { if (!cur.ready) return; cur.player.seekTo(Math.max(0, cur.player.getCurrentTime() + n), true); tick(); };
-  const back10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Back 10 seconds', onclick: jump(-10) }, '−10 s');
-  const fwd10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, '+10 s');
-  const backs = [5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'data-n': n, 'aria-label': `Back ${n} seconds`, onclick: jump(-n) }, '−' + n + 's'));
+  const back10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Back 10 seconds', onclick: jump(-10) }, ...gl('back', '10 s'));
+  const fwd10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, ...gl('fwd', '10 s', true));
+  const backs = [5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'data-n': n, 'aria-label': `Back ${n} seconds`, onclick: jump(-n) }, ...gl('back', n + 's')));
   const rateEl = h('span', { class: 'yt-rate' }, '1×');
-  const step = d => () => setRate(Math.round(((cur.song.ytRate || 1) + d) * 100) / 100);
+  const step = d => () => setRate(nextRate(cur.song.ytRate || 1, d, cur.ready && cur.player));
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
   // Reminder of the Safari setting that lets YouTube Premium (no ads) work in the app.
   const SETTING = 'Prevent Cross-Site Tracking';
@@ -260,8 +289,8 @@ export function openVideo(song, list) {
     copyBtn);
   const adsBtn = h('button', { class: 'btn small yt-ads', onclick: () => { adsTip.hidden = !adsTip.hidden; } }, 'Ads?');
   const navPos = h('span', { class: 'yt-navpos' });
-  const prevBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => skip(-1) }, '⏮ Previous');
-  const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, 'Next ⏭');
+  const prevBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Previous song', onclick: () => skip(-1) }, ...gl('prev', 'Previous'));
+  const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, ...gl('next', 'Next', true));
   const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showNav(); } });
   const LY = controlLayout({ key: 'float', sizes: { p: 0.5, l: 0.5 }, groups: playerGroups({
     play: playBtn, back10, fwd10, time: timeEl, prev: prevBtn, navPos, next: nextBtn, auto: autoBtn, backs, MK,
@@ -304,7 +333,7 @@ export function openVideo(song, list) {
   showNav(); MK.show();
 
   function setRate(r) {
-    r = Math.min(2, Math.max(0.25, r));
+    r = Math.min(3, Math.max(0.25, r));
     cur.song.ytRate = r; saveSong(cur.song);
     applyRate();
   }
@@ -626,23 +655,23 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   const seek = t => { if (!V.ready) return; V.player.seekTo(Math.max(0, t), true); tick(); };
   const MK = markControls(() => V, () => tick());
   const jump = n => () => V.ready && seek(V.player.getCurrentTime() + n);
-  const back10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Back 10 seconds', onclick: jump(-10) }, '−10 s');
-  const fwd10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, '+10 s');
-  const backs = [5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'data-n': n, 'aria-label': `Back ${n} seconds`, onclick: jump(-n) }, '−' + n + 's'));
+  const back10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Back 10 seconds', onclick: jump(-10) }, ...gl('back', '10 s'));
+  const fwd10 = h('button', { class: 'btn yt-back yt-big10', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, ...gl('fwd', '10 s', true));
+  const backs = [5, 3, 2, 1].map(n => h('button', { class: 'btn yt-back', 'data-n': n, 'aria-label': `Back ${n} seconds`, onclick: jump(-n) }, ...gl('back', n + 's')));
   const rateBtns = RATES.map(r => h('button', { class: 'btn small', onclick: () => setRate(r) }, r + '×'));
   const autoBtn = h('button', { class: 'btn small pv-auto', onclick: () => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showAuto(); } });
   const showAuto = () => { autoBtn.textContent = autoNextOn() ? 'Auto-next: on' : 'Auto-next: off'; autoBtn.classList.toggle('on', autoNextOn()); };
   showAuto();
   const LY = controlLayout({ key: 'panel', sizes: { p: 0.42, l: 0.5 }, groups: playerGroups({
     play: playBtn, back10, fwd10, time: timeEl,
-    prev: h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, '⏮ Previous'),
-    next: h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, 'Next ⏭'),
+    prev: h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, ...gl('prev', 'Previous')),
+    next: h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, ...gl('next', 'Next', true)),
     auto: autoBtn, backs, MK,
-    slower: h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(Math.round(((V.song.ytRate || 1) - 0.05) * 100) / 100) }, '−'), rate: rateEl,
-    faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(Math.round(((V.song.ytRate || 1) + 0.05) * 100) / 100) }, '+'), rateBtns }) });
+    slower: h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: () => setRate(nextRate(V.song.ytRate || 1, -1, V.ready && V.player)) }, '−'), rate: rateEl,
+    faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: () => setRate(nextRate(V.song.ytRate || 1, 1, V.ready && V.player)) }, '+'), rateBtns }) });
   LY.area.classList.add('pv-area');
   const el = h('div', { class: 'pv-main' }, banner, video, LY.bar, LY.area);
-  function setRate(r) { r = Math.min(2, Math.max(0.25, r)); V.song.ytRate = r; saveSong(V.song); if (V.ready) V.player.setPlaybackRate(r); showRate(); }
+  function setRate(r) { r = Math.min(3, Math.max(0.25, r)); V.song.ytRate = r; saveSong(V.song); if (V.ready) V.player.setPlaybackRate(r); showRate(); }
   function showRate() {
     const r = V.ready ? V.player.getPlaybackRate() : (V.song && V.song.ytRate) || 1;
     rateEl.textContent = (Math.round(r * 100) / 100) + '×';
