@@ -29,7 +29,7 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
   P.pgEl = h('span', { class: 'pg' });
   P.nextEl = h('span', { class: 'next-up' });
   P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
-  const zonesBtn = h('button', { class: 'btn', onclick: () => showZones(2500) }, 'Tap zones');
+  const zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, 'Tap zones');
   const btnsBtn = h('button', { class: 'btn', onclick: () => {
     const hide = localStorage.getItem('mpt.hideButtons') !== '1';
     localStorage.setItem('mpt.hideButtons', hide ? '1' : '0');

@@ -546,3 +546,32 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .view > .hint { display: none; }
   .view-head .btn.outline { min-height: 40px; padding: 0 10px; font-size: 14px; }
 }
+
+/* ===== Phone (v1.25.2): must stay at the end so it beats the base rules above ===== */
+@media (max-width: 700px) {
+  .set-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .set-tile { min-height: 64px; padding: 8px 10px; gap: 4px; }
+  .set-tile b { font-size: 15px; }
+  .st-sub { flex-wrap: wrap; gap: 4px 6px; font-size: 12px; }
+  .st-yt { font-size: 11px; padding: 0 5px; }
+  .play-bar { gap: 6px; }
+  .play-bar .next-up, .play-bar .pg, .play-bar .zones-btn { display: none; }
+  .play-bar .title { flex: 1 1 auto; }
+  .play-bar .btn.play-exit { flex: none; min-width: 0; padding: 0 10px; font-size: 15px; }
+  .play-bar .btn { padding: 0 8px; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  .pv-ctrl { padding: 6px 8px; gap: 6px; }
+  .pv-ctrl .btn, .pv-ctrl .yt-back { min-height: 38px; min-width: 0; padding: 0 9px; font-size: 14px; }
+  .pv-ctrl .yt-play { min-width: 64px; font-size: 16px; }
+  .pv-ctrl .yt-skip { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 15px; }
+  .pv-ctrl .pv-auto { flex: 1 1 100%; min-height: 34px; }
+  .pv-ctrl .yt-time { min-width: 0; font-size: 13px; }
+  .pv-ctrl .yt-row { gap: 5px; }
+  .pv-ctrl .lbl { font-size: 13px; }
+}
+@media (max-height: 500px) {
+  .pv-ctrl .pv-auto { flex: none; }
+  .pv-ctrl .yt-skip { min-height: 40px; }
+  .pv-main .yt-video { min-height: 90px; }
+}
