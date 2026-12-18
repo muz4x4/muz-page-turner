@@ -17,8 +17,9 @@ import { makeBackup, restoreBackup, saveFile, shareInfo, makeShare, readShare, i
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
+import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.33.0';
+export const APP_VERSION = '1.34.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -773,6 +774,9 @@ function renderHelp() {
   });
   v.append(jump);
   HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('h2', null, sec.title),
+    ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
+      h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
+      h('ol', { class: 'help-keys' }, ...sh.notes.map(t => h('li', null, t))))),
     h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))))));
   main.replaceChildren(v);
 }

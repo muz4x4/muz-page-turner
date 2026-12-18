@@ -790,3 +790,12 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .ytl-in > .yt-fine .yt-mark-t { font-size: .8em; }
 .ytl-in > .btn.yt-mark-x { padding: 0 !important; width: auto; height: auto; border-radius: 11px; color: var(--red); font-size: 1.2em; }
 .zones-btn[hidden], .play-bar .btn[hidden] { display: none !important; }
+.ytl-in > .yt-play { flex-direction: column; gap: .1em; }
+.yt-play .yt-g-play, .yt-play .yt-g-pause { width: 1.15em; height: 1.15em; }
+.yt-play .yt-play-w { font-size: .62em; }
+/* v1.34.0 help screenshots */
+.help-shot { margin: 8px 0 14px; }
+.help-shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.help-keys { margin: 8px 0 0; padding-left: 0; list-style: none; counter-reset: k; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; font-size: 15px; }
+.help-keys li { counter-increment: k; display: flex; gap: 8px; align-items: flex-start; }
+.help-keys li::before { content: counter(k); flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ff3b8d; color: #fff; font-weight: 800; font-size: 12px; line-height: 22px; text-align: center; }
