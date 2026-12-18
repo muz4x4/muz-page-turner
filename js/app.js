@@ -11,6 +11,7 @@ import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
 import { startPlay, isPlaying } from './play.js';
+import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, setPedalHandler } from './pedal.js';
 import * as drive from './drive.js';
 import { makeBackup, restoreBackup, saveFile, shareInfo, makeShare, readShare, importShare } from './backup.js';
@@ -19,7 +20,7 @@ import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.34.0';
+export const APP_VERSION = '1.35.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -90,16 +91,19 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow()); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
 }
 
-function play(ids, title, startSong = 0) {
-  if (!ids.length) { toast('Nothing to play yet'); return; }
+// mode 'yt' plays only the songs with a YouTube link, as videos (practice).
+function play(ids, title, startSong = 0, mode = 'sheets') {
+  if (!ids.length) { toast('Nothing to play yet'); return false; }
   if (editor) { editor.cleanup(); editor = null; }
-  startPlay(ids, { title, startSong, onExit: () => { render(); updateRunSheetButtons(); } });
+  if (!startPlay(ids, { title, startSong, mode, onExit: () => { render(); updateRunSheetButtons(); } })) {
+    toast(mode === 'yt' ? 'None of these songs has a YouTube link' : 'Nothing to play yet'); return false;
+  }
   updateRunSheetButtons(); // an open Run Sheet stays on top while playing
 }
 
@@ -107,11 +111,12 @@ function choosePlay() {
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
       gigBar(() => { close(); refreshRunSheet(); render(); choosePlay(); }));
-    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } close(); noteUse(sl.id); play(setlistSongs(sl), sl.name); };
+    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } if (play(setlistSongs(sl), sl.name, 0, playModeNow()) !== false) { close(); noteUse(sl.id); } };
     const cur = localStorage.getItem('mpt.currentSetlist');
+    if (hasPlayChoice()) box.append(h('div', { class: 'pm-row' }, h('span', { class: 'pm-lab' }, 'Play as'), playModeSwitch()));
     box.append(h('p', { class: 'hint' }, 'Tap a set to play it. Your 5 most-used sets are here; “All sets…” shows every set. In Play: pedal, tap (left third = back, rest = next) or swipe.'),
       state.setlists.length ? setTilesRow({ sets: state.setlists, currentId: cur, onPick: go, title: 'Play which set?' }) : h('p', null, 'This gig has no sets yet.'),
-      h('button', { class: 'pick-row', disabled: !state.songs.length, onclick: () => { close(); play(state.songs.map(s => s.id), 'All songs'); } },
+      h('button', { class: 'pick-row', disabled: !state.songs.length, onclick: () => { if (play(state.songs.map(s => s.id), 'All songs', 0, playModeNow()) !== false) close(); } },
         icon('play'), h('b', null, 'Whole library (A–Z)'), h('span', { class: 'chip' }, `${state.songs.length} songs`)));
   });
 }

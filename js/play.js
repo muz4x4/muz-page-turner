@@ -10,17 +10,27 @@ import { openVideo, videoPanel, autoNextOn } from './youtube.js';
 let P = null; // current play session
 
 export function isPlaying() { return !!P; }
+// Shown as a video: YouTube-only songs, or every song in YouTube practice mode.
+const asVid = s => !!s && ((P && P.yt) || isVideoSong(s));
 
-export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
-  const songs = songIds.map(songById).filter(Boolean);
-  if (!songs.length) return;
+// mode 'yt': YouTube practice. Only songs with a YouTube link are kept (the rest are skipped) and every song plays as video.
+export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = 'sheets' } = {}) {
+  let songs = songIds.map(songById).filter(Boolean);
+  const yt = mode === 'yt';
+  if (yt) {
+    const from = songs.slice(startSong).find(s => s.youtube);   // starting on a song with no video: start at the next one that has one
+    songs = songs.filter(s => s.youtube);
+    startSong = from ? songs.indexOf(from) : 0;
+  }
+  if (!songs.length) return false;
   const root = h('div', { class: 'play' });
   const stage = h('div', { class: 'play-stage' });
   const bar = h('div', { class: 'play-bar' });
   root.append(bar, stage);
+  if (yt) root.classList.add('yt-practice');
   document.body.appendChild(root);
 
-  P = { root, stage, bar, songs, title, si: Math.min(startSong, songs.length - 1), pi: 0, hi: 0, canvas: null, onExit, token: 0 };
+  P = { root, stage, bar, songs, title, yt, si: Math.min(startSong, songs.length - 1), pi: 0, hi: 0, canvas: null, onExit, token: 0 };
 
   // ----- top bar -----
   const exitBtn = h('button', { class: 'btn play-exit', onclick: exit, 'aria-label': 'Exit play' }, icon('x'), 'Exit');
@@ -92,11 +102,11 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
     if (size === P.lastSize || r.width < 50 || r.height < 50) return;
     P.lastSize = size;
     dbg(`resize ${size}`);
-    if (isVideoSong(P.songs[P.si])) return;
+    if (asVid(P.songs[P.si])) return;
     if (P.canvas) place(P.canvas, layout(P.songs[P.si], P.pi), false);
     clearTimeout(P.resizeTimer);
     P.resizeTimer = setTimeout(() => {
-      if (!P || isVideoSong(P.songs[P.si])) return;
+      if (!P || asVid(P.songs[P.si])) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       keepOnlyWidth(Math.floor(layout(P.songs[P.si], P.pi).dw * dpr));
       show(false);
@@ -112,8 +122,9 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
   wakeLock();
   P.lastSize = Math.round(stage.getBoundingClientRect().width) + 'x' + Math.round(stage.getBoundingClientRect().height);
   show(false);
-  showZones(1800);
-  flash(`1/${songs.length} · ${songs[P.si].name}`);
+  if (!yt) showZones(1800);
+  flash(`${P.si + 1}/${songs.length} · ${songs[P.si].name}`);
+  return true;
 }
 
 function exit() {
@@ -164,7 +175,7 @@ function layout(song, pi) {
   return { sw, sh, dw, dh, left, top, stops, landscape };
 }
 
-function stopsFor(si, pi) { return isVideoSong(P.songs[si]) ? 1 : layout(P.songs[si], pi).stops.length; }
+function stopsFor(si, pi) { return asVid(P.songs[si]) ? 1 : layout(P.songs[si], pi).stops.length; }
 
 // Songs with no PDF (YouTube only): the video fills the stage, with the set's song list beside it.
 // The song list beside (landscape) or under (portrait) the video: drag the bar to resize. Remembered per orientation.
@@ -225,7 +236,7 @@ function leaveVideo() {
 
 async function show(animate) {
   const song = P.songs[P.si];
-  if (isVideoSong(song)) {
+  if (asVid(song)) {
     P.pi = 0; P.hi = 0;
     updateBar(null);
     const auto = !!P.autoStart || !!(P.vid && P.vid.isPlaying()); P.autoStart = false;   // keep playing when skipping from a playing video
@@ -273,10 +284,11 @@ function place(canvas, L, animate) {
 }
 
 function prefetch(dpr) {
+  if (P.yt) return;   // practice mode shows videos only
   const targets = [];
   const s = P.songs[P.si];
   if (P.pi + 1 < s.pageCount) targets.push([s, P.pi + 1]);
-  else if (P.si + 1 < P.songs.length && !isVideoSong(P.songs[P.si + 1])) targets.push([P.songs[P.si + 1], 0]);
+  else if (P.si + 1 < P.songs.length && !asVid(P.songs[P.si + 1])) targets.push([P.songs[P.si + 1], 0]);
   if (P.pi > 0) targets.push([s, P.pi - 1]);
   if (P.pi + 2 < s.pageCount) targets.push([s, P.pi + 2]);
   setTimeout(() => {
@@ -296,8 +308,8 @@ function updateBar(L) {
   let pg = L ? `p${P.pi + 1}/${song.pageCount}` : 'YouTube';
   if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;
-  P.ytBtn.hidden = !song.youtube || isVideoSong(song);
-  P.zonesBtn.hidden = P.btnsBtn.hidden = isVideoSong(song);   // page-turn helpers only for sheet music
+  P.ytBtn.hidden = !song.youtube || asVid(song);
+  P.zonesBtn.hidden = P.btnsBtn.hidden = asVid(song);   // page-turn helpers only for sheet music
   const lastView = !L || (P.pi === song.pageCount - 1 && P.hi === nStops - 1);
   const nextSong = P.songs[P.si + 1];
   P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
@@ -318,7 +330,7 @@ function next() {
   const song = P.songs[P.si];
   const n = stopsFor(P.si, P.pi);
   if (P.hi < n - 1) { P.hi++; show(true); pulse(P.prevInd); return; }
-  if (P.pi < song.pageCount - 1) { P.pi++; P.hi = 0; show(false); pulse(P.prevInd); return; }
+  if (!asVid(song) && P.pi < song.pageCount - 1) { P.pi++; P.hi = 0; show(false); pulse(P.prevInd); return; }
   if (P.si < P.songs.length - 1) {
     P.si++; P.pi = 0; P.hi = 0; show(false);
     flash(`${P.si + 1}/${P.songs.length} · ${P.songs[P.si].name}`);
@@ -334,7 +346,7 @@ function back() {
   if (P.si > 0) {
     P.si--;
     const s = P.songs[P.si];
-    P.pi = Math.max(0, s.pageCount - 1); P.hi = stopsFor(P.si, P.pi) - 1; show(false);
+    P.pi = asVid(s) ? 0 : Math.max(0, s.pageCount - 1); P.hi = stopsFor(P.si, P.pi) - 1; show(false);
     flash(`Back to ${P.si + 1}/${P.songs.length} · ${s.name}`);
     return;
   }
@@ -379,7 +391,7 @@ function jumpList() {
     P.songs.forEach((s, i) => list.append(
       h('button', { class: 'pick-row' + (i === P.si ? ' cur' : ''), onclick: () => { close(); goSong(i); } },
         h('span', { class: 'idx', style: { color: 'var(--amber)', fontWeight: 700, width: '28px' } }, String(i + 1)),
-        h('b', null, s.name), h('span', { class: 'chip' }, isVideoSong(s) ? '▶ YouTube' : `${s.pageCount} p`))));
+        h('b', null, s.name), h('span', { class: 'chip' }, asVid(s) ? '▶ YouTube' : `${s.pageCount} p`))));
     box.append(list);
   });
 }

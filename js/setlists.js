@@ -4,6 +4,7 @@ import { gigBar, gigLabel } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
 import { setTilesRow, noteUse, setTile } from './setpicker.js';
+import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
@@ -15,6 +16,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   if (!state.setlists.find(s => s.id === currentId)) currentId = state.setlists[0] ? state.setlists[0].id : null;
   const sl = state.setlists.find(s => s.id === currentId);
   const rerender = () => renderSetlists(container, { onPlay, onPlaySong, onGigChange });
+  const ytMode = playModeNow() === 'yt';
 
   const newSet = async () => {
     const s = await newSetlist(`Set ${state.setlists.length + 1}`);
@@ -53,7 +55,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     }
     const handle = h('span', { class: 'handle', 'aria-label': 'Drag to reorder' }, icon('grip'));
     const startIdx = sl.songIds.slice(0, idx).filter(x => songById(x)).length;
-    const row = h('div', { class: 'row sl-row', 'data-idx': idx, onclick: e => { if (!e.target.closest('button, .handle')) onPlay(sl, startIdx); } },
+    const row = h('div', { class: 'row sl-row' + (ytMode && !s.youtube ? ' no-vid' : ''), title: ytMode && !s.youtube ? 'No YouTube link: skipped when playing YouTube' : null, 'data-idx': idx, onclick: e => { if (!e.target.closest('button, .handle')) onPlay(sl, startIdx); } },
       handle, h('span', { class: 'idx' }, String(idx + 1)),
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
@@ -82,9 +84,12 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const selBtn = h('button', { class: 'btn small outline sl-select', hidden: selecting || !sl.songIds.length, onclick: () => { pickSet = new Set(); pickFor = sl.id; rerender(); } }, 'Select…');
 
 
+  const nVid = sl.songIds.map(songById).filter(x => x && x.youtube).length;
   const left = h('div', { class: 'sl-col' },
     h('div', { style: { display: 'flex', gap: '10px' } }, nameInput,
-      h('button', { class: 'btn primary', disabled: !sl.songIds.length, onclick: () => onPlay(sl) }, icon('play'), 'Play setlist')),
+      h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist')),
+    hasPlayChoice() ? h('div', { class: 'pm-row' }, playModeSwitch(rerender),
+      ytMode ? h('span', { class: 'pm-note' }, `${nVid} of ${sl.songIds.length} have a video`) : null) : null,
     h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`), selBtn),
     selBar, setList,
     h('div', { class: 'sl-actions' },

@@ -21,6 +21,7 @@ function nextRate(r, dir, player) {
 const GLYPH = {
   prev: '<rect x="3" y="4" width="4" height="16" rx="1.5"/><path d="M20 5.2v13.6a1.2 1.2 0 0 1-1.9 1L8.6 13a1.2 1.2 0 0 1 0-2l9.5-6.8a1.2 1.2 0 0 1 1.9 1z"/>',
   next: '<rect x="17" y="4" width="4" height="16" rx="1.5"/><path d="M4 5.2v13.6a1.2 1.2 0 0 0 1.9 1L15.4 13a1.2 1.2 0 0 0 0-2L5.9 4.2A1.2 1.2 0 0 0 4 5.2z"/>',
+  flag: '<rect x="5" y="2.5" width="2.4" height="19" rx="1.2"/><path d="M8.6 4h10.6a.9.9 0 0 1 .7 1.5L17.2 9l2.7 3.5a.9.9 0 0 1-.7 1.5H8.6z" fill="#f5a623"/>',
   start: '<rect x="3" y="4" width="4" height="16" rx="1.5" fill="#f5a623"/><path d="M20 5.2v13.6a1.2 1.2 0 0 1-1.9 1L8.6 13a1.2 1.2 0 0 1 0-2l9.5-6.8a1.2 1.2 0 0 1 1.9 1z" opacity=".6"/>',
   zero: '<rect x="3" y="4" width="4" height="16" rx="1.5"/><path d="M20 5.2v13.6a1.2 1.2 0 0 1-1.9 1L8.6 13a1.2 1.2 0 0 1 0-2l9.5-6.8a1.2 1.2 0 0 1 1.9 1z" opacity=".6"/>',
   auto: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 3.5v5h-5z"/><path d="M10 8.6v6.8a.8.8 0 0 0 1.2.7l5.2-3.4a.8.8 0 0 0 0-1.4l-5.2-3.4a.8.8 0 0 0-1.2.7z"/>',
@@ -98,6 +99,26 @@ const ytIcon = () => {
 
 // The YouTube button on a song row: plays the video, or asks for a link if there isn't one yet.
 // list (optional): a function giving the songs around it (a set, or the filtered library) for Previous / Next song.
+// The Fine-tune popup: drag its title to move it. Where you leave it is remembered (portrait and landscape separately).
+const FT_KEY = () => 'mpt.ftPos.' + (innerWidth > innerHeight ? 'l' : 'p');
+function ftMovable(box, head) {
+  const place = (x, y) => {
+    const r = box.getBoundingClientRect();
+    x = Math.max(4, Math.min(innerWidth - r.width - 4, x)); y = Math.max(4, Math.min(innerHeight - r.height - 4, y));
+    Object.assign(box.style, { left: x + 'px', top: y + 'px', right: 'auto', transform: 'none' });
+    return [x, y];
+  };
+  try { const v = JSON.parse(localStorage.getItem(FT_KEY()) || 'null'); if (v) place(v[0], v[1]); } catch (e) { /* ignore a bad saved value */ }
+  let d = null;
+  head.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); head.setPointerCapture(e.pointerId);
+    const r = box.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; box.classList.add('moving');
+  });
+  head.addEventListener('pointermove', e => { if (d) d.at = place(e.clientX - d.dx, e.clientY - d.dy); });
+  const end = () => { if (d && d.at) localStorage.setItem(FT_KEY(), JSON.stringify(d.at)); d = null; box.classList.remove('moving'); };
+  head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+}
+
 export function ytButton(song, onChanged, list) {
   const has = !!song.youtube;
   return h('button', {
@@ -181,7 +202,7 @@ function markControls(getP, after) {
   const clearBtn = h('button', { class: 'btn yt-mark-x', 'aria-label': 'Clear the marked start', onclick: async () => {
     const { song } = getP(); delete song.ytStart; await saveSong(song); show(); toast('Start mark cleared: videos open where you left off');
   } }, '✕');
-  const fineTxt = h('span', null, '± Fine-tune');
+  const fineTxt = h('span', { class: 'yt-fine-t' }, '± Fine-tune popup');
   const fineBtn = h('button', { class: 'btn yt-fine', 'aria-label': 'Fine-tune the start', onclick: () => fineTune() }, fineTxt, markLbl);
   let fine = null;
   // A vertical slider, up to 3 s either way. Each move jumps the video to the new start and plays it so you can hear it.
@@ -210,8 +231,9 @@ function markControls(getP, after) {
     const up = () => { if (!drag) return; drag = false; test(); };
     track.addEventListener('pointerup', up); track.addEventListener('pointercancel', up);
     track.addEventListener('keydown', e => { if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setOff(off + 0.1, true); } if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setOff(off - 0.1, true); } });
+    const head = h('div', { class: 'ft-head', title: 'Drag to move' }, h('span', { class: 'ft-grip', 'aria-hidden': 'true' }, '⠿'), 'Fine-tune start');
     const box = h('div', { class: 'yt-ft', role: 'dialog', 'aria-label': 'Fine-tune start' },
-      h('div', { class: 'ft-head' }, 'Fine-tune start'),
+      head,
       val, offEl,
       h('button', { class: 'btn small ft-step', 'aria-label': 'Later by 0.1 second', onclick: () => setOff(off + 0.1, true) }, '▲ +0.1'),
       h('div', { class: 'ft-scale' }, h('span', null, '+3 s'), track, h('span', null, '−3 s')),
@@ -221,19 +243,20 @@ function markControls(getP, after) {
         song.ytStart = t(); await saveSong(song); close(); show(); toast(`Start set at ${fmtT(song.ytStart)} for ${song.name}`);
       } }, 'Save'),
       h('button', { class: 'btn', onclick: () => close() }, 'Cancel'));
-    const close = () => { box.remove(); fine = null; fineBtn.classList.remove('on'); fineTxt.textContent = '± Fine-tune'; };
+    const close = () => { box.remove(); fine = null; fineBtn.classList.remove('on'); fineTxt.textContent = '± Fine-tune popup'; };
     fine = { close, song };
-    fineBtn.classList.add('on'); fineTxt.textContent = '✕ Close fine-tune';
+    fineBtn.classList.add('on'); fineTxt.textContent = '✕ Close popup';
     document.body.append(box); draw();
+    ftMovable(box, head);
   }
   const go = t => { const P = getP(); if (!P.ready) return; P.player.seekTo(Math.max(0, t), true); setPos(P.song.youtube, t); after(); };
-  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, ...gl('start', 'Start'));
+  const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, ...gl('start', 'Start'), glyph('flag'));
   const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, ...gl('zero', '0:00'));
   const setBtn = h('button', { class: 'btn yt-back yt-set', onclick: async () => {
     const P = getP(); if (!P.ready) return;
     P.song.ytStart = Math.max(0, Math.round(P.player.getCurrentTime() * 10) / 10); await saveSong(P.song); show();
     toast(`Start set at ${fmtT(P.song.ytStart)} for ${P.song.name}. Tap “± Fine-tune” to nudge it.`);
-  } }, '⚑ Set start');
+  } }, h('span', null, 'Set start'), glyph('flag'));
   function show() {
     const { song } = getP();
     const has = song && song.ytStart != null;
@@ -263,8 +286,10 @@ function playerGroups(b) {
     { id: 'D', name: 'Start', items: [I('start', b.MK.startBtn), I('set', b.MK.setBtn), I('zero', b.MK.zeroBtn), I('fine', b.MK.fineBtn), I('clear', b.MK.clearBtn)],
       layout: ids => { const f = ids.includes('fine'); return { cols: 12, rows: 2, at: { start: [1, 1, 6, 1], set: [7, 1, 6, f ? 1 : 2], zero: [1, 2, 6, 1], fine: [7, 2, 4, 1], clear: [11, 2, 2, 1] }, same: [['start', 'zero']] }; } },
     // − 1.0× + on one line, the four speeds on the next
-    { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x)), ...(b.ads ? [I('ads', b.ads)] : [])],
-      layout: ids => { const ads = ids.includes('ads'); const at = { slower: [1, 1, 4, 1], rate: [5, 1, 4, 1], faster: [9, 1, 4, 1], ads: [1, 3, 12, 1] }; rateIds.forEach((id, k) => { at[id] = [1 + k * 3, 2, 3, 1]; }); return { cols: 12, rows: ads ? 3 : 2, at, same: [rateIds, ['slower', 'faster']] }; } },
+    { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x))],
+      layout: () => { const at = { slower: [1, 1, 4, 1], rate: [5, 1, 4, 1], faster: [9, 1, 4, 1] }; rateIds.forEach((id, k) => { at[id] = [1 + k * 3, 2, 3, 1]; }); return { cols: 12, rows: 2, at, same: [rateIds, ['slower', 'faster']] }; } },
+    // Ads? gets its own panel right of Speed, top to bottom; drag the border to size it (Muz). Floating window only.
+    ...(b.ads ? [{ id: 'F', name: 'Ads', items: [I('ads', b.ads)] }] : []),
   ];
 }
 // Like fmt but keeps tenths when there are any (a fine-tuned start such as 1:23.4).

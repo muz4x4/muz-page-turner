@@ -10,18 +10,18 @@ import { h, toast } from './ui.js';
 
 const orient = () => (innerHeight > innerWidth ? 'p' : 'l');
 const clone = o => JSON.parse(JSON.stringify(o));
-const SNAP = 0.05, MIN = 0.1;
+const SNAP = 0.05, MIN = 0.1, MAGNET = 14;   // MAGNET: px within which a border lines up with a button edge
 
 // The tree: { dir: 'row'|'col', kids: [node | groupId] }. Fractions live separately in L.fr[path].
 export const DEFAULT_TREE = {
   dir: 'col', kids: [
     'N',
     { dir: 'row', kids: [{ dir: 'col', kids: ['A', 'T'] }, { dir: 'col', kids: [{ dir: 'row', kids: ['B', 'X'] }, 'C'] }] },
-    { dir: 'row', kids: ['D', 'E'] },
+    { dir: 'row', kids: ['D', 'E', 'F'] },   // F = Ads? (floating window only), full height right of Speed
   ],
 };
-const TREE_V = 3;   // bump when the tree changes: saved border positions from an older tree are dropped
-const DEFAULT_FR = { '': [0.12, 0.53, 0.35], '1': [0.4, 0.6], '1.0': [0.75, 0.25], '1.1': [0.5, 0.5], '1.1.0': [0.72, 0.28], '2': [0.45, 0.55] };
+const TREE_V = 4;   // bump when the tree changes: saved border positions from an older tree are dropped
+const DEFAULT_FR = { '': [0.12, 0.53, 0.35], '1': [0.4, 0.6], '1.0': [0.75, 0.25], '1.1': [0.5, 0.5], '1.1.0': [0.72, 0.28], '2': [0.45, 0.45, 0.1] };
 
 // groups: [{ id, name, items: [{ id, el, big? }] }]; sizes: { p, l } = default share of the player for the buttons
 export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractions = DEFAULT_FR }) {
@@ -37,7 +37,9 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
       const s = JSON.parse(localStorage.getItem(storeKey(o)) || 'null');
       if (s) {
         if (typeof s.size === 'number') d.size = s.size;
-        if (s.tv === TREE_V) for (const k in d.fr) if (s.fr && Array.isArray(s.fr[k]) && s.fr[k].length === d.fr[k].length) d.fr[k] = s.fr[k];
+        if (s.tv === TREE_V || s.tv === 3) for (const k in d.fr) if (s.fr && Array.isArray(s.fr[k]) && s.fr[k].length === d.fr[k].length) d.fr[k] = s.fr[k];
+        // v3 had no Ads panel: keep the Start/Speed border where it was and give Ads a slice of Speed
+        if (s.tv === 3 && s.fr && Array.isArray(s.fr['2']) && s.fr['2'].length === 2) { const [a, b] = s.fr['2']; const f = Math.min(0.1, b / 3); d.fr['2'] = [a, b - f, f]; }
         for (const g of groups) {
           const v = s.groups && s.groups[g.id]; if (!v) continue;
           const ids = g.items.map(i => i.id); let ord = (v.order || []).filter(x => ids.includes(x));
@@ -71,7 +73,7 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
   stage.append(splitLayer);
 
   // ---------- working out where everything goes ----------
-  const shown = id => !L.groups[id].hidden && avail[id] !== false;
+  const shown = id => !!L.groups[id] && !L.groups[id].hidden && avail[id] !== false;   // a group this player doesn't have counts as hidden
   const has = n => (typeof n === 'string' ? shown(n) : n.kids.some(has));
   // Fills rects{id:[x,y,w,h]} (fractions of the area) and splits[] for the borders between visible neighbours.
   function layout(n, path, x, y, w, hh, rects, splits) {
@@ -106,6 +108,33 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
   function sizeArea() { area.style.flex = `0 0 ${Math.round(L.size * 1000) / 10}%`; }
 
   // ---------- the borders ----------
+  // Where this border would have to be for the buttons beside it to line up with button edges (and borders) in the
+  // other panels. Measured once when the drag starts; panels the drag moves are left out.
+  function lineUpTargets(sp, v, ar) {
+    const X0 = ar.left + ar.width * sp.x, Y0 = ar.top + ar.height * sp.y, X1 = X0 + ar.width * sp.w, Y1 = Y0 + ar.height * sp.hh;
+    const bpos = v ? ar.left + ar.width * (sp.x + sp.at * sp.w) : ar.top + ar.height * (sp.y + sp.at * sp.hh);
+    const inside = r => r.left >= X0 - 1 && r.right <= X1 + 1 && r.top >= Y0 - 1 && r.bottom <= Y1 + 1;
+    const lo = r => (v ? r.left : r.top), hi = r => (v ? r.right : r.bottom);
+    const btns = box => [...box.querySelectorAll('.ytl-item')].filter(e => !e.hidden && e.offsetParent).map(e => e.getBoundingClientRect());
+    // gap from the border to the nearest button edge on each side
+    let offA = null, offB = null;
+    for (const id in G) {
+      const b = G[id].box; if (b.hidden) continue;
+      const r = b.getBoundingClientRect(); if (!inside(r)) continue;
+      for (const q of btns(b)) {
+        if (Math.abs(hi(r) - bpos) < 3) offA = Math.min(offA ?? 1e9, bpos - hi(q));
+        if (Math.abs(lo(r) - bpos) < 3) offB = Math.min(offB ?? 1e9, lo(q) - bpos);
+      }
+    }
+    const out = [];
+    for (const id in G) {
+      const b = G[id].box; if (b.hidden) continue;
+      const r = b.getBoundingClientRect(); if (inside(r)) continue;
+      out.push(lo(r), hi(r));                       // other borders
+      for (const q of btns(b)) for (const e of [lo(q), hi(q)]) { if (offA != null) out.push(e + offA); if (offB != null) out.push(e - offB); }
+    }
+    return out;
+  }
   function splitter(sp) {
     const v = sp.dir === 'row';     // a row's border is a vertical line
     const el = h('div', { class: 'ytl-split ' + (v ? 'v' : 'h'), role: 'separator', 'aria-label': 'Drag to resize the groups on both sides' }, h('i'));
@@ -120,9 +149,15 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
       const before = sp.vis.slice(0, sp.vis.indexOf(sp.a)).reduce((s, i) => s + fr[i], 0) / tot;
       const len = v ? ar.width * sp.w : ar.height * sp.hh, start = v ? ar.left + ar.width * sp.x : ar.top + ar.height * sp.y;
       let moved = false;
+      const magnets = lineUpTargets(sp, v, ar);
       const mv = ev => {
-        let p = ((v ? ev.clientX : ev.clientY) - start) / len;     // 0..1 along this split
-        p = Math.round(p / SNAP) * SNAP;
+        const px = v ? ev.clientX : ev.clientY;
+        // line up with button edges in other panels when close (Muz: no scrappy edges), otherwise 5% steps
+        let best = null;
+        for (const m of magnets) if (Math.abs(m - px) <= MAGNET && (best == null || Math.abs(m - px) < Math.abs(best - px))) best = m;
+        el.classList.toggle('lined', best != null);
+        let p = ((best != null ? best : px) - start) / len;     // 0..1 along this split
+        if (best == null) p = Math.round(p / SNAP) * SNAP;
         let a = (p - before) * tot;                                  // new share for the first group
         a = Math.max(MIN * tot, Math.min(pair - MIN * tot, a));
         if (Math.abs(a - fr[sp.a]) < 1e-9) return;
@@ -138,7 +173,7 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
         if (me) { if (v) el.style.left = pct(me.x + me.at * me.w); else el.style.top = pct(me.y + me.at * me.hh); }
         requestAnimationFrame(fitAll);
       };
-      const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) place(); };
+      const up = () => { el.classList.remove('lined'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) place(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
     return el;
@@ -148,7 +183,7 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
   // labels that change while playing: size for their longest text
   const MINCH = { time: 11, play: 5, auto: 8, title: 12 };
   // fixed layouts: text width to plan for (two-line buttons), and text height as a share of the cell
-  const CHARS = { fine: 10, auto: 5, clear: 2 };
+  const CHARS = { fine: 11, auto: 5, clear: 2 };
   const TALL = { pos: 0.55, title: 0.55, fine: 0.3, auto: 0.36 };
   // Grow: pick the column count that gives the most comfortable button shape, then scale the text.
   function fit(x) {
