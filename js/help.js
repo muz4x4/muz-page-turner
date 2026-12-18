@@ -34,7 +34,8 @@ export const HELP = [
     '“Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.',
   ] },
   { title: 'Setlists', items: [
-    'Setlists › “+ New setlist”, then tap the name to change it.',
+    'Picking a set: the row of big tiles at the top shows your 5 most-used sets in this gig (the open one has a thick amber outline), each with its song count and a red ▶ tag if it has YouTube songs. The blue “All sets…” tile opens every set in the gig as tiles, with a search box (✕ clears it) and sorting by A–Z, Newest or Most used. Tap any tile to open that set. The Play button uses the same tiles.',
+    'New set: “All sets…” › “+ New set”, then tap the name box to change it.',
     'Add songs with + in the library list, or drag them in by the dots.',
     'Make the Library wider or narrower: drag the amber bar between the set and the Library (landscape, or a wide screen). It is remembered for portrait and landscape separately. Double tap the bar to go back to normal.',
     'Drag a song by its dots to reorder the set. ✕ removes a song from the set (it stays in the library). In portrait the YouTube button in a set shows just the red icon.',

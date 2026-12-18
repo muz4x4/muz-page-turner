@@ -6,6 +6,7 @@ import { gigBar, gigLabel } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount, BANNER_COLORS } from './annot.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
+import { setTilesRow, noteUse } from './setpicker.js';
 import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './transpose.js';
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
@@ -17,7 +18,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.24.1';
+export const APP_VERSION = '1.25.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -86,7 +87,7 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => play(setlistSongs(sl), sl.name, start), onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
@@ -103,15 +104,12 @@ function choosePlay() {
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
       gigBar(() => { close(); refreshRunSheet(); render(); choosePlay(); }));
-    const list = h('div', { class: 'list' });
-    for (const sl of state.setlists) {
-      const n = setlistSongs(sl).length;
-      list.append(h('button', { class: 'pick-row', disabled: !n, onclick: () => { close(); play(setlistSongs(sl), sl.name); } },
-        icon('play'), h('b', null, sl.name), h('span', { class: 'chip' }, `${n} songs`)));
-    }
-    list.append(h('button', { class: 'pick-row', disabled: !state.songs.length, onclick: () => { close(); play(state.songs.map(s => s.id), 'All songs'); } },
-      icon('play'), h('b', null, 'Whole library (A–Z)'), h('span', { class: 'chip' }, `${state.songs.length} songs`)));
-    box.append(h('p', { class: 'hint' }, 'Pick a setlist. In Play: pedal, tap (left third = back, rest = next) or swipe.'), list);
+    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } close(); noteUse(sl.id); play(setlistSongs(sl), sl.name); };
+    const cur = localStorage.getItem('mpt.currentSetlist');
+    box.append(h('p', { class: 'hint' }, 'Tap a set to play it. Your 5 most-used sets are here; “All sets…” shows every set. In Play: pedal, tap (left third = back, rest = next) or swipe.'),
+      state.setlists.length ? setTilesRow({ sets: state.setlists, currentId: cur, onPick: go, title: 'Play which set?' }) : h('p', null, 'This gig has no sets yet.'),
+      h('button', { class: 'pick-row', disabled: !state.songs.length, onclick: () => { close(); play(state.songs.map(s => s.id), 'All songs'); } },
+        icon('play'), h('b', null, 'Whole library (A–Z)'), h('span', { class: 'chip' }, `${state.songs.length} songs`)));
   });
 }
 

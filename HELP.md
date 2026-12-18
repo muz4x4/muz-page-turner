@@ -40,13 +40,14 @@ The same help is in the app: tap **Help** at the bottom right.
 
 ## Setlists
 
-1. Setlists › “+ New setlist”, then tap the name to change it.
-2. Add songs with + in the library list, or drag them in by the dots.
-3. Make the Library wider or narrower: drag the amber bar between the set and the Library (landscape, or a wide screen). It is remembered for portrait and landscape separately. Double tap the bar to go back to normal.
-4. Drag a song by its dots to reorder the set. ✕ removes a song from the set (it stays in the library). In portrait the YouTube button in a set shows just the red icon.
-5. Tap a song in the set to play from that song onwards. “Play setlist” starts at the top.
-6. Copy or move a set to another gig: open the set, then tap “Copy to gig…” or “Move to gig…” under it and tap the gig. A copy is separate from the original (changing one set doesn’t change the other); copying to this gig makes a duplicate. If the gig already has a set with that name, the new one is called e.g. “Set 1 (2)”. Moving a set out of Basic Set asks first, because new gigs are copied from Basic Set. Tap “Go to gig” on the message to jump there.
-7. Combine two sets: open the set whose songs you want to add, tap “Merge into…”, then tap the set to add them to (in this gig or another). The songs go on the end, in order; songs already in that set are skipped. “Delete … after merging” is ticked, so the first set goes away; untick it to keep both. Changed your mind? Tap Undo on the message at the bottom (about 20 seconds) and both sets go back exactly as they were.
+1. Picking a set: the row of big tiles at the top shows your 5 most-used sets in this gig (the open one has a thick amber outline), each with its song count and a red ▶ tag if it has YouTube songs. The blue “All sets…” tile opens every set in the gig as tiles, with a search box (✕ clears it) and sorting by A–Z, Newest or Most used. Tap any tile to open that set. The Play button uses the same tiles.
+2. New set: “All sets…” › “+ New set”, then tap the name box to change it.
+3. Add songs with + in the library list, or drag them in by the dots.
+4. Make the Library wider or narrower: drag the amber bar between the set and the Library (landscape, or a wide screen). It is remembered for portrait and landscape separately. Double tap the bar to go back to normal.
+5. Drag a song by its dots to reorder the set. ✕ removes a song from the set (it stays in the library). In portrait the YouTube button in a set shows just the red icon.
+6. Tap a song in the set to play from that song onwards. “Play setlist” starts at the top.
+7. Copy or move a set to another gig: open the set, then tap “Copy to gig…” or “Move to gig…” under it and tap the gig. A copy is separate from the original (changing one set doesn’t change the other); copying to this gig makes a duplicate. If the gig already has a set with that name, the new one is called e.g. “Set 1 (2)”. Moving a set out of Basic Set asks first, because new gigs are copied from Basic Set. Tap “Go to gig” on the message to jump there.
+8. Combine two sets: open the set whose songs you want to add, tap “Merge into…”, then tap the set to add them to (in this gig or another). The songs go on the end, in order; songs already in that set are skipped. “Delete … after merging” is ticked, so the first set goes away; untick it to keep both. Changed your mind? Tap Undo on the message at the bottom (about 20 seconds) and both sets go back exactly as they were.
 
 ## Play
 

@@ -3,6 +3,7 @@ import { ytButton } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
+import { setTilesRow, noteUse } from './setpicker.js';
 import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
@@ -13,15 +14,13 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const sl = state.setlists.find(s => s.id === currentId);
   const rerender = () => renderSetlists(container, { onPlay, onPlaySong, onGigChange });
 
-  const tabs = h('div', { class: 'setlist-tabs' },
-    ...state.setlists.map(s => h('button', { class: 'setlist-tab' + (s.id === currentId ? ' on' : ''),
-      onclick: () => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); rerender(); } },
-      h('b', null, s.name), h('small', null, `${s.songIds.length} song${s.songIds.length === 1 ? '' : 's'}`))),
-    h('button', { class: 'setlist-tab new', onclick: async () => {
-      const s = await newSetlist(`Set ${state.setlists.length + 1}`);
-      currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); rerender();
-      setTimeout(() => { const i = container.querySelector('.sl-name'); if (i) { i.focus(); i.select(); } }, 50);
-    } }, '+ New setlist'));
+  const newSet = async () => {
+    const s = await newSetlist(`Set ${state.setlists.length + 1}`);
+    currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender();
+    setTimeout(() => { const i = container.querySelector('.sl-name'); if (i) { i.focus(); i.select(); } }, 50);
+  };
+  const tabs = setTilesRow({ sets: state.setlists, currentId, title: 'All sets in this gig', onNew: newSet,
+    onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender(); } });
 
   const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
 

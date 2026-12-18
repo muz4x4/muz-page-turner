@@ -32,6 +32,7 @@ Full help: [HELP.md](HELP.md) (also in the app under **Help**).
 - **Song filters**: All / Sheets / YouTube only / Sheets + YouTube / Sheets, no YouTube chips with counts in the Library and Setlists lists.
 - **Library tools**: playlist tick list before import, adjustable name column width (remembered per orientation), Select mode to delete several songs.
 - **Copy, move or merge sets**: "Copy to gig…", "Move to gig…" and "Merge into…" (with Undo) under each set.
+- **Set picker tiles**: 5 most-used sets always visible, "All sets…" grid with search and sort (Setlists and Play).
 - **YouTube player**: per-song "Set start" mark, Previous / Next song buttons (Play and floating window), resizable song list beside the video.
 - **Key and transpose**: the key is guessed from the chords (chord lines, bar lines, strum lines, inline [A] chords) and can be transposed; new chord names are painted over the originals.
 - **Pedal**: the BlueTurn is a Bluetooth keyboard. Pedal keys are caught before anything else, so they turn the page even while a text box is selected. Default keys: Right / Down / Page Down / Space = next, Left / Up / Page Up = back. **Learn key** sets any other key.
