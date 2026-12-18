@@ -7,7 +7,7 @@ let topZ = 150;
 export const nextZ = () => ++topZ;
 const orient = () => (innerWidth > innerHeight ? 'landscape' : 'portrait');
 
-export function createFloatWin({ key, defaults, title = '', buttons = [], onClose, onResize, className = '' }) {
+export function createFloatWin({ key, defaults, title = '', buttons = [], onClose, onResize, className = '', keepOnClose = false }) {
   const LS = 'mpt.win.' + key;
   const loadGeo = () => {
     let all = {};
@@ -74,13 +74,16 @@ export function createFloatWin({ key, defaults, title = '', buttons = [], onClos
   window.addEventListener('resize', onWin);
   window.addEventListener('orientationchange', onWin);
 
+  // keepOnClose: just hide the window, so what is inside (like a video player) stays ready for next time.
   function close() {
-    if (!el.isConnected) return;
+    if (!el.isConnected || el.hidden) return;
     save();
+    if (keepOnClose) { el.hidden = true; onClose && onClose(); return; }
     window.removeEventListener('resize', onWin);
     window.removeEventListener('orientationchange', onWin);
     el.remove();
     onClose && onClose();
   }
-  return { el, body, close, front, setTitle: t => { titleEl.textContent = t; } };
+  const show = () => { el.hidden = false; apply(); front(); };
+  return { el, body, close, front, show, isShown: () => el.isConnected && !el.hidden, setTitle: t => { titleEl.textContent = t; } };
 }

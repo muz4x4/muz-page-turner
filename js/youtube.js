@@ -106,7 +106,7 @@ export function loadApi() {
 
 // ---------- the player window ----------
 let cur = null; // { win, song, player, ready, timer }
-export const isVideoOpen = () => !!cur;
+export const isVideoOpen = () => !!cur && cur.win.isShown();
 
 const RATES = [0.25, 0.5, 0.75, 1];
 
@@ -151,8 +151,11 @@ export function openVideo(song, list) {
   if (!song || !song.youtube) return;
   const songs = (list || []).filter(x => x && x.youtube);
   if (cur) {
-    cur.list = songs.length > 1 ? songs : (songs.length ? songs : cur.list);
-    if (cur.song.id === song.id) { cur.win.front(); cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
+    // The player is kept between opens, so this tap can start it straight away (iPad allows play from a tap).
+    const wasHidden = !cur.win.isShown();
+    cur.list = songs.length > 1 ? songs : (songs.length ? songs : wasHidden ? [] : cur.list);
+    if (wasHidden) cur.win.show();
+    if (cur.song.id === song.id) { cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
     cur.go(song, true, true);
     return;
   }
@@ -160,7 +163,8 @@ export function openVideo(song, list) {
   const win = createFloatWin({
     key: 'youtube', title: song.name, className: 'yt-win', buttons: [linkBtn],
     defaults: { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } },
-    onClose: () => { remember(); if (cur) { clearInterval(cur.timer); try { cur.player && cur.player.destroy(); } catch {} } cur = null; window.removeEventListener('blur', keepKeys); },
+    keepOnClose: true,
+    onClose: () => { remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
   });
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {

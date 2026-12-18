@@ -69,7 +69,7 @@ export const HELP = [
   ] },
   { title: 'YouTube video for a song', items: [
     'Each song can have one YouTube link. A song without one shows a dashed “+ YouTube” button (Library or a setlist): tap it, and in YouTube tap Share › Copy link, then paste it. With a link the button turns red and says “YouTube”.',
-    'With a link set, the button opens the video in a floating window and it starts playing straight away (if the iPad holds it back the first time, tap Play or the video once). Move it by the title bar and resize it by the amber corner, like the Run Sheet.',
+    'With a link set, the button opens the video in a floating window and starts it playing. iPad rule: the very first video after opening the app may need one tap on Play. After that the player is kept ready (Close just hides and pauses it), so every YouTube button you tap starts playing straight away. Move it by the title bar and resize it by the amber corner, like the Run Sheet.',
     'Buttons: Play/Pause, ⏮ Start (back to your start mark, or the beginning), back 10, 5, 3, 2 or 1 seconds, and Speed (− and + in small steps, or 0.25×, 0.5×, 0.75×, 1×). The speed is remembered for each song.',
     'Set start: play the video to where the song begins, then tap “⚑ Set start”. That song now always opens at that point, and shows e.g. “Start 0:45”. “⏮ Start” goes back to your mark and “⏮ 0:00” to the very beginning of the video. Tap ✕ on the mark to clear it. A pasted link with a time in it (like …&t=45 or ?t=1m5s) sets the start for you. Marks are kept in backups and band shares. The same buttons are in Play for YouTube-only songs.',
     'Without a start mark, close the window and open it again and the video carries on from where you left off.',
@@ -115,7 +115,8 @@ export const HELP = [
     'While the pedal is connected, iPadOS may hide the on-screen keyboard. Tap the keyboard button at the bottom right of the screen to type.',
   ] },
   { title: 'Backup and restore', items: [
-    'Cloud button at the top: backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.',
+    'Cloud button at the top: asks “Back up to your Drive now?” (so a stray tap never starts one), then backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.',
+    'A backup only ever starts when you tap for it. If Google asks you to sign in again first, you come back to a “Back up now” button rather than the backup starting on its own.',
     'Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.',
     'To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.',
     'Share with band: Settings › “Share with band…”. Tick the gigs to send (Practice gigs start unticked). The file holds only those gigs, their sets, the songs in them (PDF, banner, key, YouTube link, drawings) and their Run Sheets. YouTube-only songs are left out unless you tick “Include YouTube-only songs”. Tick “Leave out my drawings and text boxes” to keep those private. Send the file by AirDrop, Messages or email.',

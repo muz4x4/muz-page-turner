@@ -56,7 +56,7 @@ export function signIn(pendingAction) {
   if (!isConfigured()) throw new Error('Google is not set up yet');
   const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
   localStorage.setItem(LS.state, state);
-  localStorage.setItem(LS.pending, pendingAction || '');
+  localStorage.setItem(LS.pending, JSON.stringify({ a: pendingAction || '', at: Date.now() }));
   const p = new URLSearchParams({
     client_id: getClientId(),
     redirect_uri: redirectUri(),
@@ -82,7 +82,9 @@ export function handleRedirect() {
     accessToken: h.get('access_token'),
     expiresAt: Date.now() + (parseInt(h.get('expires_in'), 10) || 3600) * 1000,
   }));
-  const pending = localStorage.getItem(LS.pending) || '';
+  // The action you were doing before Google sign-in; ignored if that sign-in was started long ago.
+  let pending = '';
+  try { const p = JSON.parse(localStorage.getItem(LS.pending) || '{}'); if (p && p.a && Date.now() - p.at < 15 * 60 * 1000) pending = p.a; } catch {}
   localStorage.removeItem(LS.pending);
   return { pending };
 }

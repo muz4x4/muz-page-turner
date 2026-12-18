@@ -17,7 +17,7 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP } from './help.js';
 
-export const APP_VERSION = '1.24.0';
+export const APP_VERSION = '1.24.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -55,7 +55,11 @@ let pedalSeenAt = 0;
 // ---------------- header ----------------
 const pedalPill = document.getElementById('pedalPill');
 pedalPill.addEventListener('click', openPedalSetup);
-document.getElementById('backupBtn').addEventListener('click', () => backupNow());
+// The cloud button asks first, so a stray tap never starts a backup.
+document.getElementById('backupBtn').addEventListener('click', async () => {
+  const last = localStorage.getItem('mpt.lastBackup');
+  if (await confirmBox('Back up to your Drive now?', (last ? `Last backup: ${new Date(last).toLocaleString('en-AU')}. ` : 'No Drive backup yet. ') + 'This saves all songs, notes, sets and gigs to the Muz Page Turner folder in your Google Drive.', 'Back up now')) backupNow();
+});
 document.getElementById('playBtn').addEventListener('click', choosePlay);
 const runSheetBtn = document.getElementById('runSheetBtn');
 runSheetBtn.addEventListener('click', () => toggleRunSheet());
@@ -865,13 +869,13 @@ async function start() {
   const r = drive.handleRedirect();
   await loadAll();
   if (r && r.error) toast('Google sign-in: ' + r.error);
-  if (r && r.pending === 'backup') { go('library'); backupNow(); }
+  if (r && r.pending === 'backup') { go('library'); setTimeout(() => toast('Google Drive connected. Your backup has not started yet.', { label: 'Back up now', ms: 30000, fn: () => backupNow() }), 300); }
   else if (r && r.pending === 'restore') { go('settings'); restoreFromDrive(); }
   else if (r && r.pending === 'import') go('import');
   else if (r && r.pending === 'settings') go('settings');
   else if (r && r.pending === 'runsheet') { go('library'); openRunSheet(); chooseRunSheet(); }
   else go('library');
-  if (r && !r.error) toast('Google Drive connected');
+  if (r && !r.error && r.pending !== 'backup') toast('Google Drive connected');
   setTimeout(findKeys, 1500);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
