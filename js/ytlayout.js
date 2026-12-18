@@ -15,12 +15,13 @@ const SNAP = 0.05, MIN = 0.1;
 // The tree: { dir: 'row'|'col', kids: [node | groupId] }. Fractions live separately in L.fr[path].
 export const DEFAULT_TREE = {
   dir: 'col', kids: [
-    { dir: 'row', kids: [{ dir: 'col', kids: ['A', 'T'] }, { dir: 'col', kids: ['B', 'C'] }] },
+    'N',
+    { dir: 'row', kids: [{ dir: 'col', kids: ['A', 'T'] }, { dir: 'col', kids: [{ dir: 'row', kids: ['B', 'X'] }, 'C'] }] },
     { dir: 'row', kids: ['D', 'E'] },
   ],
 };
-const TREE_V = 2;   // bump when the tree changes: saved border positions from an older tree are dropped
-const DEFAULT_FR = { '': [0.64, 0.36], '0': [0.4, 0.6], '0.0': [0.75, 0.25], '0.1': [0.5, 0.5], '1': [0.45, 0.55] };
+const TREE_V = 3;   // bump when the tree changes: saved border positions from an older tree are dropped
+const DEFAULT_FR = { '': [0.12, 0.53, 0.35], '1': [0.4, 0.6], '1.0': [0.75, 0.25], '1.1': [0.5, 0.5], '1.1.0': [0.72, 0.28], '2': [0.45, 0.55] };
 
 // groups: [{ id, name, items: [{ id, el, big? }] }]; sizes: { p, l } = default share of the player for the buttons
 export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractions = DEFAULT_FR }) {
@@ -145,7 +146,10 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
 
   // ---------- fitting buttons into a group ----------
   // labels that change while playing: size for their longest text
-  const MINCH = { time: 11, play: 5, auto: 14 };
+  const MINCH = { time: 11, play: 5, auto: 8, title: 12 };
+  // fixed layouts: text width to plan for (two-line buttons), and text height as a share of the cell
+  const CHARS = { fine: 10, auto: 5, clear: 2 };
+  const TALL = { pos: 0.55, title: 0.55, fine: 0.3, auto: 0.36 };
   // Grow: pick the column count that gives the most comfortable button shape, then scale the text.
   function fit(x) {
     const s = L.groups[x.g.id];
@@ -154,11 +158,35 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
     x.inner.style.gridTemplateColumns = x.inner.style.gridTemplateRows = '';
     items.forEach(it => { it.el.style.gridRow = it.el.style.gridColumn = ''; it.el.style.fontSize = ''; });
     if (s.mode === 'spread' || !items.length || !W || !H) return;
+    // a group can fix where its buttons go (one line of steps, speed rows): { cols, rows, at: { id: [col, row, colSpan, rowSpan] } }
+    const fixed = x.g.layout && x.g.layout(items.map(it => it.id));
+    if (fixed) {
+      x.inner.style.gridTemplateColumns = typeof fixed.cols === 'string' ? fixed.cols : `repeat(${fixed.cols}, minmax(0, 1fr))`;
+      x.inner.style.gridTemplateRows = `repeat(${fixed.rows}, minmax(0, 1fr))`;
+      const nc = typeof fixed.cols === 'number' ? fixed.cols : 1, cw1 = W / nc, ch1 = H / fixed.rows;
+      items.forEach(it => {
+        const a = fixed.at[it.id] || [1, 1, 1, 1];
+        it.el.style.gridColumn = `${a[0]} / span ${a[2]}`; it.el.style.gridRow = `${a[1]} / span ${a[3]}`;
+        const cw = (fixed.w && fixed.w[it.id]) || cw1 * a[2], ch = ch1 * a[3];
+        const chars = CHARS[it.id] || Math.max(MINCH[it.id] || 2, (it.el.textContent || '').trim().length + (it.el.querySelector('.yt-g') ? 2 : 0));
+        const k = TALL[it.id] || (it.big ? 0.45 : 0.36);
+        const want = Math.min(it.big ? 44 : 34, Math.max(11, Math.min(TALL[it.id] ? ch * k : ch1 * 0.4, ch * k)));
+        it.el.style.fontSize = Math.max(10, Math.round(Math.min(want, (cw - 14) / (chars * 0.6)))) + 'px';
+      });
+      shrink(items);
+      // buttons of a kind share one text size so a row looks even
+      for (const ids of fixed.same || []) {
+        const els = items.filter(it => ids.includes(it.id)).map(it => it.el);
+        const m = Math.min(...els.map(e => parseFloat(e.style.fontSize)));
+        els.forEach(e => { e.style.fontSize = m + 'px'; });
+      }
+      return;
+    }
     const cells = items.reduce((n, it) => n + (it.big ? 2 : 1), 0);
     let best = null;
     for (let c = 1; c <= cells; c++) {
       const r = Math.ceil(cells / c), cw = W / c, ch = H / r;
-      const score = Math.abs(Math.log((cw / ch) / 2.2)) + (r * c - cells) * 0.15;
+      const score = Math.abs(Math.log((cw / ch) / 2.2)) + (r * c - cells) * 0.7;
       if (!best || score < best.score) best = { c, r, cw, ch, score };
     }
     x.inner.style.gridTemplateColumns = `repeat(${best.c}, minmax(0, 1fr))`;
@@ -173,7 +201,10 @@ export function controlLayout({ key, groups, sizes, tree = DEFAULT_TREE, fractio
       const want = it.big ? Math.min(fs * 1.5, 44) : (it.id === 'time' ? Math.min(fs * 1.3, 40) : fs);
       it.el.style.fontSize = Math.max(it.id === 'time' ? 8 : 10, Math.round(Math.min(want, byWidth))) + 'px';
     });
-    // small windows: shrink any text that still does not fit its button
+    shrink(items);
+  }
+  // small windows: shrink any text that still does not fit its button
+  function shrink(items) {
     items.forEach(it => {
       let f = parseFloat(it.el.style.fontSize);
       while (f > 7 && (it.el.scrollWidth > it.el.clientWidth + 1 || it.el.scrollHeight > it.el.clientHeight + 1)) it.el.style.fontSize = --f + 'px';

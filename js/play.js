@@ -29,8 +29,8 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit } = {}) {
   P.pgEl = h('span', { class: 'pg' });
   P.nextEl = h('span', { class: 'next-up' });
   P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
-  const zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, 'Tap zones');
-  const btnsBtn = h('button', { class: 'btn', onclick: () => {
+  const zonesBtn = P.zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, 'Tap zones');
+  const btnsBtn = P.btnsBtn = h('button', { class: 'btn', onclick: () => {
     const hide = localStorage.getItem('mpt.hideButtons') !== '1';
     localStorage.setItem('mpt.hideButtons', hide ? '1' : '0');
     root.classList.toggle('no-btns', hide);
@@ -211,7 +211,7 @@ function showVideoSong(autoplay) {
       h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, s.name), isVideoSong(s) ? h('span', { class: 'yt-dot' }, '▶') : null)));
   const curEl = P.vidList.querySelector('.cur');
   if (curEl) curEl.scrollIntoView({ block: 'nearest' });
-  P.vid.load(song, autoplay);
+  P.vid.load(song, autoplay, { i: P.si, n: P.songs.length });
   if (P.canvas) P.canvas.hidden = true;
   P.prevInd.hidden = P.nextInd.hidden = P.songTag.hidden = true;
   P.root.classList.add('video-mode');
@@ -297,6 +297,7 @@ function updateBar(L) {
   if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;
   P.ytBtn.hidden = !song.youtube || isVideoSong(song);
+  P.zonesBtn.hidden = P.btnsBtn.hidden = isVideoSong(song);   // page-turn helpers only for sheet music
   const lastView = !L || (P.pi === song.pageCount - 1 && P.hi === nStops - 1);
   const nextSong = P.songs[P.si + 1];
   P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
