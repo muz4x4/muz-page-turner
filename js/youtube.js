@@ -1,7 +1,7 @@
 // One YouTube link per song, played in a floating window with big practice buttons:
 // play/pause, back 1/2/3/5/10 seconds and playback speed. Needs internet (YouTube streams it).
 import { h, icon, toast, modal } from './ui.js';
-import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong } from './store.js';
+import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetlist } from './store.js';
 import { createFloatWin } from './floatwin.js';
 
 // Accepts a full YouTube link (watch, youtu.be, shorts, embed, live, music) or a bare 11-character id.
@@ -443,38 +443,73 @@ export async function playlistTitle(listId) {
   return null;
 }
 
-// "Add from YouTube": a video link adds one song; a playlist link adds every video and a new set.
-export function addFromYouTube(onChanged) {
+// Every video link in a block of pasted text (one per line, or separated by spaces), in order, no repeats.
+export function videoLinks(text) {
+  const out = [], seen = new Set();
+  for (const tok of (text || '').split(/\s+/)) {
+    const id = tok && ytId(tok);
+    if (id && !seen.has(id)) { seen.add(id); out.push({ id, t: ytTime(tok) }); }
+  }
+  return out;
+}
+
+// "Add from YouTube": a video link adds one song; several links add several (after a tick list);
+// a playlist link adds every video and a new set. With toSet, the songs also go on the end of that set.
+export function addFromYouTube(onChanged, toSet) {
   modal((box, close) => {
-    const input = h('input', { class: 'text-input', type: 'url', placeholder: 'Paste a YouTube video or playlist link', 'aria-label': 'YouTube link' });
+    const input = h('textarea', { class: 'text-input yt-links', rows: 3, placeholder: 'Paste one or more YouTube links (one per line), or a playlist link', 'aria-label': 'YouTube links' });
     const status = h('p', { class: 'hint' });
     const err = h('p', { class: 'status-err', hidden: true });
     const addBtn = h('button', { class: 'btn primary', onclick: () => go() }, 'Add');
     const listBtn = h('button', { class: 'btn', hidden: true, onclick: () => go('list') }, 'Import whole playlist');
     const oneBtn = h('button', { class: 'btn', hidden: true, onclick: () => go('one') }, 'Just this video');
     const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
-      try { input.value = (await navigator.clipboard.readText()).trim(); input.dispatchEvent(new Event('input')); } catch { toast('Tap and hold in the box, then Paste'); }
+      try { const c = (await navigator.clipboard.readText()).trim(); input.value = (input.value.trim() ? input.value.trim() + '\n' : '') + c; input.dispatchEvent(new Event('input')); } catch { toast('Tap and hold in the box, then Paste'); }
     } }, 'Paste') : null;
     const showErr = m => { err.hidden = false; err.textContent = m; status.textContent = ''; addBtn.disabled = false; };
     input.addEventListener('input', () => {
-      const both = !!(playlistId(input.value) && ytId(input.value));
+      const many = videoLinks(input.value).length > 1;
+      const both = !many && !!(playlistId(input.value) && ytId(input.value.trim()));
       listBtn.hidden = oneBtn.hidden = !both; addBtn.hidden = both; err.hidden = true;
     });
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    // Songs go on the end of the set (once each).
+    const intoSet = async songs => {
+      if (!toSet) return 0;
+      const add = songs.map(x => x.id).filter(id => !toSet.songIds.includes(id));
+      toSet.songIds.push(...add); await saveSetlist(toSet); return add.length;
+    };
     async function go(which) {
       err.hidden = true;
-      const list = playlistId(input.value), vid = ytId(input.value);
+      const links = videoLinks(input.value);
+      const list = links.length > 1 ? null : playlistId(input.value), vid = links.length ? links[0].id : null;
       if (!list && !vid) return showErr('That doesn’t look like a YouTube link. In YouTube tap Share › Copy link, then paste it here.');
       addBtn.disabled = listBtn.disabled = oneBtn.disabled = true;
       if (list && which !== 'one') return importPlaylist(list);
+      if (links.length > 1) return importMany(links);
       status.textContent = 'Reading the video title…';
       const have = state.songs.find(x => isVideoSong(x) && x.youtube === vid);
-      if (have) { close(); toast(`Already in your library: ${have.name}`); return; }
-      const title = await videoTitle(vid);
-      const song = await addYouTubeSong(title || 'YouTube video', vid);
-      const t0 = ytTime(input.value);
-      if (t0) { song.ytStart = t0; await saveSong(song); }
-      close(); toast(`Added ${song.name}` + (title ? '' : ' (tap the pencil to name it)')); onChanged && onChanged();
+      if (have && !toSet) { close(); toast(`Already in your library: ${have.name}`); return; }
+      let song = have, title = null;
+      if (!song) {
+        title = await videoTitle(vid);
+        song = await addYouTubeSong(title || 'YouTube video', vid);
+        if (links[0].t) { song.ytStart = links[0].t; await saveSong(song); }
+      }
+      const n = await intoSet([song]);
+      close();
+      toast(toSet ? (have ? `${song.name} was already in your library` : `Added ${song.name}`) + (n ? ` and put it in “${toSet.name}”` : ` (already in “${toSet.name}”)`)
+        : `Added ${song.name}` + (title ? '' : ' (tap the pencil to name it)'));
+      onChanged && onChanged();
+    }
+    // Several video links: read every title, then the same tick list as a playlist.
+    async function importMany(links) {
+      const items = links.map(l => ({ id: l.id, t: l.t, have: state.songs.find(x => isVideoSong(x) && x.youtube === l.id), title: null }));
+      let n = 0, next = 0;
+      const show = () => { status.textContent = `Found ${items.length} videos. Reading titles ${n}/${items.length}…`; };
+      show();
+      const worker = async () => { while (next < items.length) { const it = items[next++]; it.title = it.have ? it.have.name : await videoTitle(it.id); n++; show(); } };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      reviewList(null, items, null);
     }
     async function importPlaylist(list) {
       status.textContent = 'Reading the playlist…';
@@ -498,6 +533,7 @@ export function addFromYouTube(onChanged) {
       reviewList(list, items, plTitle);
     }
     function reviewList(list, items, plTitle) {
+      const makeSet = !!list && !toSet;    // a playlist with no set picked becomes a new set
       const setName = h('input', { class: 'text-input', value: plTitle || ('YouTube playlist ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })), 'aria-label': 'Name of the new set' });
       const count = h('span', { class: 'yr-count' });
       const addSel = h('button', { class: 'btn primary', onclick: () => commit() });
@@ -512,18 +548,22 @@ export function addFromYouTube(onChanged) {
       function upd() {
         const c = items.filter(it => it.cb.checked).length;
         count.textContent = `${c} of ${items.length} ticked`;
-        addSel.textContent = c ? `Add ${c} song${c === 1 ? '' : 's'} and make the set` : 'Tick at least one';
+        const what = `${c} song${c === 1 ? '' : 's'}`;
+        addSel.textContent = !c ? 'Tick at least one' : makeSet ? `Add ${what} and make the set` : toSet ? `Add ${what} to “${toSet.name}”` : `Add ${what} to the library`;
         addSel.disabled = !c;
       }
       const all = v => { items.forEach(it => { it.cb.checked = v; }); upd(); };
       box.replaceChildren(
         h('div', { class: 'modal-head' }, h('h2', null, 'Pick the videos to add'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
-        h('div', { class: 'yr-pl' }, h('b', null, plTitle || 'Playlist'), h('span', null, ` · ${items.length} video${items.length === 1 ? '' : 's'} · ID ${list}`)),
-        h('p', { class: 'hint' }, 'Check this is the playlist you meant. Untick any you don’t want. Nothing is added until you tap Add. The ticked videos become songs and a new set in this gig, in playlist order.'),
+        list ? h('div', { class: 'yr-pl' }, h('b', null, plTitle || 'Playlist'), h('span', null, ` · ${items.length} video${items.length === 1 ? '' : 's'} · ID ${list}`)) : null,
+        h('p', { class: 'hint' }, (list ? 'Check this is the playlist you meant. ' : '') + 'Untick any you don’t want. Nothing is added until you tap Add. ' +
+          (makeSet ? 'The ticked videos become songs and a new set in this gig, in playlist order.'
+            : toSet ? `The ticked videos go into your library and onto the end of “${toSet.name}”, in this order. Ones already in your library are not doubled.`
+            : 'The ticked videos go into your library. Ones already there are not doubled.')),
         h('div', { class: 'yr-bar' }, h('button', { class: 'btn small', onclick: () => all(true) }, 'Select all'),
           h('button', { class: 'btn small', onclick: () => all(false) }, 'Select none'), count),
         h('div', { class: 'yr-list' }, ...rows),
-        h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName),
+        makeSet ? h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName) : null,
         h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, addSel));
       upd();
       async function commit() {
@@ -531,16 +571,27 @@ export function addFromYouTube(onChanged) {
         const songs = [];
         for (const [k, it] of items.entries()) {
           if (!it.cb.checked) continue;
-          songs.push(it.have || await addYouTubeSong(it.title || `YouTube video ${k + 1}`, it.id));
+          let sg = it.have;
+          if (!sg) { sg = await addYouTubeSong(it.title || `YouTube video ${k + 1}`, it.id); if (it.t) { sg.ytStart = it.t; await saveSong(sg); } }
+          songs.push(sg);
         }
-        const name = setName.value.trim() || 'YouTube playlist';
-        await newSetlistWith(name, songs.map(x => x.id));
         state.songs.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
-        close(); toast(`Added ${songs.length} song${songs.length === 1 ? '' : 's'} in the new set “${name}”`); onChanged && onChanged();
+        const what = `${songs.length} song${songs.length === 1 ? '' : 's'}`;
+        if (makeSet) {
+          const name = setName.value.trim() || 'YouTube playlist';
+          await newSetlistWith(name, songs.map(x => x.id));
+          close(); toast(`Added ${what} in the new set “${name}”`);
+        } else {
+          const n = await intoSet(songs);
+          close(); toast(toSet ? `Added ${what} to “${toSet.name}”` + (n < songs.length ? ` (${songs.length - n} already there)` : '') : `Added ${what} to the library`);
+        }
+        onChanged && onChanged();
       }
     }
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add from YouTube'), h('button', { class: 'btn', onclick: close }, 'Close')),
-      h('p', { class: 'hint' }, 'For practice songs with no chord sheet. A video link adds one song. A playlist link adds every video in it and makes a new set in the current gig. In YouTube tap Share › Copy link. Playlists must be public or unlisted. Needs internet.'),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, toSet ? `Add YouTube to “${toSet.name}”` : 'Add from YouTube'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, (toSet ? `Adds to your library and to the end of “${toSet.name}”. ` : 'For practice songs with no chord sheet. ') +
+        'Paste one video link, or several (one per line) to tick which to add. ' + (toSet ? 'A playlist link adds the videos you tick. ' : 'A playlist link adds every video in it and makes a new set in the current gig. ') +
+        'In YouTube tap Share › Copy link. Playlists must be public or unlisted. Needs internet.'),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err, status,
       h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, oneBtn, listBtn, addBtn));
     setTimeout(() => input.focus(), 50);

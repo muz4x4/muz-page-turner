@@ -1,5 +1,5 @@
 // Setlists: pick a set, drag songs in from the library, reorder by drag or arrows.
-import { ytButton } from './youtube.js';
+import { ytButton, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter } from './songfilter.js';
@@ -49,7 +49,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     startDrag(handle, row, s.name, { from: 'set', idx });
     setList.append(row);
   });
-  setList.append(h('div', { class: 'dropzone' }, sl.songIds.length ? 'Drop songs here' : 'Drag songs here from the library, or tap +'));
+  setList.append(h('div', { class: 'dropzone' }, sl.songIds.length ? 'Drop songs here' : 'Drag songs here from the library, tap +, or “+ Add YouTube” below'));
 
 
   const left = h('div', { class: 'sl-col' },
@@ -58,6 +58,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     h('p', { class: 'hint' }, `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`),
     setList,
     h('div', { class: 'sl-actions' },
+      h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube'),
       h('button', { class: 'btn small', onclick: () => sendTo(false) }, 'Copy to gig…'),
       h('button', { class: 'btn small', onclick: () => sendTo(true) }, 'Move to gig…'),
       h('button', { class: 'btn small', onclick: () => mergeInto() }, 'Merge into…'),

@@ -615,3 +615,5 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .ft-step { min-height: 40px; font-weight: 700; }
 .ft-test { min-height: 44px; font-weight: 800; }
 @media (max-height: 520px) { .ft-track { height: 120px; } .yt-ft { gap: 4px; padding: 8px; } }
+/* v1.27.0: several YouTube links at once */
+textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px; line-height: 1.35; }
