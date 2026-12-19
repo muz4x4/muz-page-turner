@@ -835,9 +835,13 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .ytl-in > .yt-songpos, .ytl-in > .yt-songtitle { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 800; }
 .ytl-in > .yt-songpos { color: var(--amber); justify-content: flex-start; padding-left: 8px; }
 .ytl-in > .yt-songtitle { justify-content: center; text-align: center; }
-.ytl-in > .pv-auto { flex-direction: column; gap: .15em; }
-.pv-auto .yt-g-auto { width: 1.9em; height: 1.9em; }
-.pv-auto .yt-auto-l { font-size: .62em; }
+.ytl-in > .pv-auto { flex-direction: row; gap: .35em; }
+.pv-auto .yt-g-auto { width: 1.3em; height: 1.3em; }
+.pv-auto .yt-auto-l { font-size: .8em; }
+/* Start ⚑ / ⟲ Resume switch under Auto (v1.42.0) */
+.ytl-in > .btn.yt-from { gap: .35em; background: var(--panel2); color: var(--text); font-size: .85em; }
+.yt-from .yt-g-flag, .yt-from .yt-from-g { color: var(--amber); }
+.yt-from .yt-from-g { font-size: 1.25em; line-height: 1; font-weight: 800; }
 .ytl-in > .pv-auto:not(.on) { background: var(--panel2); color: var(--muted); }
 .ytl-in > .btn.yt-fine { padding: 0 2px !important; flex-direction: column; gap: 0; line-height: 1.1; border: 1.5px solid var(--amber); color: var(--amber); background: rgba(245,166,35,.14); }
 .ytl-in > .yt-fine .yt-mark-t { font-size: .8em; }
