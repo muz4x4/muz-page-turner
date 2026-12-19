@@ -1,3 +1,4 @@
+import { pauseTracking } from './backupstate.js';
 // One backup file holds everything: songs, original PDFs, stage notes, setlists, pedal keys.
 import { db } from './db.js';
 import { getKeymap, setKeymap } from './pedal.js';
@@ -28,6 +29,10 @@ export async function makeBackup() {
 
 // Replaces everything on this device with the backup's contents.
 export async function restoreBackup(text) {
+  pauseTracking(true);
+  try { return await restoreBackupInner(text); } finally { pauseTracking(false); }
+}
+async function restoreBackupInner(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That file is not a Muz Page Turner backup'); }
   if (!data || data.app !== 'muz-page-turner' || !Array.isArray(data.songs)) throw new Error('That file is not a Muz Page Turner backup');

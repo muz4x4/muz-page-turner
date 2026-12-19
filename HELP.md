@@ -2,6 +2,29 @@
 
 The same help is in the app: tap **Help** at the bottom right.
 
+Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press the pedal, play: the pages turn themselves, all the way through the set, with no internet needed.
+
+<img src="help/t-library.jpg" alt="Library" width="140"> <img src="help/t-setlists.jpg" alt="Setlists" width="140"> <img src="help/t-play.jpg" alt="Play" width="140"> <img src="help/t-youtube.jpg" alt="YouTube" width="140"> <img src="help/t-editsong.jpg" alt="Edit Song" width="140">
+
+### Why you’ll like it
+
+- Hands free on stage: the BlueTurn pedal turns pages and goes straight into the next song.
+- Never let down by Wi-Fi: songs, notes and sets live on your device.
+- Your notes, never in the way: banners sit above the music, and Pencil notes stay put.
+- Practise smarter: play any set as YouTube videos, slow them down and jump back.
+- Ready in minutes: pull songs straight from The Pints, which is never changed.
+
+### Main features
+
+1. Play mode: full screen, pedal, tap or swipe page turns, next-song warnings.
+2. Setlists and gigs: drag songs into sets; each gig has its own sets and Run Sheet.
+3. Import from The Pints: search, convert to PDF, add to your Library.
+4. Edit Song: stage-note banner, Apple Pencil drawing and text boxes.
+5. Change key: chords transposed right on the sheet.
+6. YouTube for every song: start marks, speed, skip back, auto-next, Sheets or YouTube play.
+7. Run Sheet: the gig’s running order in a floating window.
+8. Backup to your Google Drive with a traffic light that tells you when it’s due, and share setups with the band.
+
 ## Install and open
 
 1. Pictures in this Help show the real screens. Pink numbered boxes mark the buttons, and the list under each picture says what each number does.
@@ -152,7 +175,7 @@ The same help is in the app: tap **Help** at the bottom right.
 7. Fine-tune the start: tap “± Fine-tune popup” (under Set start) to open the Fine-tune popup; while it is open the button reads “✕ Close popup”. Move the popup by dragging its title (⠿ Fine-tune start); it opens in the same place next time (portrait and landscape are remembered separately). Drag the slider up (later) or down (earlier), up to 3 seconds either way, or tap ▲ / ▼ for 0.1-second steps. Each move jumps the video to the new start and plays it so you can hear it; “▶ Test” plays it again. Tap Save to keep it (it shows tenths, e.g. “start 1:07.9”) or Cancel to leave the mark as it was.
 8. Without a start mark, close the window and open it again and the video carries on from where you left off.
 9. Opened from a set (or the Library), the YouTube window has “⏮ Previous” and “Next ⏭” buttons and shows e.g. “2 of 9”. They go through the songs in that set (or the Library list as filtered) that have a YouTube link. If a video is playing when you skip, the next one keeps playing. With Auto-next on (“Auto: on”), the next video starts when one ends.
-10. To change or remove the link: “Link” on the video window, or Library › ⋯.
+10. To change or remove the link: the “Link” button with the small YouTube logo at the top of the video window, or Library › ⋯.
 11. Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.
 12. In Play a “YouTube” button appears at the top when the current song has a link.
 13. YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.
@@ -219,14 +242,17 @@ The same help is in the app: tap **Help** at the bottom right.
 4. Share chosen gigs with the band
 5. Import a band share (adds, never wipes)
 
-1. Cloud button at the top: asks “Back up to your Drive now?” (so a stray tap never starts one), then backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.
-2. A backup only ever starts when you tap for it. If Google asks you to sign in again first, you come back to a “Back up now” button rather than the backup starting on its own.
-3. Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.
-4. To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.
-5. Share with band: Settings › “Share with band…”. Tick the gigs to send (Practice gigs start unticked). The file holds only those gigs, their sets, the songs in them (PDF, banner, key, YouTube link, drawings) and their Run Sheets. YouTube-only songs are left out unless you tick “Include YouTube-only songs”. Tick “Leave out my drawings and text boxes” to keep those private. Send the file by AirDrop, Messages or email.
-6. Bandmates: install the app, then Settings › “Import shared setup” and pick the file. It adds or updates those gigs and songs and keeps everything of their own (songs, sets, practice gigs). Your “Basic Set” sets go into their Basic Set. A song they already got from The Pints is updated, not doubled. Importing a newer file updates the sets; sets you deleted are removed from their copy.
-7. A full backup file is for your own iPads only: “Restore from backup file” replaces everything. A share file can’t be used with Restore, and a full backup can’t be used with Import shared setup.
-8. Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.
+1. Where backups go: your own Google Drive › Muz Page Turner › Backups (one file per backup, named with the date and time; the 10 newest are kept and older ones go to the Drive bin). The PDFs with your notes drawn in go to Muz Page Turner › Edited PDFs, one per song, updated each time. A backup that stops part way never leaves a broken file: Drive only saves the backup file once all of it has arrived. If it stops while making the PDFs with notes, your songs, notes and sets are already safe and the app tells you so.
+2. Keep the app open with the screen on while it backs up, until it says “Backed up”. iPad and iPhone pause the app as soon as you switch away, close it or lock the screen, and the backup stops. The app keeps the screen awake while it works, and if a backup is stopped it tells you and offers “Back up now”. Big libraries are uploaded in the way Google recommends for large files.
+3. Traffic light on the cloud button: a green dot means everything is backed up. Yellow means you have changed some things since the last backup. Red (the button turns red and the dot pulses) means back up soon: you have never backed up, or there are 15 or more changes, 3 or more new or replaced song PDFs, or changes waiting for a week or more. Hold your finger over it (or tap it) to see e.g. “Last backup 2 days ago. 4 changes since.” The same line shows in Settings › Backup. Restoring a backup sets it back to green.
+4. Cloud button at the top: asks “Back up to your Drive now?” (so a stray tap never starts one), then backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.
+5. A backup only ever starts when you tap for it. If Google asks you to sign in again first, you come back to a “Back up now” button rather than the backup starting on its own.
+6. Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.
+7. To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.
+8. Share with band: Settings › “Share with band…”. Tick the gigs to send (Practice gigs start unticked). The file holds only those gigs, their sets, the songs in them (PDF, banner, key, YouTube link, drawings) and their Run Sheets. YouTube-only songs are left out unless you tick “Include YouTube-only songs”. Tick “Leave out my drawings and text boxes” to keep those private. Send the file by AirDrop, Messages or email.
+9. Bandmates: install the app, then Settings › “Import shared setup” and pick the file. It adds or updates those gigs and songs and keeps everything of their own (songs, sets, practice gigs). Your “Basic Set” sets go into their Basic Set. A song they already got from The Pints is updated, not doubled. Importing a newer file updates the sets; sets you deleted are removed from their copy.
+10. A full backup file is for your own iPads only: “Restore from backup file” replaces everything. A share file can’t be used with Restore, and a full backup can’t be used with Import shared setup.
+11. Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.
 
 ## Updates
 

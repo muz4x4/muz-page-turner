@@ -1,5 +1,34 @@
 // Help text, shown in the app (Help button) and written to HELP.md by tools/build-help.mjs.
 // Plain data only, so it works offline and in Node.
+// The very top of Help: what the app is, why it's good, the main features in order of importance (Muz).
+export const HELP_INTRO = {
+  what: 'Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press the pedal, play: the pages turn themselves, all the way through the set, with no internet needed.',
+  thumbs: [
+    { src: 'help/t-library.jpg', cap: 'Library', sec: 'Library' },
+    { src: 'help/t-setlists.jpg', cap: 'Setlists', sec: 'Setlists' },
+    { src: 'help/t-play.jpg', cap: 'Play', sec: 'Play' },
+    { src: 'help/t-youtube.jpg', cap: 'YouTube', sec: 'YouTube video for a song' },
+    { src: 'help/t-editsong.jpg', cap: 'Edit Song', sec: 'Edit Song' },
+  ],
+  why: [
+    'Hands free on stage: the BlueTurn pedal turns pages and goes straight into the next song.',
+    'Never let down by Wi-Fi: songs, notes and sets live on your device.',
+    'Your notes, never in the way: banners sit above the music, and Pencil notes stay put.',
+    'Practise smarter: play any set as YouTube videos, slow them down and jump back.',
+    'Ready in minutes: pull songs straight from The Pints, which is never changed.',
+  ],
+  features: [
+    'Play mode: full screen, pedal, tap or swipe page turns, next-song warnings.',
+    'Setlists and gigs: drag songs into sets; each gig has its own sets and Run Sheet.',
+    'Import from The Pints: search, convert to PDF, add to your Library.',
+    'Edit Song: stage-note banner, Apple Pencil drawing and text boxes.',
+    'Change key: chords transposed right on the sheet.',
+    'YouTube for every song: start marks, speed, skip back, auto-next, Sheets or YouTube play.',
+    'Run Sheet: the gig’s running order in a floating window.',
+    'Backup to your Google Drive with a traffic light that tells you when it’s due, and share setups with the band.',
+  ],
+};
+
 export const HELP = [
   { title: 'Install and open', items: [
     'Pictures in this Help show the real screens. Pink numbered boxes mark the buttons, and the list under each picture says what each number does.',
@@ -84,7 +113,7 @@ export const HELP = [
     'Fine-tune the start: tap “± Fine-tune popup” (under Set start) to open the Fine-tune popup; while it is open the button reads “✕ Close popup”. Move the popup by dragging its title (⠿ Fine-tune start); it opens in the same place next time (portrait and landscape are remembered separately). Drag the slider up (later) or down (earlier), up to 3 seconds either way, or tap ▲ / ▼ for 0.1-second steps. Each move jumps the video to the new start and plays it so you can hear it; “▶ Test” plays it again. Tap Save to keep it (it shows tenths, e.g. “start 1:07.9”) or Cancel to leave the mark as it was.',
     'Without a start mark, close the window and open it again and the video carries on from where you left off.',
     'Opened from a set (or the Library), the YouTube window has “⏮ Previous” and “Next ⏭” buttons and shows e.g. “2 of 9”. They go through the songs in that set (or the Library list as filtered) that have a YouTube link. If a video is playing when you skip, the next one keeps playing. With Auto-next on (“Auto: on”), the next video starts when one ends.',
-    'To change or remove the link: “Link” on the video window, or Library › ⋯.',
+    'To change or remove the link: the “Link” button with the small YouTube logo at the top of the video window, or Library › ⋯.',
     'Needs internet: YouTube videos can’t be saved for offline use, and the video stays visible while it plays.',
     'In Play a “YouTube” button appears at the top when the current song has a link.',
     'YouTube Premium (no ads): sign in at youtube.com in Safari, and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking. After changing it, fully close this app (swipe it away in the app switcher) and open it again. Leave the setting off: if you turn it back on, the ads come back. The “Ads?” tip on the video window has a button that copies the setting name, so you can paste it into the Settings search.',
@@ -127,6 +156,9 @@ export const HELP = [
     'While the pedal is connected, iPadOS may hide the on-screen keyboard. Tap the keyboard button at the bottom right of the screen to type.',
   ] },
   { title: 'Backup and restore', items: [
+    'Where backups go: your own Google Drive › Muz Page Turner › Backups (one file per backup, named with the date and time; the 10 newest are kept and older ones go to the Drive bin). The PDFs with your notes drawn in go to Muz Page Turner › Edited PDFs, one per song, updated each time. A backup that stops part way never leaves a broken file: Drive only saves the backup file once all of it has arrived. If it stops while making the PDFs with notes, your songs, notes and sets are already safe and the app tells you so.',
+    'Keep the app open with the screen on while it backs up, until it says “Backed up”. iPad and iPhone pause the app as soon as you switch away, close it or lock the screen, and the backup stops. The app keeps the screen awake while it works, and if a backup is stopped it tells you and offers “Back up now”. Big libraries are uploaded in the way Google recommends for large files.',
+    'Traffic light on the cloud button: a green dot means everything is backed up. Yellow means you have changed some things since the last backup. Red (the button turns red and the dot pulses) means back up soon: you have never backed up, or there are 15 or more changes, 3 or more new or replaced song PDFs, or changes waiting for a week or more. Hold your finger over it (or tap it) to see e.g. “Last backup 2 days ago. 4 changes since.” The same line shows in Settings › Backup. Restoring a backup sets it back to green.',
     'Cloud button at the top: asks “Back up to your Drive now?” (so a stray tap never starts one), then backs up to your own Google Drive › Muz Page Turner. That covers every PDF, all notes, setlists and pedal keys, plus each song as a PDF with the notes drawn in. The 10 newest backups are kept.',
     'A backup only ever starts when you tap for it. If Google asks you to sign in again first, you come back to a “Back up now” button rather than the backup starting on its own.',
     'Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.',

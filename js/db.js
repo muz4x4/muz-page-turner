@@ -4,6 +4,7 @@
 //   pdfs     - original PDF bytes, one record per song ({ id, data: ArrayBuffer })
 //   setlists - { id, name, songIds: [] }
 //   kv       - small settings ({ key, value })
+import { noteChange } from './backupstate.js';
 
 const DB_NAME = 'muz-page-turner';
 const DB_VERSION = 1;
@@ -42,8 +43,8 @@ function tx(store, mode, fn) {
 export const db = {
   getAll: store => tx(store, 'readonly', s => s.getAll()),
   get: (store, id) => tx(store, 'readonly', s => s.get(id)),
-  put: (store, obj) => tx(store, 'readwrite', s => s.put(obj)),
-  del: (store, id) => tx(store, 'readwrite', s => s.delete(id)),
+  put: (store, obj) => tx(store, 'readwrite', s => s.put(obj)).then(r => { noteChange(store, obj && obj.id); return r; }),
+  del: (store, id) => tx(store, 'readwrite', s => s.delete(id)).then(r => { noteChange(store, id); return r; }),
   clear: store => tx(store, 'readwrite', s => s.clear()),
   async getKV(key, fallback) {
     const r = await tx('kv', 'readonly', s => s.get(key));

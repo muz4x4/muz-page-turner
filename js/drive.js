@@ -210,8 +210,29 @@ function multipart(meta, data, mime) {
   return { body, type: `multipart/related; boundary=${b}` };
 }
 
+// Google's simple multipart upload is meant for files of 5 MB or less; bigger ones (a backup with many songs)
+// go up as a resumable upload: ask for an upload address, then send the file to it.
+const BIG = 4 * 1024 * 1024;
+async function uploadResumable(meta, blob, mime) {
+  const token = getToken();
+  if (!token) throw new NeedSignIn('Please connect Google Drive');
+  const start = await fetch(`${UPLOAD}/files?uploadType=resumable&supportsAllDrives=true&fields=id,name`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(blob.size) },
+    body: JSON.stringify(meta),
+  });
+  if (start.status === 401) { signOut(); throw new NeedSignIn('Google sign-in expired, please connect again'); }
+  const where = start.headers.get('Location');
+  if (!start.ok || !where) throw new Error('Google Drive did not accept the upload (' + start.status + ')');
+  const res = await fetch(where, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob });
+  if (!res.ok) { let msg = res.status + ' ' + res.statusText; try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch {} throw new Error(msg); }
+  return res.json();
+}
+
 async function uploadNew(meta, data, mime) {
   for (const p of meta.parents) ownWrite(p);
+  const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+  if (blob.size > BIG) { const r = await uploadResumable(meta, blob, mime); ownIds.add(r.id); return r; }
   const m = multipart(meta, data, mime);
   const r = await call(`${UPLOAD}/files?uploadType=multipart&supportsAllDrives=true&fields=id,name`, {
     method: 'POST', headers: { 'Content-Type': m.type }, body: m.body,
@@ -275,10 +296,13 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
   await uploadNew({ name: `Muz Page Turner backup ${stamp}.json`, parents: [folder], mimeType: 'application/json', appProperties: { mpt: 'backup' } },
     backupJson, 'application/json');
   await pruneBackups(folder);
-  if (editedPdfs && editedPdfs.length) {
+  // The backup file above is complete from here on (Drive only creates a file once all of it has arrived).
+  // If the PDFs-with-notes step stops part way, say so: the data backup itself is safe.
+  let k = 0;
+  if (editedPdfs && editedPdfs.length) try {
     const pdfFolder = await ensureFolder(PDF_FOLDER_NAME, work);
     const existing = await list(`'${pdfFolder}' in parents and trashed = false and mimeType = 'application/pdf'`, 'files(id,name)');
-    for (let k = 0; k < editedPdfs.length; k++) {
+    for (k = 0; k < editedPdfs.length; k++) {
       const { name, bytes } = editedPdfs[k];
       onProgress(`Edited PDFs ${k + 1} of ${editedPdfs.length}`, (k + 1) / editedPdfs.length);
       const fname = name.replace(/[\\/]/g, '-') + '.pdf';
@@ -293,7 +317,7 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
         await uploadNew({ name: fname, parents: [pdfFolder], mimeType: 'application/pdf' }, bytes, 'application/pdf');
       }
     }
-  }
+  } catch (e) { e.dataSaved = true; e.pdfsDone = k; e.pdfsTotal = editedPdfs.length; throw e; }
   return `My Drive › ${WORK_FOLDER_NAME}`;
 }
 

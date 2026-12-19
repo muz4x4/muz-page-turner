@@ -17,10 +17,11 @@ import * as drive from './drive.js';
 import { makeBackup, restoreBackup, saveFile, shareInfo, makeShare, readShare, importShare } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
-import { HELP } from './help.js';
+import { HELP, HELP_INTRO } from './help.js';
+import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.35.0';
+export const APP_VERSION = '1.36.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -62,9 +63,23 @@ const pedalPill = document.getElementById('pedalPill');
 pedalPill.addEventListener('click', openPedalSetup);
 // The cloud button asks first, so a stray tap never starts a backup.
 document.getElementById('backupBtn').addEventListener('click', async () => {
-  const last = localStorage.getItem('mpt.lastBackup');
-  if (await confirmBox('Back up to your Drive now?', (last ? `Last backup: ${new Date(last).toLocaleString('en-AU')}. ` : 'No Drive backup yet. ') + 'This saves all songs, notes, sets and gigs to the Muz Page Turner folder in your Google Drive.', 'Back up now')) backupNow();
+  const last = localStorage.getItem('mpt.lastBackup'), bl = backupLevel(state.songs.length);
+  if (await confirmBox('Back up to your Drive now?', bl.text + ' ' + (last ? `(Last backup: ${new Date(last).toLocaleString('en-AU')}.) ` : '') + 'This saves all songs, notes, sets and gigs to the Muz Page Turner folder in your Google Drive. Keep the app open with the screen on until it finishes.', 'Back up now')) backupNow();
 });
+// Traffic light on the backup button: green backed up, yellow some changes, red back up soon.
+const backupBtn = document.getElementById('backupBtn');
+const bkDot = h('span', { class: 'bk-dot', 'aria-hidden': 'true' });
+backupBtn.append(bkDot);
+function showBackupState() {
+  const b = backupLevel(state.songs.length);
+  backupBtn.classList.remove('bk-green', 'bk-yellow', 'bk-red');
+  backupBtn.classList.add('bk-' + b.level);
+  backupBtn.title = b.text;
+  backupBtn.setAttribute('aria-label', 'Back up to my Drive. ' + b.text);
+  const st = document.querySelector('.bk-status'); if (st) { st.textContent = b.text; st.className = 'bk-status bk-' + b.level; }
+}
+document.addEventListener('backup-state', showBackupState);
+setInterval(showBackupState, 30 * 60 * 1000);   // ages into red after a week even with no new changes
 document.getElementById('playBtn').addEventListener('click', choosePlay);
 const runSheetBtn = document.getElementById('runSheetBtn');
 runSheetBtn.addEventListener('click', () => toggleRunSheet());
@@ -577,7 +592,15 @@ async function backupNow() {
   const prog = h('div', { class: 'progress' }, h('div'));
   const label = h('p', { class: 'hint' }, 'Preparing…');
   let closeIt;
-  modal((box, close) => { closeIt = close; box.append(h('h2', null, 'Backing up to your Drive'), label, prog); });
+  modal((box, close) => { closeIt = close; box.append(h('h2', null, 'Backing up to your Drive'),
+    h('p', { class: 'bk-warn' }, '⚠ Keep this app open and the screen on until it says “Backed up”. Switching to another app, closing the app or locking the screen stops the backup.'),
+    label, prog); });
+  // keep the screen awake, and notice if the app is sent to the background part way through
+  let lock = null, wentAway = false;
+  try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch {}
+  const onVis = () => { if (document.visibilityState === 'hidden') wentAway = true; };
+  document.addEventListener('visibilitychange', onVis);
+  const tidy = () => { document.removeEventListener('visibilitychange', onVis); try { lock && lock.release(); } catch {} };
   try {
     const json = await makeBackup();
     const edited = [];
@@ -593,12 +616,16 @@ async function backupNow() {
     }
     const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; });
     closeIt();
-    localStorage.setItem('mpt.lastBackup', new Date().toISOString());
+    tidy();
+    markBackedUp();
     toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}`);
   } catch (e) {
+    tidy();
     closeIt();
-    if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
-    else toast('Backup failed: ' + e.message);
+    if (e.dataSaved) { markBackedUp(); toast(`Songs, notes and sets are backed up. The PDFs with notes stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => backupNow() }); }
+    else if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
+    else if (wentAway) toast('Backup stopped because the app left the screen. Keep it open with the screen on, then try again.', { label: 'Back up now', ms: 15000, fn: () => backupNow() });
+    else toast('Backup failed: ' + e.message, { label: 'Try again', ms: 15000, fn: () => backupNow() });
   }
 }
 
@@ -679,6 +706,7 @@ async function importSharedSetup() {
 async function afterRestore(r) {
   clearRenderCache();
   await loadAll();
+  clearChanges();
   render();
   refreshRunSheet();
   toast(`Restored ${r.songs} songs, ${r.setlists} sets${r.gigs ? ` in ${r.gigs} gig${r.gigs === 1 ? '' : 's'}` : ''}${r.runsheet ? ' and Run Sheets' : ''}`);
@@ -704,6 +732,7 @@ function renderSettings() {
   const last = localStorage.getItem('mpt.lastBackup');
   v.append(h('div', { class: 'card' }, h('h2', null, 'Backup'),
     h('p', null, last ? `Last Drive backup: ${new Date(last).toLocaleString('en-AU')}` : 'No Drive backup yet.'),
+    h('p', { class: 'bk-status bk-' + backupLevel(state.songs.length).level }, backupLevel(state.songs.length).text),
     h('div', { class: 'view-head' },
       h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: backupNow }, icon('cloud'), 'Back up to my Drive'),
       h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
@@ -777,7 +806,15 @@ function renderHelp() {
     const id = 'help-' + k;
     jump.append(h('button', { class: 'btn small', onclick: () => document.getElementById(id).scrollIntoView({ block: 'start' }) }, sec.title));
   });
-  v.append(jump);
+  const I = HELP_INTRO, secId = t => 'help-' + HELP.findIndex(x => x.title === t);
+  v.append(h('div', { class: 'card help-intro' },
+    h('p', { class: 'hi-what' }, I.what),
+    h('div', { class: 'hi-thumbs' }, ...I.thumbs.map(t => h('button', { class: 'hi-thumb', onclick: () => { const el = document.getElementById(secId(t.sec)); if (el) el.scrollIntoView({ block: 'start' }); } },
+      h('img', { src: t.src, alt: t.cap, loading: 'lazy' }), h('span', null, t.cap)))),
+    h('h2', null, 'Why you’ll like it'),
+    h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t))),
+    h('h2', null, 'Main features'),
+    h('ol', { class: 'help-list hi-feat' }, ...I.features.map(t => h('li', null, t)))), jump);
   HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('h2', null, sec.title),
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
@@ -891,6 +928,8 @@ async function findKeys() {
 async function start() {
   const r = drive.handleRedirect();
   await loadAll();
+  seedFrom([...state.songs.map(x => ['songs', x]), ...state.allSetlists.map(x => ['setlists', x]), ...state.gigs.map(x => ['setlists', x])]);
+  showBackupState();
   if (r && r.error) toast('Google sign-in: ' + r.error);
   if (r && r.pending === 'backup') { go('library'); setTimeout(() => toast('Google Drive connected. Your backup has not started yet.', { label: 'Back up now', ms: 30000, fn: () => backupNow() }), 300); }
   else if (r && r.pending === 'restore') { go('settings'); restoreFromDrive(); }

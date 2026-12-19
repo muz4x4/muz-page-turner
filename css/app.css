@@ -77,6 +77,17 @@ button { cursor: pointer; }
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .btn.icon { padding: 0; width: 44px; }
 .btn svg { width: 18px; height: 18px; flex: none; }
+/* Backup traffic light (green backed up, yellow some changes, red back up soon) */
+#backupBtn { position: relative; }
+#backupBtn .bk-dot { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--bg); background: #777; }
+#backupBtn.bk-green { border-color: rgba(76,195,138,.7); } #backupBtn.bk-green .bk-dot { background: #4cc38a; }
+#backupBtn.bk-yellow { border-color: rgba(245,200,35,.8); } #backupBtn.bk-yellow .bk-dot { background: #f5c823; }
+#backupBtn.bk-red { border-color: #f06a6a; background: rgba(240,106,106,.16); color: #ffb3b3; } #backupBtn.bk-red .bk-dot { background: #f06a6a; animation: bk-pulse 1.6s ease-in-out infinite; }
+@keyframes bk-pulse { 50% { box-shadow: 0 0 0 5px rgba(240,106,106,.35); } }
+.bk-warn { background: rgba(245,200,35,.14); border: 1px solid #f5c823; color: #ffe08a; border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: 14px; line-height: 1.4; }
+.bk-status { font-weight: 700; padding-left: 22px; position: relative; }
+.bk-status::before { content: ''; position: absolute; left: 0; top: .2em; width: 14px; height: 14px; border-radius: 50%; background: #777; }
+.bk-status.bk-green::before { background: #4cc38a; } .bk-status.bk-yellow::before { background: #f5c823; } .bk-status.bk-red::before { background: #f06a6a; }
 .pedal-pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; transition: background .15s; }
 .pedal-pill.seen .dot { background: var(--green); }
 .pedal-pill.flash .dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
@@ -814,6 +825,14 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .yt-play .yt-g-play, .yt-play .yt-g-pause { width: 1.15em; height: 1.15em; }
 .yt-play .yt-play-w { font-size: .62em; }
 /* v1.34.0 help screenshots */
+.help-intro .hi-what { font-size: 19px; line-height: 1.45; margin: 0 0 14px; font-weight: 600; color: var(--text); }
+.hi-thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.hi-thumb { background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; display: flex; flex-direction: column; gap: 5px; }
+.hi-thumb img { width: 100%; aspect-ratio: 820 / 1180; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--line); }
+.hi-why { list-style: none; padding: 0; margin: 4px 0 6px; display: grid; gap: 8px; }
+.hi-why li { position: relative; padding-left: 30px; font-size: 16px; line-height: 1.4; }
+.hi-why li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: var(--amber-ink); font-weight: 800; font-size: 13px; line-height: 22px; text-align: center; }
+.help-intro h2 { margin-top: 14px; }
 .help-shot { margin: 8px 0 14px; }
 .help-shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
 .help-keys { margin: 8px 0 0; padding-left: 0; list-style: none; counter-reset: k; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; font-size: 15px; }
@@ -831,3 +850,15 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 
 /* Arrange: a border that has lined up with buttons in another panel */
 .ytl-split.lined i { background: #4cc38a !important; box-shadow: 0 0 0 3px rgba(76,195,138,.35); }
+
+/* small YouTube logo on the floating player's Link button */
+.yt-linkb { display: inline-flex; align-items: center; gap: 6px; }
+.yt-linkb svg { width: 20px; height: 20px; flex: none; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  .hi-thumbs { gap: 5px; }
+  .hi-thumb { font-size: 10px; gap: 3px; }
+  .hi-thumb img { border-radius: 5px; }
+  .help-intro .hi-what { font-size: 16px; }
+  .hi-why li { font-size: 15px; }
+}

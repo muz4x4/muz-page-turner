@@ -307,7 +307,7 @@ export function openVideo(song, list) {
     cur.go(song, true, true);
     return;
   }
-  const linkBtn = h('button', { class: 'btn rs-b', onclick: () => editLink(cur.song) }, 'Link');
+  const linkBtn = h('button', { class: 'btn rs-b yt-linkb', 'aria-label': 'YouTube link for this song', title: 'Change or remove the YouTube link', onclick: () => editLink(cur.song) }, ytIcon(), 'Link');
   const win = createFloatWin({
     key: 'youtube', title: song.name, className: 'yt-win', buttons: [linkBtn],
     defaults: { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } },
