@@ -6,7 +6,8 @@ import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js'
 import { setTilesRow, noteUse, setTile } from './setpicker.js';
 import { nameParts } from './artists.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
-import { fullName, state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
+import { sendDialog, importDialog } from './send.js';
+import { loadAll, fullName, state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
@@ -27,7 +28,11 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const tabs = setTilesRow({ sets: state.setlists, currentId, title: 'All sets in this gig', onNew: newSet,
     onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender(); } });
 
-  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
+  // Send sets or gigs to a friend, and import what a friend sent (v1.43.0)
+  const sendRow = h('div', { class: 'snd-row' },
+    h('button', { class: 'btn outline snd-send', onclick: () => sendDialog(state.setlists.find(s => s.id === currentId)) }, '📤 Send to a friend…'),
+    h('button', { class: 'btn outline', onclick: () => importDialog(async () => { await loadAll(); rerender(); }) }, '📥 Import set or gig…'));
+  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), sendRow, tabs);
 
   if (!sl) {
     view.append(h('div', { class: 'empty' }, h('h2', null, 'No setlists yet'), h('p', null, 'This gig has no sets yet. Tap “+ New setlist”, then drag songs in from the library.')));

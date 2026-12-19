@@ -19,11 +19,12 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts } from './artists.js';
+import { sendDialog, importDialog } from './send.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.42.1';
+export const APP_VERSION = '1.43.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -889,6 +890,12 @@ function renderSettings() {
     h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);
 
+  // Send to a friend (v1.43.0): same as the buttons in Setlists
+  v.append(h('div', { class: 'card' }, h('h2', null, 'Send sets or gigs to a friend'),
+    h('p', null, 'Tick any sets or whole gigs and send them as one file by Mail, Messages or AirDrop, with the PDFs and YouTube links. Your friend imports it in Setlists. Songs they already have are kept as they are.'),
+    h('div', { class: 'view-head' },
+      h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, '📤 Send to a friend…'),
+      h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, '📥 Import set or gig…'))));
   // Share with band
   v.append(h('div', { class: 'card' }, h('h2', null, 'Share with band'),
     h('p', null, 'Send bandmates only the gigs you pick: their sets, the songs in them (PDF, banner, key, YouTube link) and their Run Sheets. Practice gigs and YouTube-only songs stay off unless you tick them. Your full backup is not changed.'),

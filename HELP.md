@@ -244,6 +244,14 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 4. The pedal only reaches the app in front. Don’t use Split View or Slide Over at gigs.
 5. While the pedal is connected, iPadOS may hide the on-screen keyboard. Tap the keyboard button at the bottom right of the screen to type.
 
+## Send sets or gigs to a friend
+
+1. Setlists › “📤 Send to a friend…” (also in Settings). Tick a whole gig, or any sets from any gigs (several at once). Then choose what goes in: Song PDFs, YouTube links and start marks, My notes (banners, drawings, text boxes: leave off to send clean sheets) and the gig’s Run Sheet (whole gigs only). It shows the file name and about how big it is.
+2. Tap “Email / share…”: the iPad’s share sheet opens. Pick Mail, Messages or AirDrop. Email is fine up to about 20 MB; bigger files go better by AirDrop or Messages.
+3. Your friend: in Mail tap the attachment › Share › Save to Files. Then open Muz Page Turner › Setlists › “📥 Import set or gig…” and pick the file. They need the app installed, but not Google or The Pints: the PDFs come in the file.
+4. Importing: songs they already have (same song, same Pints file or same YouTube video) are kept exactly as they are; new songs are added to their Library. Sets go into the gig they pick (or a new gig). A whole gig comes in as its own gig.
+5. Same name already there: “Keep both” imports it under a new name you can change (e.g. “Set 1 (2)”). “Replace” swaps your set’s song list (or your gig’s sets) for theirs; your songs and notes are not deleted. Undo on the message at the bottom works for 30 seconds.
+
 ## Backup and restore
 
 ![Backup and sharing in Settings](help/settings.jpg)
