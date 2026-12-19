@@ -22,7 +22,8 @@ export async function makeBackup() {
   const out = { app: 'muz-page-turner', format: 1, exportedAt: new Date().toISOString(), keymap: getKeymap(), setlists, songs: [] };
   for (const s of songs) {
     const rec = await db.get('pdfs', s.id);
-    out.songs.push({ ...s, pdf: rec ? toBase64(rec.data) : null });
+    const orig = s.std && s.std.on ? await db.get('pdfs', s.id + '~orig') : null;   // standard sheet songs keep their original
+    out.songs.push({ ...s, pdf: rec ? toBase64(rec.data) : null, ...(orig ? { pdfOrig: toBase64(orig.data) } : {}) });
   }
   return JSON.stringify(out);
 }
@@ -36,11 +37,12 @@ async function restoreBackupInner(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That file is not a Muz Page Turner backup'); }
   if (!data || data.app !== 'muz-page-turner' || !Array.isArray(data.songs)) throw new Error('That file is not a Muz Page Turner backup');
-  if (data.share) throw new Error('That is a band share file. Use “Import shared setup” instead (it keeps your own songs).');
+  if (data.share) throw new Error('That is a band share file. Use Setlists › “Import set or gig…” instead (it keeps your own songs).');
   await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
   for (const s of data.songs) {
-    const { pdf, ...meta } = s;
+    const { pdf, pdfOrig, ...meta } = s;
     if (pdf) await db.put('pdfs', { id: meta.id, data: fromBase64(pdf) });
+    if (pdfOrig) await db.put('pdfs', { id: meta.id + '~orig', data: fromBase64(pdfOrig) });
     await db.put('songs', meta);
   }
   for (const sl of data.setlists || []) await db.put('setlists', sl);
@@ -73,7 +75,8 @@ export async function makeShare(gigIds, { includeVideo = false, drawings = true 
     if (!drawings) delete s.ann;
     delete s.ytPos;
     const rec = await db.get('pdfs', id);
-    out.songs.push({ ...s, pdf: rec ? toBase64(rec.data) : null });
+    const orig = s.std && s.std.on ? await db.get('pdfs', id + '~orig') : null;
+    out.songs.push({ ...s, pdf: rec ? toBase64(rec.data) : null, ...(orig ? { pdfOrig: toBase64(orig.data) } : {}) });
   }
   return { json: JSON.stringify(out), gigs: gigs.length, sets: sets.length, songs: songIds.size };
 }
@@ -98,7 +101,7 @@ export async function importShare(data) {
   const idMap = new Map();   // file song id -> id on this device
   let added = 0, updated = 0;
   for (const f of data.songs) {
-    const { pdf, ...meta } = f;
+    const { pdf, pdfOrig, ...meta } = f;
     let have = mine.get(meta.id);
     if (!have && meta.kind !== 'runsheet' && srcKey(meta.source)) have = byDrive.get(srcKey(meta.source));
     const id = have ? have.id : meta.id;
@@ -106,6 +109,7 @@ export async function importShare(data) {
     const rec = { ...(have || {}), ...meta, id };
     if (!('ann' in meta)) rec.ann = (have && have.ann) || {};   // drawings left out: keep this device's own
     if (pdf) await db.put('pdfs', { id, data: fromBase64(pdf) });
+    if (pdfOrig) await db.put('pdfs', { id: id + '~orig', data: fromBase64(pdfOrig) });
     await db.put('songs', rec);
     if (meta.kind !== 'runsheet') have ? updated++ : added++;
   }

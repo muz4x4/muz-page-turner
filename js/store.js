@@ -142,6 +142,7 @@ export async function deleteSong(id) {
   forgetDoc(id);
   await db.del('songs', id);
   await db.del('pdfs', id);
+  await db.del('pdfs', id + '~orig');   // a kept original (standard sheet songs)
   state.songs = state.songs.filter(s => s.id !== id);
   for (const sl of state.allSetlists) {
     if (sl.songIds.includes(id)) { sl.songIds = sl.songIds.filter(x => x !== id); await db.put('setlists', sl); }

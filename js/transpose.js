@@ -247,3 +247,83 @@ export function drawTransposed(ctx, song, i, s, offsetY = 0) {
     ctx.fillText(nt, ch.x * s, ch.by * s + offsetY, room);
   }
 }
+
+// ---------- PDF text -> plain chord text (for "Make standard sheet", v1.45.0) ----------
+// Each chord on a chord line is put into the words below it at the letter under it, as [C],
+// using the real letter positions (Pints sheets use proportional fonts, so columns don't line up).
+export async function pdfToChordText(song) {
+  const doc = await openDoc(song.id);
+  const out = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const lines = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const y = it.transform[5];
+      let line = lines.find(l => Math.abs(l.y - y) < 1.5);
+      if (!line) { line = { y, items: [] }; lines.push(line); }
+      line.items.push(it);
+    }
+    lines.sort((a, b) => b.y - a.y);
+    // Build each line's text and the x of every character.
+    for (const line of lines) {
+      line.items.sort((a, b) => a.transform[4] - b.transform[4]);
+      let s = '', xs = [], end = null, fs = 0;
+      for (const it of line.items) {
+        const st = tc.styles[it.fontName] || {};
+        const f = Math.hypot(it.transform[2], it.transform[3]) || Math.abs(it.transform[0]) || 10;
+        fs = Math.max(fs, f);
+        const x0 = it.transform[4];
+        if (end != null) {
+          const gap = x0 - end;
+          const n = gap <= f * 0.12 ? 0 : gap < f * 0.9 ? 1 : Math.min(6, Math.round(gap / (f * 0.3)));   // a word gap = one space; big gaps at most 6
+          for (let k = 0; k < n; k++) { xs.push(end + (gap * k) / n); s += ' '; }
+        }
+        for (let k = 0; k < it.str.length; k++) { xs.push(charX(it, st, k)); s += it.str[k]; }
+        end = x0 + it.width;
+      }
+      xs.push(end);
+      line.s = s.replace(/\s+$/, ''); line.xs = xs; line.fs = fs || 10;
+    }
+    const isChordLn = s => { const ts = s.match(/\|+|[^\s|]+/g) || []; return ts.some(t => parseChord(t)) && ts.every(t => parseChord(t) || SYMBOL_RE.test(t)); };
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i], N = lines[i + 1];
+      const prev = lines[i - 1];
+      if (prev && prev.y - L.y > Math.max(prev.fs, L.fs) * 2.1) out.push('');   // a gap on the page = a blank line
+      if (isChordLn(L.s) && N && !isChordLn(N.s) && !/\|/.test(L.s) && L.y - N.y < Math.max(L.fs, N.fs) * 2.1 && !/^\s*[\[(]?\s*(intro|verse|chorus|bridge|outro|solo|end|instrumental|strum)/i.test(N.s)) {
+        // chords over words: put each chord into the words at the letter under it
+        const marks = [];
+        const re = /\S+/g; let m;
+        while ((m = re.exec(L.s))) {
+          const x = L.xs[m.index];
+          let k = N.xs.findIndex(v => v >= x - N.fs * 0.2);
+          if (k < 0 || k > N.s.length) k = N.s.length;
+          while (k < N.s.length && N.s[k] === ' ') k++;            // over a space: the next word
+          let ws = k; while (ws > 0 && N.s[ws - 1] !== ' ') ws--;
+          let we = k; while (we < N.s.length && N.s[we] !== ' ') we++;
+          const into = x - N.xs[ws], wordW = (N.xs[we] || N.xs[N.xs.length - 1]) - N.xs[ws];
+          if (k < N.s.length && ws < k && (into < N.fs * 1.2 || into < wordW * 0.5)) k = ws;   // a few letters into a word: the word's start
+          marks.push({ k, c: m[0] });
+        }
+        let w = N.s;
+        const extra = marks.filter(mk => mk.k >= w.length);
+        if (extra.length) w = w.padEnd(w.length + 1, ' ');
+        // chords past the end of the words go after them, a space apart
+        let tail = '';
+        for (const mk of extra) tail += `[${mk.c}] `;
+        for (const mk of marks.filter(mk => mk.k < N.s.length).sort((a, b) => b.k - a.k)) w = w.slice(0, mk.k) + `[${mk.c}]` + w.slice(mk.k);
+        out.push((w + tail).replace(/\s+$/, ''));
+        i++;
+        continue;
+      }
+      if (/^\s*page \d+( of \d+)?\s*$/i.test(L.s)) continue;
+      // the title line at the top of page 1 ("Khe Sanh – Cold Chisel"): the app has its own
+      const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (p === 1 && i === 0 && song.name && norm(L.s).includes(norm(song.name))) continue;
+      out.push(L.s);
+    }
+    out.push('');
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}

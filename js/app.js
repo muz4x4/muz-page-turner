@@ -14,18 +14,20 @@ import { startPlay, isPlaying } from './play.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, setPedalHandler } from './pedal.js';
 import * as drive from './drive.js';
-import { makeBackup, restoreBackup, saveFile, shareInfo, makeShare, readShare, importShare } from './backup.js';
+import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
+import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, dropStandard } from './standard.js';
+import { pdfToChordText } from './transpose.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.44.0';
+export const APP_VERSION = '1.45.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -355,7 +357,11 @@ function openSongEditor(s) {
   if (editor) editor.cleanup();
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === 'library'));
   view = 'library';
-  editor = openEditor(main, s, { onDone: () => { editor = null; render(); } });
+  editor = openEditor(main, s, { onDone: () => { editor = null; render(); },
+    // Key panel's standard-sheet buttons: the editor closes, the change is made, then it opens again
+    onSheet: what => { editor = null; render();
+      if (what === 'make') makeStandard(s, () => openSongEditor(s));
+      else switchSheet(s, what === 'standard', () => openSongEditor(s)); } });
 }
 
 // A YouTube-only song has no page to draw on: it can have a banner note (shown above the video) and get a PDF later.
@@ -397,6 +403,9 @@ function songMenu(s, rename) {
         h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
         s.chordpro ? h('button', { class: 'btn', onclick: () => { close(); pasteChords(() => render(), s); } }, icon('pencil'), 'Change chord text or layout') : null,
+        canMakeStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); makeStandard(s); } }, icon('doc'), 'Make standard sheet…') : null,
+        isStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, false); } }, icon('doc'), 'Switch back to the original sheet') : null,
+        canUseStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, true); } }, icon('doc'), 'Use the standard sheet') : null,
         isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF (keeps name, setlists and notes)'),
         h('button', { class: 'btn danger', onclick: async () => {
@@ -405,6 +414,24 @@ function songMenu(s, rename) {
           await deleteSong(s.id); render(); toast('Song deleted');
         } }, icon('x'), 'Delete song')));
   });
+}
+
+// "Make standard sheet" (v1.45.0): read the chords and words from the song's PDF and show them
+// in the Paste chords window to check, then use the standard sheet. The original is kept.
+async function makeStandard(s, after) {
+  try {
+    toast('Reading the song…');
+    const text = await pdfToChordText(s);
+    if (!text.trim()) { toast('No words or chords could be read from this PDF (it may be a scan or a picture).'); return; }
+    pasteChords(() => { render(); after && after(); }, null, { song: s, text });
+  } catch (e) { toast('Could not read the PDF: ' + e.message); }
+}
+async function switchSheet(s, std, after) {
+  try {
+    if (std) await useStandard(s); else await useOriginal(s);
+    toast(std ? 'Showing the standard sheet' : 'Showing the original sheet. The standard sheet is kept: ⋯ › Use the standard sheet.');
+  } catch (e) { toast(e.message); }
+  render(); after && after();
 }
 
 async function exportOne(s) {
@@ -427,6 +454,7 @@ async function replacePdf(s) {
     forgetDoc(s.id);
     s.pageCount = info.pageCount; s.pageSizes = info.pageSizes;
     delete s.chordMap; if (s.key) s.key.to = null;
+    await dropStandard(s);   // a new PDF: any standard sheet and kept original go
     const was = isVideoSong(s);
     await saveSong(s); render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
@@ -790,55 +818,6 @@ async function chooseBackupFolder() {
   });
 }
 
-function shareWithBand() {
-  modal((box, close) => {
-    const ticks = state.gigs.map(g => ({ g, el: h('input', { type: 'checkbox', checked: !g.practice }) }));
-    const vid = h('input', { type: 'checkbox' });
-    const noDraw = h('input', { type: 'checkbox' });
-    const sum = h('p', { class: 'hint' });
-    const saveBtn = h('button', { class: 'btn primary', onclick: save }, 'Save share file');
-    const picked = () => ticks.filter(t => t.el.checked).map(t => t.g.id);
-    async function update() {
-      const ids = picked();
-      const { sets, songIds } = await shareInfo(ids, { includeVideo: vid.checked });
-      sum.textContent = ids.length ? `${ids.length} gig${ids.length === 1 ? '' : 's'}, ${sets.length} set${sets.length === 1 ? '' : 's'}, ${songIds.size} song${songIds.size === 1 ? '' : 's'}.` : 'Tick at least one gig.';
-      saveBtn.disabled = !ids.length;
-    }
-    async function save() {
-      saveBtn.disabled = true; sum.textContent = 'Preparing the file…';
-      try {
-        const r = await makeShare(picked(), { includeVideo: vid.checked, drawings: !noDraw.checked });
-        const ok = await saveFile(`Band share ${new Date().toISOString().slice(0, 10)}.json`, r.json, 'application/json');
-        if (ok) { close(); toast(`Share file ready: ${r.gigs} gig${r.gigs === 1 ? '' : 's'}, ${r.songs} songs`); } else update();
-      } catch (e) { toast('Could not make the file: ' + e.message); update(); }
-    }
-    [...ticks.map(t => t.el), vid, noDraw].forEach(el => el.addEventListener('change', update));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Share with band'), h('button', { class: 'btn', onclick: close }, 'Close')),
-      h('p', { class: 'hint' }, 'Tick the gigs to send. Only the songs used in their sets go in the file.'),
-      h('div', { class: 'share-gigs' }, ...ticks.map(({ g, el }) => h('label', { class: 'check-row' }, el,
-        h('span', null, g.name + (g.date ? ' · ' + g.date : '')), g.practice ? h('span', { class: 'chip practice-chip' }, 'Practice') : null))),
-      h('hr', { class: 'share-hr' }),
-      h('label', { class: 'check-row' }, vid, h('span', null, 'Include YouTube-only songs')),
-      h('label', { class: 'check-row' }, noDraw, h('span', null, 'Leave out my drawings and text boxes (banners stay)')),
-      sum,
-      h('p', { class: 'hint' }, 'Then send the file by AirDrop, Messages or email. Bandmates open the app › Settings › “Import shared setup”.'),
-      h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, saveBtn));
-    update();
-  });
-}
-
-async function importSharedSetup() {
-  const [f] = await pickFiles('application/json,.json', false);
-  if (!f) return;
-  let info;
-  try { info = readShare(await f.text()); } catch (e) { toast(e.message); return; }
-  if (!await confirmBox('Import shared setup?', `Adds or updates ${info.songs} song${info.songs === 1 ? '' : 's'} and the gig${info.gigs.length === 1 ? '' : 's'} ${info.gigs.join(', ')}. Your own songs, sets and practice gigs stay. Songs you already have are updated (PDF, banner, key and link).`, 'Import')) return;
-  try {
-    const r = await importShare(info.data);
-    clearRenderCache(); await loadAll(); render(); refreshRunSheet();
-    toast(`Imported: ${r.added} new song${r.added === 1 ? '' : 's'}, ${r.updated} updated, ${r.sets} set${r.sets === 1 ? '' : 's'}`);
-  } catch (e) { toast('Import failed: ' + e.message); }
-}
 
 async function afterRestore(r) {
   clearRenderCache();
@@ -904,12 +883,6 @@ function renderSettings() {
     h('div', { class: 'view-head' },
       h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, '📤 Send to a friend…'),
       h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, '📥 Import set or gig…'))));
-  // Share with band
-  v.append(h('div', { class: 'card' }, h('h2', null, 'Share with band'),
-    h('p', null, 'Send bandmates only the gigs you pick: their sets, the songs in them (PDF, banner, key, YouTube link) and their Run Sheets. Practice gigs and YouTube-only songs stay off unless you tick them. Your full backup is not changed.'),
-    h('div', { class: 'view-head' },
-      h('button', { class: 'btn primary', onclick: shareWithBand }, 'Share with band…'),
-      h('button', { class: 'btn', onclick: importSharedSetup }, 'Import shared setup'))));
 
   // Google
   const pname = h('input', { class: 'text-input', value: drive.getPintsName() });

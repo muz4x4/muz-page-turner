@@ -61,7 +61,7 @@ function mergeLine(chordLine, lyric) {
 }
 
 // ---------- plain text (chord website / Pints style) -> ChordPro ----------
-export function toChordPro(raw, { name = '', artist = '' } = {}) {
+export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}) {
   let text = normAcc(raw.replace(/\r\n?/g, '\n').replace(/\t/g, '        ').replace(/\u00a0/g, ' '));
   const info = { name, artist, key: '', capo: '', dropped: [], chordLines: 0, sections: 0 };
   if (isChordPro(text)) return fromChordPro(text, info);
@@ -95,7 +95,9 @@ export function toChordPro(raw, { name = '', artist = '' } = {}) {
     }
     if (meta(l)) { info.dropped.push(l); continue; }
     if (JUNK_RE.test(l) || /\s[·•|]\s.*\s[·•|]\s/.test(l)) { info.dropped.push(l); continue; }
+    if (fromPdf && /^\(.*\)$/.test(l) && i < 3) { info.artist = info.artist || l.slice(1, -1).trim(); info.dropped.push(l); continue; }
     if (/^\(.*\)$/.test(l) && info.name && !info.artist) { info.artist = l.slice(1, -1).trim(); if (info.dropped[info.dropped.length - 1] !== lines[i].trim()) info.dropped.push(l); continue; }
+    if (fromPdf) { out.push(l); continue; }   // a sheet from the app's own PDF: name and artist are known
     if (!info.name && l.length < 70 && !/[.!?,]$/.test(l)) {
       const d = /^(.+?)\s+[-–—]\s+(.+)$/.exec(l) || /^(.+?)\s+by\s+(.+)$/i.exec(l);
       if (d) { info.name = d[1].trim(); info.artist = info.artist || d[2].trim(); } else info.name = l;
@@ -141,7 +143,7 @@ export function toChordPro(raw, { name = '', artist = '' } = {}) {
   }
   // no more than one blank line in a row, none at the ends
   const tidy = [];
-  for (const l of out) if (l || (tidy.length && tidy[tidy.length - 1])) tidy.push(l);
+  for (const l of out) if (l || (tidy.length && tidy[tidy.length - 1] && !/^\{start_of_[a-z]+: [^}]*\}$/.test(tidy[tidy.length - 1]))) tidy.push(l);   // no blank line straight after a section name
   while (tidy.length && !tidy[tidy.length - 1]) tidy.pop();
   const tc = s => s && s === s.toUpperCase() && /[A-Z]{3}/.test(s) ? s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (a, b, c) => b + c.toUpperCase()) : s;
   info.name = tc(info.name); info.artist = tc(info.artist);
@@ -362,8 +364,13 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   let fs;
   if (opts.size === 'fit') {
     fs = Math.min(16, widthFs);
-    while (fs > 8 && plan(fs).pages.length > 1) fs -= 0.5;
-    if (plan(fs).pages.length > 1) fs = Math.min(SIZES.m, widthFs);   // too long for one page: normal size over 2+ pages
+    while (fs > 10 && plan(fs).pages.length > 1) fs -= 0.5;   // not below 10: still readable on stage
+    if (plan(fs).pages.length > 1) {
+      // too long for one page: the biggest size (up to M) that needs no more pages than size 9 would
+      const least = plan(Math.min(9, widthFs)).pages.length;
+      fs = Math.min(SIZES.m, widthFs);
+      while (fs > 9 && plan(fs).pages.length > least) fs -= 0.5;
+    }
   } else fs = Math.min(SIZES[opts.size] || SIZES.m, widthFs);
   fs = Math.max(6, fs);
   const { pages, hOf } = plan(fs);

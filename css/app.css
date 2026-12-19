@@ -1037,3 +1037,6 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
   .pc-headbtns .btn { padding: 8px 10px; }
   .pc-text { font-size: 13px; max-height: 26vh; }
 }
+.ed-std { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ed-std .hint { margin: 0; }
+.pc-conv { margin: 0; }

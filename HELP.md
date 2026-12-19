@@ -217,8 +217,18 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 6. ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.
 7. Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.
 8. Key change: Edit Song › Key. For pasted songs the new chords are written into the sheet itself (nothing is painted over), and the top says e.g. “Key A (transposed from G)”.
-9. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style.
+9. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style. “Fit page” makes the text as big as fits on one page (never smaller than a readable size); a long song goes over two pages instead.
 10. Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.
+
+## Standard sheet for your Pints songs
+
+1. Any song with a PDF (from The Pints or Files) can be turned into the app’s standard sheet: the same font, sizes, section tags and orange chords as a pasted song. Library › ⋯ › “Make standard sheet…”, or Edit Song › Key › “Make standard sheet…”.
+2. The app reads the words and chords from the PDF and opens them in the Paste chords window. Check the preview. If a chord landed on the wrong letter, move its [chord] in the box; fix any word the same way. Pick Text size, Columns and Chords style, then tap “Use standard sheet”.
+3. Your original PDF stays on this device. Switch back any time: Library › ⋯ › “Switch back to the original sheet” (or Edit Song › Key). Switch again with “Use the standard sheet”: your text and layout are kept.
+4. With the standard sheet, a key change writes the new chords into the sheet itself instead of painting over the page.
+5. Drawings and text boxes belong to the sheet you drew them on: the original keeps its own, and the standard sheet has its own.
+6. Backups keep both the standard sheet and the original. Sending a set to a friend sends the sheet you are using. Nothing in The Pints is ever changed.
+7. Scanned PDFs (pictures of a page) have no text to read, so they can’t be made into a standard sheet.
 
 ## Song key and transpose
 
@@ -288,9 +298,9 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 9. A backup only ever starts when you tap for it. If Google asks you to sign in again first, you come back to a “Back up now” button rather than the backup starting on its own.
 10. Settings › “Save backup file to this iPad”: the same backup as a file in the Files app, no Google needed.
 11. To restore (for example on a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that iPad.
-12. Share with band: Settings › “Share with band…”. Tick the gigs to send (Practice gigs start unticked). The file holds only those gigs, their sets, the songs in them (PDF, banner, key, YouTube link, drawings) and their Run Sheets. YouTube-only songs are left out unless you tick “Include YouTube-only songs”. Tick “Leave out my drawings and text boxes” to keep those private. Send the file by AirDrop, Messages or email.
-13. Bandmates: install the app, then Settings › “Import shared setup” and pick the file. It adds or updates those gigs and songs and keeps everything of their own (songs, sets, practice gigs). Your “Basic Set” sets go into their Basic Set. A song they already got from The Pints is updated, not doubled. Importing a newer file updates the sets; sets you deleted are removed from their copy.
-14. A full backup file is for your own iPads only: “Restore from backup file” replaces everything. A share file can’t be used with Restore, and a full backup can’t be used with Import shared setup.
+12. Sharing with the band: use “Send sets or gigs to a friend” (Setlists or Settings › 📤 Send to a friend…). Tick whole gigs to send their sets, songs and Run Sheet. The old “Share with band” button was removed in v1.45.0 because Send to a friend does the same job.
+13. Old band share files still open: Setlists or Settings › “📥 Import set or gig…” and pick the file. It adds or updates those gigs and songs and keeps everything of the bandmate’s own (songs, sets, practice gigs).
+14. A full backup file is for your own iPads only: “Restore from backup file” replaces everything. Set, gig and old band share files can’t be used with Restore, and a full backup can’t be used with Import set or gig.
 15. Bandmates can also import from The Pints themselves (they have their own access). Their Google account must first be added to the app’s Google test users list; ask Muz.
 
 ## Updates

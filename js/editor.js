@@ -38,7 +38,7 @@ const SVG = {
 };
 const svg = name => { const s = icon('x'); s.innerHTML = SVG[name]; s.setAttribute('width', '22'); s.setAttribute('height', '22'); return s; };
 
-export function openEditor(container, song, { onDone, noBanner = false }) {
+export function openEditor(container, song, { onDone, onSheet, noBanner = false }) {
   let pi = 0;
   let disp = { w: 0, h: 0 };     // page area size at zoom 1 (CSS px)
   let bandPx = 0;                // banner strip above the page (CSS px, zoom 1)
@@ -227,7 +227,8 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     }
     if (!body.isConnected) return;
     const k = song.key;
-    if (!song.chordMap.count || !k || !k.orig) { body.replaceChildren(h('p', { class: 'hint' }, 'No chord lines found in this song, so it can’t be transposed.')); return; }
+    if (!song.chordMap.count || !k || !k.orig) {
+      if (onSheet && song.std && !song.std.on) { body.replaceChildren(sheetRow()); return; } body.replaceChildren(h('p', { class: 'hint' }, 'No chord lines found in this song, so it can’t be transposed.')); return; }
     const kv = o => o.pc + (o.minor ? 'm' : '');
     const origSel = h('select', { class: 'text-input key-sel', 'aria-label': 'Song key' }, ...allKeyOptions().map(o => h('option', { value: kv(o) }, o.name)));
     origSel.value = kv(k.orig);
@@ -242,10 +243,20 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     body.replaceChildren(
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Song is in'), origSel),
       h('p', { class: 'hint' }, k.set ? 'You set this key.' : 'Guessed from the chords. Change it if it’s wrong.'),
-      song.chordpro ? h('p', { class: 'hint' }, 'Pasted song: a key change writes the new chords into the sheet itself.') : '',
+      song.chordpro ? h('p', { class: 'hint' }, 'Standard sheet: a key change writes the new chords into the sheet itself.') : '',
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Play in'), toSel),
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
-      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
+      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '',
+      sheetRow());
+  }
+  // Standard sheet (v1.45.0): make one from this PDF, or switch between it and the original.
+  function sheetRow() {
+    if (!onSheet || song.kind === 'runsheet') return '';
+    const go = what => { endEdit(); flush().then(() => { cleanup(); onSheet(what); }); };
+    if (song.std && song.std.on) return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'This is the standard sheet. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => go('original') }, 'Switch back to the original sheet'));
+    if (song.std && song.std.cp) return h('div', { class: 'ed-std' }, h('button', { class: 'btn', onclick: () => go('standard') }, 'Use the standard sheet'));
+    if (song.chordpro) return '';
+    return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'Standard sheet: same font, sizes and chord colour as every other song, and a key change rewrites the chords. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => go('make') }, 'Make standard sheet…'));
   }
   async function keyChanged() {
     // Pasted songs: draw the sheet again in the new key (chords rewritten, nothing painted over).

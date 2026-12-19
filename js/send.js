@@ -2,10 +2,10 @@
 // share sheet (Mail, Messages, AirDrop, Files). The friend imports it from Setlists › Import.
 // Their own songs are never changed: songs they already have are matched (same id, same Pints file or
 // same YouTube video) and kept as they are; only new songs are added.
-import { h, toast, modal, pickFiles } from './ui.js';
+import { h, toast, modal, pickFiles, confirmBox } from './ui.js';
 import { db, uid } from './db.js';
 import { state, isVideoSong } from './store.js';
-import { toBase64, fromBase64, saveFile } from './backup.js';
+import { toBase64, fromBase64, saveFile, readShare, importShare } from './backup.js';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const fmtMB = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(1)} MB`;
@@ -105,6 +105,7 @@ export function sendDialog(currentSet) {
 async function songOut(s, o) {
   const out = { ...s };
   delete out.ytPos;
+  delete out.std;   // a friend gets the sheet in use; the kept original (standard sheet songs) stays here
   if (!o.notes) { out.banner = { ...(s.banner || {}), text: '' }; out.ann = {}; }
   if (!o.youtube) { delete out.youtube; delete out.ytStart; delete out.ytRate; }
   out.pdf = null;
@@ -129,14 +130,27 @@ async function buildFile({ gigs, sets }, o) {
   return JSON.stringify(out);
 }
 
+// An old band share file: adds or updates its gigs and songs, keeps everything of your own.
+async function importOldShare(data, onDone) {
+  let info;
+  try { info = readShare(JSON.stringify(data)); } catch (e) { toast(e.message); return; }
+  if (!await confirmBox('Import band share file?', `This file is from the old “Share with band” button. It adds or updates ${info.songs} song${info.songs === 1 ? '' : 's'} and the gig${info.gigs.length === 1 ? '' : 's'} ${info.gigs.join(', ')}. Your own songs, sets and practice gigs stay. Songs you already have are updated (PDF, banner, key and link).`, 'Import')) return;
+  try {
+    const r = await importShare(info.data);
+    toast(`Imported: ${r.added} new song${r.added === 1 ? '' : 's'}, ${r.updated} updated, ${r.sets} set${r.sets === 1 ? '' : 's'}`);
+    onDone && await onDone();
+  } catch (e) { toast('Import failed: ' + e.message); }
+}
+
 // ---------------- Import ----------------
 export async function importDialog(onDone) {
   const [f] = await pickFiles('', false);
   if (!f) return;
   let data;
   try { data = JSON.parse(await f.text()); } catch { toast('That file is not a Muz Page Turner file'); return; }
+  if (data && data.app === 'muz-page-turner' && data.share) { await importOldShare(data, onDone); return; }   // old "Share with band" files (before v1.45.0)
   if (!data || data.app !== 'muz-page-turner' || !data.send) {
-    toast(data && data.share ? 'That is a band share file: use Settings › “Import shared setup”.' : data && data.songs ? 'That is a full backup: use Settings › Restore.' : 'That file is not a Muz Page Turner set or gig file');
+    toast(data && data.songs ? 'That is a full backup: use Settings › Restore.' : 'That file is not a Muz Page Turner set or gig file');
     return;
   }
   // Which songs they already have (kept as they are) and which are new.
