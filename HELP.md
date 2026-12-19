@@ -52,10 +52,11 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Add songs
 
-1. From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.
-2. From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.
-3. To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.
-4. From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.
+1. The add buttons are in the order you use them most: YouTube first, then The Pints, then PDFs from Files (same order in the Library, the iPhone “+ Add songs” tiles and the Import tab).
+2. From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.
+3. From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.
+4. From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.
+5. To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.
 
 ## Library
 
@@ -67,7 +68,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 4. Back up to your Google Drive
 5. Play: pick a set and play
 6. Search your songs
-7. Add songs: PDFs from Files, from The Pints, or YouTube links
+7. Add songs: YouTube links, from The Pints, or PDFs from Files
 8. Select several songs (to delete them)
 9. Filter: All, Sheets, YouTube only and more
 10. Drag to change the name column width
@@ -88,7 +89,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 9. The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.
 10. Name column width: drag the thin amber bar at the right edge of the song names to make the names wider or narrower. It is remembered, separately for portrait and landscape. Double tap the bar to go back to the normal width.
 11. Delete several songs: tap “Select…”, tick songs (tap a row or its box), or use “Select all shown” (it follows the filter and search). Tap “Delete selected”. The check box lists the songs and any sets they are in; they are taken out of those sets too. Tap Done to finish.
-12. Filter chips under the buttons: All, Sheets (songs with a PDF), ▶ YouTube only, Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.
+12. Filter chips under the buttons: All, ▶ YouTube only, Sheets (songs with a PDF), Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.
 13. Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. Letters with no songs showing are dimmed. The Setlists library list has it too.
 14. “Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.
 

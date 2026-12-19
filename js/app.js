@@ -23,7 +23,7 @@ import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.39.1';
+export const APP_VERSION = '1.40.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -244,16 +244,16 @@ function renderLibrary() {
     nameCol && nameCol.place();
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
-        h('p', null, 'Tap “Add PDFs from Files” to bring in PDFs saved on this iPad, or import from The Pints.')));
+        h('p', null, 'Tap “+ Add from YouTube” to add songs from video links, import from The Pints, or add PDFs saved on this iPad.')));
     } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
   fill();
   main.replaceChildren(h('div', { class: 'view' },
     h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count),
     h('div', { class: 'view-head lib-actions' },
-      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
-      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
       h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube'),
+      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
+      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs'),
       selBtn),
     selBar,
@@ -371,15 +371,15 @@ function videoSongEditor(s) {
   }, { onClose: () => render() });
 }
 
-// iPhone: one "+ Add songs" button opens big tiles for the three ways to add.
+// iPhone: one "+ Add songs" button opens big tiles for the three ways to add (YouTube, The Pints, Files: Muz's order of use).
 function addMenu() {
   modal((box, close) => {
     const tile = (t, sub, fn) => h('button', { class: 'set-tile add-tile', onclick: () => { close(); fn(); } }, h('b', null, t), h('span', { class: 'st-sub' }, sub));
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
       h('div', { class: 'set-grid add-grid' },
-        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles),
+        tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
         tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),
-        tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render))));
+        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles)));
   });
 }
 
@@ -538,17 +538,13 @@ function chooseRunSheet() {
   });
 }
 
-// ---------------- Import (Files + The Pints) ----------------
+// ---------------- Import (YouTube, The Pints, then Files: Muz's order of use) ----------------
 let pintsResults = null;
 let pintsTerm = '';
 const convertStatus = new Map(); // driveId -> text
 
 function renderImport() {
   const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Import')));
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'From this iPad (Files app)'),
-    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
   v.append(h('div', { class: 'card' },
     h('h2', null, 'From YouTube (practice songs)'),
     h('p', null, 'A video link adds a song with no chord sheet: in Play its video fills the screen. A playlist link adds every video and makes a new set. Needs internet. You can attach a PDF to the song later.'),
@@ -602,6 +598,10 @@ function renderImport() {
     pints.append(h('label', { class: 'search' }, icon('search'), input), status, results);
     if (pintsResults) fillResults(); else run();
   }
+  v.append(h('div', { class: 'card' },
+    h('h2', null, 'From this iPad (Files app)'),
+    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
+    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
   main.replaceChildren(v);
 }
 

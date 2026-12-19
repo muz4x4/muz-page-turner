@@ -53,10 +53,11 @@ export const HELP = [
     'Play works the same in both. The choice is remembered on each device, so you can hand a bandmate an iPad set to Simple. There is no code: anyone can tap Full.',
   ] },
   { title: 'Add songs', items: [
+    'The add buttons are in the order you use them most: YouTube first, then The Pints, then PDFs from Files (same order in the Library, the iPhone “+ Add songs” tiles and the Import tab).',
+    'From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.',
     'From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.',
     'From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.',
     'To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.',
-    'From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.',
   ] },
   { title: 'Library', items: [
     'Songs show as “Song name - Artist”. Tap the pencil (or ⋯ › Song name and artist) to change them: a popup has two boxes, Song name and Artist. In the Artist box start typing and the artists you already have show as big rows, so tap one and the spelling always matches; if it’s someone new, tap “+ New artist”. Common misspellings are fixed for you (CCR becomes Creedence Clearwater Revival). If you change the artist of a song, a tick box offers to change it on every other song by that artist too.',
@@ -70,7 +71,7 @@ export const HELP = [
     'The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.',
     'Name column width: drag the thin amber bar at the right edge of the song names to make the names wider or narrower. It is remembered, separately for portrait and landscape. Double tap the bar to go back to the normal width.',
     'Delete several songs: tap “Select…”, tick songs (tap a row or its box), or use “Select all shown” (it follows the filter and search). Tap “Delete selected”. The check box lists the songs and any sets they are in; they are taken out of those sets too. Tap Done to finish.',
-    'Filter chips under the buttons: All, Sheets (songs with a PDF), ▶ YouTube only, Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.',
+    'Filter chips under the buttons: All, ▶ YouTube only, Sheets (songs with a PDF), Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.',
     'Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. Letters with no songs showing are dimmed. The Setlists library list has it too.',
     '“Edit Song” opens the editor (banner, drawing, text, key). ⋯ has Play, Save PDF with my notes, Replace PDF and Delete.',
   ] },

@@ -5,8 +5,8 @@ import { artistTest, artistSearch } from './artists.js';
 
 export const FILTERS = [
   { id: 'all', label: 'All', test: () => true },
-  { id: 'sheets', label: 'Sheets', test: s => !isVideoSong(s) },
   { id: 'video', label: '▶ YouTube only', test: s => isVideoSong(s) },
+  { id: 'sheets', label: 'Sheets', test: s => !isVideoSong(s) },
   { id: 'hasyt', label: 'Sheets + YouTube', test: s => !isVideoSong(s) && !!s.youtube },
   { id: 'noyt', label: 'Sheets, no YouTube', test: s => !isVideoSong(s) && !s.youtube },
 ];
