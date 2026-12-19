@@ -20,7 +20,7 @@ export const HELP_INTRO = {
   features: [
     'Play mode: full screen, pedal, tap or swipe page turns, next-song warnings.',
     'Setlists and gigs: drag songs into sets; each gig has its own sets and Run Sheet.',
-    'Import from The Pints: search, convert to PDF, add to your Library.',
+    'Import from The Pints: search, convert to PDF, add to your Library, with artists kept tidy.',
     'Edit Song: stage-note banner, Apple Pencil drawing and text boxes.',
     'Change key: chords transposed right on the sheet.',
     'YouTube for every song: start marks, speed, skip back, auto-next, Sheets or YouTube play.',
@@ -54,6 +54,10 @@ export const HELP = [
     'From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.',
   ] },
   { title: 'Library', items: [
+    'Songs show as “Song name - Artist”. Tap the pencil (or ⋯ › Song name and artist) to change them: a popup has two boxes, Song name and Artist. In the Artist box start typing and the artists you already have show as big rows, so tap one and the spelling always matches; if it’s someone new, tap “+ New artist”. Common misspellings are fixed for you (CCR becomes Creedence Clearwater Revival). If you change the artist of a song, a tick box offers to change it on every other song by that artist too.',
+    'Manage artists (in the pencil popup, or at the bottom of the artist search list): rename an artist on all their songs at once. Renaming to an artist you already have merges the two. Undo works for 15 seconds.',
+    'Searching: two boxes sit right above the song list. The left one finds songs by title or artist as you type. The right one, “👤 Artist”, lists artists as you type (with how many songs each has, plus “No artist yet”); tap one to show only their songs, and ✕ to show everyone again. The Setlists library has the same two boxes, remembered separately.',
+    '“Tidy names…” suggests a clean title and an artist for every song: it takes the artist out of names like “Khe Sanh – Cold Chisel”, drops extras like “- G”, “NEW” or “chords”, fixes spellings and ALL CAPS, and fills in the artist for well-known songs. You see every change with a tick and can type over any of them; rows marked “check artist” (songs with more than one famous version) start unticked. Nothing changes until you tap Apply, and Undo puts it all back.',
     'Tap a song to play it (practice).',
     'Tap the pencil to rename a song. The list is always A–Z.',
     'Search: type part of a name in the search box. The ✕ in the box clears it. Search boxes in Setlists and Import have the ✕ too.',

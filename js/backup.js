@@ -92,13 +92,15 @@ export function readShare(text) {
 export async function importShare(data) {
   const mySongs = await db.getAll('songs'), myRecs = await db.getAll('setlists');
   const mine = new Map(mySongs.map(s => [s.id, s]));
-  const byDrive = new Map(mySongs.filter(s => s.source && s.source.id && s.kind !== 'runsheet').map(s => [s.source.type + ':' + s.source.id, s]));
+  // Same source = same song: a Pints file (source.driveId) or a YouTube video (source.id)
+  const srcKey = src => src && (src.driveId || src.id) ? src.type + ':' + (src.driveId || src.id) : '';
+  const byDrive = new Map(mySongs.filter(s => srcKey(s.source) && s.kind !== 'runsheet').map(s => [srcKey(s.source), s]));
   const idMap = new Map();   // file song id -> id on this device
   let added = 0, updated = 0;
   for (const f of data.songs) {
     const { pdf, ...meta } = f;
     let have = mine.get(meta.id);
-    if (!have && meta.kind !== 'runsheet' && meta.source && meta.source.id) have = byDrive.get(meta.source.type + ':' + meta.source.id);
+    if (!have && meta.kind !== 'runsheet' && srcKey(meta.source)) have = byDrive.get(srcKey(meta.source));
     const id = have ? have.id : meta.id;
     idMap.set(meta.id, id);
     const rec = { ...(have || {}), ...meta, id };

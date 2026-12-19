@@ -108,6 +108,8 @@ export async function addSongFromPdf(name, buf, source) {
 
 // A song with no PDF, only a YouTube video (for practice). pageCount 0 marks it.
 export const isVideoSong = s => !!s && !s.pageCount;
+// How a song shows in lists: “Song name - Artist”.
+export const fullName = s => s ? (s.artist ? `${s.name} - ${s.artist}` : s.name) : '';
 export async function addYouTubeSong(name, videoId) {
   const song = {
     id: uid(), name: (name || '').trim() || 'YouTube video', pageCount: 0, pageSizes: [], youtube: videoId,

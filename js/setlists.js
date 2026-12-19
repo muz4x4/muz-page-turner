@@ -2,10 +2,11 @@
 import { ytButton, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
-import { filterChips, filterSongs, getFilter } from './songfilter.js';
+import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
 import { setTilesRow, noteUse, setTile } from './setpicker.js';
+import { nameParts } from './artists.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
-import { state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
+import { fullName, state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
 
 let currentId = localStorage.getItem('mpt.currentSetlist') || null;
 let libFilter = '';
@@ -50,14 +51,14 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       const toggle = () => { on ? pickSet.delete(idx) : pickSet.add(idx); rerender(); };
       setList.append(h('div', { class: 'row sl-row sl-pick' + (on ? ' sel' : ''), 'data-idx': idx, onclick: e => { if (e.target.type !== 'checkbox') toggle(); } },
         h('input', { type: 'checkbox', class: 'sel-box', checked: on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); toggle(); } }),
-        h('span', { class: 'idx' }, String(idx + 1)), h('span', { class: 'nm' }, s.name)));
+        h('span', { class: 'idx' }, String(idx + 1)), h('span', { class: 'nm' }, fullName(s))));
       return;
     }
     const handle = h('span', { class: 'handle', 'aria-label': 'Drag to reorder' }, icon('grip'));
     const startIdx = sl.songIds.slice(0, idx).filter(x => songById(x)).length;
     const row = h('div', { class: 'row sl-row' + (ytMode && !s.youtube ? ' no-vid' : ''), title: ytMode && !s.youtube ? 'No YouTube link: skipped when playing YouTube' : null, 'data-idx': idx, onclick: e => { if (!e.target.closest('button, .handle')) onPlay(sl, startIdx); } },
       handle, h('span', { class: 'idx' }, String(idx + 1)),
-      h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, s.name),
+      h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, ...nameParts(s)),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
       h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSongs(sl, [idx]) }, '⇄'),
       h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
@@ -214,7 +215,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       const inSet = sl.songIds.includes(s.id);
       const handle = h('span', { class: 'handle', 'aria-label': 'Drag into setlist' }, icon('grip'));
       const row = h('div', { class: 'row lib-row', 'data-letter': letterOf(s.name) }, handle,
-        h('button', { class: 'nm nm-play', 'aria-label': 'Play ' + s.name, onclick: () => onPlaySong(s) }, s.name),
+        h('button', { class: 'nm nm-play', 'aria-label': 'Play ' + s.name, onclick: () => onPlaySong(s) }, ...nameParts(s)),
         inSet ? h('span', { class: 'in-set' }, 'In set') : null,
         h('button', { class: 'btn icon', style: { color: 'var(--amber)' }, 'aria-label': 'Add to setlist', onclick: async () => {
           sl.songIds.push(s.id); await saveSetlist(sl); rerender(); toast(`Added ${s.name}`);
@@ -224,11 +225,10 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     }
     if (!state.songs.length) libList.append(h('div', { class: 'empty' }, 'No songs yet. Import some first.'));
   };
-  const search = h('input', { type: 'search', placeholder: 'Search library', value: libFilter, 'aria-label': 'Search library' });
-  search.addEventListener('input', () => { libFilter = search.value; fillLib(); });
+  const sr = searchRow('setlists', { value: libFilter, placeholder: 'Search songs or artists', onText: v => { libFilter = v; fillLib(); }, onArtist: () => fillLib() });
   fillLib();
   const right = h('div', { class: 'sl-col' }, h('h2', { style: { margin: '0', fontSize: '20px' } }, 'Library'), h('p', { class: 'hint' }, 'Tap a song to play it, + to add it to this set.'),
-    h('label', { class: 'search' }, icon('search'), search), chips.el, alphaIndex(libList));
+    chips.el, sr.el, alphaIndex(libList));
 
   const cols = h('div', { class: 'sl-cols' });
   const split = h('div', { class: 'sl-split', role: 'separator', 'aria-label': 'Drag to change the width of the Library. Double tap to reset.' }, h('span'));

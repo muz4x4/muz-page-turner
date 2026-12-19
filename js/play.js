@@ -4,7 +4,7 @@
 import { h, icon, modal } from './ui.js';
 import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
-import { songById, isVideoSong } from './store.js';
+import { songById, isVideoSong, fullName } from './store.js';
 import { openVideo, videoPanel, autoNextOn } from './youtube.js';
 
 let P = null; // current play session
@@ -219,7 +219,7 @@ function showVideoSong(autoplay) {
   }
   P.vidList.replaceChildren(h('div', { class: 'pv-list-head' }, P.title || 'Songs'),
     ...P.songs.map((s, i) => h('button', { class: 'pv-item' + (i === P.si ? ' cur' : ''), onclick: () => goSong(i) },
-      h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, s.name), isVideoSong(s) ? h('span', { class: 'yt-dot' }, '▶') : null)));
+      h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, fullName(s)), isVideoSong(s) ? h('span', { class: 'yt-dot' }, '▶') : null)));
   const curEl = P.vidList.querySelector('.cur');
   if (curEl) curEl.scrollIntoView({ block: 'nearest' });
   P.vid.load(song, autoplay, { i: P.si, n: P.songs.length });
@@ -302,7 +302,7 @@ function prefetch(dpr) {
 function updateBar(L) {
   const song = P.songs[P.si];
   P.posEl.textContent = `${P.si + 1}/${P.songs.length}`;
-  P.titleEl.textContent = song.name;
+  P.titleEl.textContent = fullName(song);
   P.ytBtn.hidden = !song.youtube;
   const nStops = L ? L.stops.length : 1;
   let pg = L ? `p${P.pi + 1}/${song.pageCount}` : 'YouTube';
@@ -391,7 +391,7 @@ function jumpList() {
     P.songs.forEach((s, i) => list.append(
       h('button', { class: 'pick-row' + (i === P.si ? ' cur' : ''), onclick: () => { close(); goSong(i); } },
         h('span', { class: 'idx', style: { color: 'var(--amber)', fontWeight: 700, width: '28px' } }, String(i + 1)),
-        h('b', null, s.name), h('span', { class: 'chip' }, asVid(s) ? '▶ YouTube' : `${s.pageCount} p`))));
+        h('b', null, fullName(s)), h('span', { class: 'chip' }, asVid(s) ? '▶ YouTube' : `${s.pageCount} p`))));
     box.append(list);
   });
 }
