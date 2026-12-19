@@ -19,10 +19,11 @@ import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts } from './artists.js';
+import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.38.0';
+export const APP_VERSION = '1.39.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -144,7 +145,14 @@ tabbar.addEventListener('click', e => {
   if (b) go(b.dataset.view);
 });
 
+initUiMode(simple => {
+  if (editor) return;   // leave an open Edit Song screen alone; the switch applies when it closes
+  go(simple && view === 'import' ? 'library' : view);
+  toast(simple ? 'Simple screens: just finding and playing songs. Tap Full for adding and editing.' : 'Full screens: everything for adding and editing.');
+});
+
 function go(v) {
+  if (isSimple() && v === 'import') v = 'library';
   if (editor) { editor.cleanup(); editor = null; }
   setPedalHandler(null);
   view = v;
@@ -247,19 +255,20 @@ function renderLibrary() {
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs'),
       h('button', { class: 'btn tidy-btn', hidden: selMode || !state.songs.length, onclick: () => tidyArtists(render) }, 'Tidy names…'), selBtn),
     selBar,
-    h('p', { class: 'hint' }, selMode ? 'Tap songs to tick them, then Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
+    h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
+    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
     chips.el,
     sr.el,
-    colHead,
-    alphaIndex(listEl)));
+    (() => { const w = alphaIndex(listEl); w.append(colHead); return w; })()));
   nameCol.place();
 }
 
 // Name column width in the Library: drag the handle; remembered per orientation.
 const NAME_W = () => 'mpt.nameW.' + (innerHeight > innerWidth ? 'p' : 'l');
 function nameColumn(listEl) {
-  const grip = h('button', { class: 'lch-grip', 'aria-label': 'Drag to change the name column width. Double tap to reset.' }, h('span', null, '⟷'));
-  const head = h('div', { class: 'lib-colhead' }, h('span', { class: 'lch-lbl' }, 'Drag to change the name width'), grip);
+  // A thin amber bar on the edge of the name column, like the Setlists divider (no extra row).
+  const grip = h('button', { class: 'lch-grip', title: 'Drag to change the name width', 'aria-label': 'Drag to change the name column width. Double tap to reset.' }, h('span'));
+  const head = h('div', { class: 'lib-colhead' }, grip);
   const apply = () => {
     const w = +localStorage.getItem(NAME_W());
     if (w) listEl.style.setProperty('--name-w', w + 'px'); else listEl.style.removeProperty('--name-w');
@@ -269,8 +278,9 @@ function nameColumn(listEl) {
     const n = nameEl();
     head.hidden = !n;
     if (!n) return;
-    const x = n.getBoundingClientRect().right - head.getBoundingClientRect().left;
-    grip.style.left = x + 'px'; head.firstChild.style.left = (x + 38) + 'px';
+    const hb = head.getBoundingClientRect(), nb = n.getBoundingClientRect(), lb = listEl.getBoundingClientRect();
+    grip.style.left = (nb.right - hb.left + 5) + 'px';
+    grip.style.top = Math.max(0, Math.min(lb.height, listEl.clientHeight) / 2 - 40) + 'px';
   });
   const maxW = () => {
     const n = nameEl(); if (!n) return 600;

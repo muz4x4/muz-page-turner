@@ -47,6 +47,11 @@ export const HELP = [
     'While it’s connected the on-screen keyboard is hidden. To type, tap the keyboard button at the bottom right of the screen, or hold the left pedal for 3 seconds.',
     'Trouble? Switch it off and on, or in Settings › Bluetooth tap ⓘ next to iRig BlueTurn › Forget This Device, then pair again. If it misbehaves, turn off Settings › Accessibility › Keyboards › Full Keyboard Access.',
   ] },
+  { title: 'Simple or Full screens', items: [
+    'The Simple | Full switch at the top changes how much you see. Simple is for just playing: find a song, pick a gig and set, Play. Full has everything for adding and editing.',
+    'Simple hides: the Import tab, the “+ Add” buttons, Tidy names, Select, the filter chips, the pencil, Edit Song, the ⋯ menu, “+ YouTube” (songs with a video keep their ▶ button), the pages and key labels, and in Setlists the library pane, drag dots, ⇄ and ✕ buttons, set renaming and Copy, Move, Merge and Delete.',
+    'Play works the same in both. The choice is remembered on each device, so you can hand a bandmate an iPad set to Simple. There is no code: anyone can tap Full.',
+  ] },
   { title: 'Add songs', items: [
     'From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.',
     'From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.',
@@ -63,7 +68,7 @@ export const HELP = [
     'Search: type part of a name in the search box. The ✕ in the box clears it. Search boxes in Setlists and Import have the ✕ too.',
     'Under each name: pages | key | your notes (banner text, or e.g. “1 drawing · 2 text”), lined up in columns. Nothing is shown when a song has no notes. An amber key like “G → A” means the song is transposed.',
     'The list keeps its place: after Edit Song, YouTube, renaming or playing you come back to where you were.',
-    'Name column width: drag the amber ⟷ handle above the list to make the names wider or narrower. It is remembered, separately for portrait and landscape. Double tap the handle to go back to the normal width.',
+    'Name column width: drag the thin amber bar at the right edge of the song names to make the names wider or narrower. It is remembered, separately for portrait and landscape. Double tap the bar to go back to the normal width.',
     'Delete several songs: tap “Select…”, tick songs (tap a row or its box), or use “Select all shown” (it follows the filter and search). Tap “Delete selected”. The check box lists the songs and any sets they are in; they are taken out of those sets too. Tap Done to finish.',
     'Filter chips under the buttons: All, Sheets (songs with a PDF), ▶ YouTube only, Sheets + YouTube (a PDF with a video link) and Sheets, no YouTube. The number on each chip is how many songs it holds. Filters work together with search. The Library and the Setlists library list each remember their own filter, even after the app is closed.',
     'Jump down the list with the A–Z strip on the right (tap a letter or slide your finger). On a short screen letters are grouped, like A–C. Letters with no songs showing are dimmed. The Setlists library list has it too.',

@@ -490,10 +490,10 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .yr-n { color: var(--muted); min-width: 24px; text-align: right; flex: none; padding-top: 2px; }
 .yr-title { flex: 1; min-width: 0; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
 .yr-have { display: block; font-size: 13px; color: var(--muted); }
-.lib-colhead { position: relative; height: 34px; margin-bottom: 4px; }
-.lch-lbl { position: absolute; left: 12px; top: 8px; font-size: 13px; color: var(--muted); }
-.lch-grip { position: absolute; top: 0; transform: translateX(-50%); width: 56px; height: 34px; border-radius: 10px; border: 1px solid var(--amber); background: rgba(245,166,35,.14); color: var(--amber); font-size: 20px; font-weight: 800; touch-action: none; display: flex; align-items: center; justify-content: center; }
-.lch-grip.on { background: var(--amber); color: #1a1a1a; }
+.lib-colhead { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.lch-grip { position: absolute; top: 0; transform: translateX(-50%); width: 24px; height: 80px; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: col-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.lch-grip span { width: 6px; height: 72px; border-radius: 3px; background: var(--amber); opacity: .7; box-shadow: 0 0 0 2px var(--bg, #111); }
+.lch-grip.on span, .lch-grip:hover span { opacity: 1; }
 .sel-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--amber); border-radius: 12px; background: var(--panel); }
 .sel-count { font-weight: 700; margin-right: auto; }
 .sel-box { width: 26px; height: 26px; flex: none; margin: 0 4px; }
@@ -929,4 +929,26 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 @media (max-width: 700px), (max-height: 500px) {
   .search-row { gap: 6px; } .search-row > .search { flex: 1.3 1 0; }
   .ar-search-in { font-size: 15px; padding-right: 36px; }
+}
+
+/* ---- Simple / Full switch (js/uimode.js). Simple hides the adding and editing controls. ---- */
+.mode-sw { display: flex; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; flex: none; }
+.mode-sw button { background: var(--panel2); color: var(--muted); border: 0; padding: 0 14px; min-height: 40px; font-weight: 700; font-size: 15px; }
+.mode-sw button.on { background: #2f7de1; color: #fff; }
+body.simple .lib-actions, body.simple .lib-view-hint, body.simple .lib-colhead, body.simple .rename-btn, body.simple .edit-song-btn,
+body.simple .song-row .btn.icon, body.simple .yt-btn.yt-none, body.simple .song-row .key-chip, body.simple .song-row .pages-chip, body.simple .sf-chips,
+body.simple .tabbar button[data-view="import"],
+body.simple .sl-cols > :not(:first-child), body.simple .sl-hintrow, body.simple .sl-row .handle, body.simple .sl-send, body.simple .sl-row .btn.icon.danger,
+body.simple .dropzone, body.simple .sl-actions, body.simple .sl-name, body.simple .set-tile.all .st-sub { display: none !important; }
+.simple-only { display: none !important; } body.simple .simple-only { display: block !important; }
+body.simple .sl-cols { grid-template-columns: 1fr !important; }
+body.simple .song-row { display: flex !important; }
+body.simple .song-row .name-play { flex: 1 1 auto !important; }
+@media (max-width: 900px) and (min-width: 701px) { .brand span.long { display: none; } #updateBtn .u-long { display: none; } #updateBtn .u-short { display: inline; } }
+@media (max-width: 700px) {
+  .mode-sw button { padding: 0 8px; min-height: 34px; font-size: 13px; }
+  .mode-sw button:not(.on) { display: none; }
+  .mode-sw button.on::after { content: ' ⇄'; }
+  .topbar { gap: 4px !important; padding-left: 6px !important; padding-right: 6px !important; }
+  .topbar .brand { display: none; }
 }
