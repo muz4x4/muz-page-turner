@@ -148,6 +148,7 @@ export const HELP = [
     'The app makes a tidy standard sheet: title, artist and key at the top, grey section tags (Intro, Verse 1, Chorus…), orange chords above the words in the same font on every song. The preview under the box shows exactly what you’ll get.',
     'It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.',
     'Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.',
+    'Standard layout: a row of chords at the very top is labelled Intro, and one at the very end Ending. Verses, choruses and other blocks have a clear gap between them, a block is never split between two pages or columns (unless it is longer than a whole page), and chords are in a strong, heavier orange so they stand out. Songs made before v1.47.0 get this layout the next time their sheet is redrawn (a key change, or ⋯ › Change chord text or layout).',
     'Options: Text S, M, L or Fit page (as big as fits on one page). Columns 1 or 2 (2 fits long songs on one page). Chords Above lyrics, or [Inline] to keep chords inside the words.',
     'ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.',
     'Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.',

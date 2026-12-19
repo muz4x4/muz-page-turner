@@ -286,11 +286,14 @@ export async function pdfToChordText(song) {
       xs.push(end);
       line.s = s.replace(/\s+$/, ''); line.xs = xs; line.fs = fs || 10;
     }
+    // the usual distance from one line to the next on this page (sheets differ in line spacing)
+    const steps = lines.slice(1).map((l, k) => lines[k].y - l.y).filter(d => d > 0).sort((x, y) => x - y);
+    const gapStep = steps.length ? steps[Math.floor(steps.length / 2)] : 14;
     const isChordLn = s => { const ts = s.match(/\|+|[^\s|]+/g) || []; return ts.some(t => parseChord(t)) && ts.every(t => parseChord(t) || SYMBOL_RE.test(t)); };
     for (let i = 0; i < lines.length; i++) {
       const L = lines[i], N = lines[i + 1];
       const prev = lines[i - 1];
-      if (prev && prev.y - L.y > Math.max(prev.fs, L.fs) * 2.1) out.push('');   // a gap on the page = a blank line
+      if (prev && prev.y - L.y > Math.max(gapStep * 1.6, Math.max(prev.fs, L.fs) * 1.5)) out.push('');   // a bigger gap than usual = a blank line
       if (isChordLn(L.s) && N && !isChordLn(N.s) && !/\|/.test(L.s) && L.y - N.y < Math.max(L.fs, N.fs) * 2.1 && !/^\s*[\[(]?\s*(intro|verse|chorus|bridge|outro|solo|end|instrumental|strum)/i.test(N.s)) {
         // chords over words: put each chord into the words at the letter under it
         const marks = [];
@@ -320,7 +323,7 @@ export async function pdfToChordText(song) {
       if (/^\s*page \d+( of \d+)?\s*$/i.test(L.s)) continue;
       // the title line at the top of page 1 ("Khe Sanh – Cold Chisel"): the app has its own
       const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      if (p === 1 && i === 0 && song.name && norm(L.s).includes(norm(song.name))) continue;
+      if (i === 0 && song.name && norm(L.s).includes(norm(song.name))) continue;   // repeated at the top of each page
       out.push(L.s);
     }
     out.push('');

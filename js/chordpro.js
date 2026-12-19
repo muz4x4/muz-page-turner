@@ -202,6 +202,16 @@ export function parseSong(text) {
     if (sec && sec.rest.length < 50) { song.items.push({ type: 'tag', label: sec.label, rest: chordOnly(sec.rest) ? barLine(sec.rest) : sec.rest }); continue; }
     song.items.push({ type: 'line', text: line });
   }
+  // Standard layout (Muz): a row of chords at the top is the Intro, at the end it is the Ending.
+  const real = song.items.map((it, k) => [it, k]).filter(([it]) => it.type !== 'blank' && it.type !== 'note');
+  const name = (pos, label) => {
+    const [it, k] = real[pos] || [];
+    if (!it || it.type !== 'line' || !chordRow(it.text)) return;
+    const before = real[pos - 1];
+    if (before && before[0].type === 'tag' && !before[0].rest) return;   // it already has a section name
+    song.items[k] = { type: 'tag', label, rest: it.text.trim() };
+  };
+  if (real.length > 1) { name(0, 'Intro'); name(real.length - 1, 'Ending'); }
   return song;
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -218,6 +228,11 @@ function segments(text) {
   return out;
 }
 
+// A line of only chords and bar marks: "[G]  [D]  [Em]  [C]", "| [C#m] | % | x2"
+function chordRow(text) {
+  const segs = segments(text);
+  return segs.some(s => s.t === 'chord') && segs.every(s => s.t === 'chord' || !s.s.trim() || s.s.trim().split(/\s+/).every(w => SYMBOL_RE.test(w)));
+}
 // A chord stuck to a word ("[A]Lights", "a[C#m]way") means chords go above the words.
 const glued = text => /\[[^\[\]]{1,12}\][A-Za-z'’]|[A-Za-z'’]\[[^\[\]]{1,12}\]/.test(text);
 
@@ -284,7 +299,7 @@ function layoutRows(song, tr, inline) {
 // ---------- drawing the PDF ----------
 const A4 = [595.28, 841.89];
 const M = { x: 42, top: 40, bottom: 36 };
-const COL = { chord: rgb(0.72, 0.34, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.91, 0.91, 0.92) };
+const COL = { chord: rgb(0.78, 0.29, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.91, 0.91, 0.92) };
 export const SIZES = { s: 10, m: 12, l: 14 };
 
 function safe(font, s) {
@@ -337,7 +352,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const plan = fs => {
     // groups that must stay together: a chord row + its words; a tag + the next group
     const lh = fs * 1.22;
-    const hOf = r => r.kind === 'blank' ? fs * 0.75 : r.kind === 'tag' ? fs * 1.55 : r.tag ? Math.max(fs * 1.55, lh) : lh;
+    const hOf = r => r.kind === 'blank' ? fs * 1.5 : r.kind === 'tag' ? fs * 1.55 : r.tag ? Math.max(fs * 1.55, lh) : lh;
     const groups = [];
     for (let i = 0; i < rows.length; i++) {
       const g = [rows[i]];
@@ -345,19 +360,29 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
       if (rows[i].kind === 'tag' && rows[i + 1] && rows[i + 1].kind !== 'blank') { g.push(rows[++i]); if (rows[i].pair && rows[i + 1]) g.push(rows[++i]); }
       groups.push({ rows: g, h: g.reduce((a, r) => a + hOf(r), 0) });
     }
-    const pages = [[[]]]; let y = headH, c = 0;
+    const pages = [[[]]]; let c = 0;
     const room = p => H - M.top - M.bottom - (p === 0 ? headH : 0);
+    const isBlank = g => g.rows.length === 1 && g.rows[0].kind === 'blank';
+    // Blocks (a verse, a chorus…) run from one blank line to the next. A block is never split
+    // between columns or pages unless it is taller than a whole page (Muz).
+    const blocks = [];
     for (const g of groups) {
-      const p = pages.length - 1;
-      const used = pages[p][c].reduce((a, x) => a + x.h, 0);
-      if (used && used + g.h > room(p)) {
-        if (g.rows.length === 1 && g.rows[0].kind === 'blank') continue;
-        if (c + 1 < cols) { c++; pages[p].push([]); } else { pages.push([[]]); c = 0; }
-      }
-      const cur = pages[pages.length - 1][c];
-      if (!cur.length && g.rows.length === 1 && g.rows[0].kind === 'blank') continue;
-      cur.push(g);
+      if (isBlank(g)) { blocks.push({ gs: [g], h: g.h, blank: true }); continue; }
+      const last = blocks[blocks.length - 1];
+      if (last && !last.blank) { last.gs.push(g); last.h += g.h; } else blocks.push({ gs: [g], h: g.h });
     }
+    const next = () => { if (c + 1 < cols) { c++; pages[pages.length - 1].push([]); } else { pages.push([[]]); c = 0; } };
+    const used = () => pages[pages.length - 1][c].reduce((a, x) => a + x.h, 0);
+    for (const b of blocks) {
+      if (b.blank) { if (used() && used() + b.h <= room(pages.length - 1)) pages[pages.length - 1][c].push(b.gs[0]); continue; }
+      if (used() && used() + b.h > room(pages.length - 1) && b.h <= room(pages.length)) next();
+      for (const g of b.gs) {
+        if (used() && used() + g.h > room(pages.length - 1)) next();
+        pages[pages.length - 1][c].push(g);
+      }
+    }
+    // a blank line left at the bottom of a column does nothing
+    for (const pg of pages) for (const col of pg) while (col.length && isBlank(col[col.length - 1])) col.pop();
     return { pages, hOf };
   };
   const widthFs = colW / (maxW * 0.6);
@@ -406,6 +431,8 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
           const font = st === 'chord' || st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
           const color = st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' ? COL.strum : st === 'note' ? COL.grey : COL.text;
           page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : fs, font, color });
+          // chords stand out (Muz): drawn twice, a hair apart, so they are heavier than plain bold
+          if (st === 'chord' || st === 'sym' || st === 'strum') page.drawText(safe(font, run.s), { x: x + run.col * cw + fs * 0.035, y: base, size: fs, font, color });
         }
         y -= rh;
       }
