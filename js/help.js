@@ -137,6 +137,7 @@ export const HELP = [
     'You can mix video songs and PDF songs in any set.',
     'In Play a video song fills the screen: its banner note on top, the video, then the controls. The big blue “⏮ Previous song” and “Next song ⏭” buttons skip songs (the pedal and tapping the list do too). If the video was playing, the next one starts playing by itself; if it was paused, the next one waits for Play. Below them: Play/Pause, ⏮ Start, back 10 to 1 seconds, and Speed. The speed and the place in each video are remembered.',
     'The list of the set’s songs sits beside the video (landscape) or under it (portrait), with full names (long names wrap). Tap any song to jump to it. Drag the amber bar between the video and the list to make the list wider or taller; it is remembered for portrait and landscape separately. Double tap the bar to reset.',
+    'Hide or show that list with the big round amber button on the bar (› or ⌄ hides it, “‹ Songs” or “⌃ Songs” brings it back). When you play just one song the list starts hidden.',
     'Auto-next (“Auto: on”) starts the next song when a video ends. Tap it to turn it off, and each video stops at its end.',
     'Edit Song on a video song lets you type its banner note, change the YouTube link, or “Attach a PDF”, which turns it into a normal song and keeps the video link.',
     'Video songs need internet to play. Backups keep them (name, note, link and speed); they just have no PDF.',

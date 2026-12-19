@@ -206,13 +206,27 @@ function listSizer(wrap, split, list) {
   addEventListener('resize', apply);
 }
 
+function setListOpen(open) {
+  P.listOpen = open;
+  P.vidWrap.classList.toggle('pv-closed', !open);
+  const land = innerWidth > innerHeight;
+  P.vidTog.textContent = open ? (land ? '›' : '⌄') : (land ? '‹ Songs' : '⌃ Songs');
+  P.vidTog.setAttribute('aria-label', open ? 'Hide the song list' : 'Show the song list');
+}
 function showVideoSong(autoplay) {
   const song = P.songs[P.si];
   if (!P.vid) {
     P.vid = videoPanel({ onEnded: () => { if (P && autoNextOn() && P.si < P.songs.length - 1) { P.autoStart = true; next(); } }, onPrev: () => back(), onNext: () => next() });
     P.vidList = h('div', { class: 'pv-list' });
-    const split = h('div', { class: 'pv-split', role: 'separator', 'aria-label': 'Drag to resize the song list. Double tap to reset.' }, h('span'));
+    // Big open/close button on the divider (Muz, v1.43.2); one song on its own starts closed.
+    const tog = h('button', { class: 'pv-tog', onclick: e => { e.stopPropagation(); setListOpen(!P.listOpen); } });
+    tog.addEventListener('pointerdown', e => e.stopPropagation());
+    const split = h('div', { class: 'pv-split', role: 'separator', 'aria-label': 'Drag to resize the song list. Double tap to reset.' }, h('span'), tog);
     P.vidWrap = h('div', { class: 'play-vid' }, P.vid.el, split, P.vidList);
+    P.vidTog = tog;
+    if (P.listOpen == null) P.listOpen = P.songs.length > 1;
+    setListOpen(P.listOpen);
+    addEventListener('resize', () => { if (P && P.vidWrap && P.vidTog) setListOpen(P.listOpen); });
     listSizer(P.vidWrap, split, P.vidList);
     for (const ev of ['pointerdown', 'pointerup']) P.vidWrap.addEventListener(ev, e => e.stopPropagation());   // no tap-zone page turns here
     P.stage.append(P.vidWrap);
