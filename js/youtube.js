@@ -223,9 +223,11 @@ const startOf = song => (fromStart() ? (song.ytStart || 0) : (getPos(song.youtub
 // "Set start" controls shared by both players. getP() gives { song, player, ready }.
 function markControls(getP, after) {
   const markLbl = h('span', { class: 'yt-mark-t' });
-  const clearBtn = h('button', { class: 'btn yt-mark-x', 'aria-label': 'Clear the marked start', onclick: async () => {
-    const { song } = getP(); delete song.ytStart; await saveSong(song); show(); toast('Start mark cleared: Start ⚑ now opens at 0:00');
-  } }, '✕');
+  // Clear flag lives in the Fine-tune popup (Muz, v1.43.1: the ✕ on the Start panel looked out of place)
+  const clearFlag = async song => {
+    const was = song.ytStart; delete song.ytStart; await saveSong(song); show();
+    toast('Start flag cleared: videos open at 0:00', { label: 'Undo', fn: async () => { song.ytStart = was; await saveSong(song); show(); } });
+  };
   const fineTxt = h('span', { class: 'yt-fine-t' }, '± Fine-tune popup');
   const fineBtn = h('button', { class: 'btn yt-fine', 'aria-label': 'Fine-tune the start', onclick: () => fineTune() }, fineTxt, markLbl);
   let fine = null;
@@ -266,7 +268,8 @@ function markControls(getP, after) {
       h('button', { class: 'btn primary', onclick: async () => {
         song.ytStart = t(); await saveSong(song); close(); show(); toast(`Start set at ${fmtT(song.ytStart)} for ${song.name}`);
       } }, 'Save'),
-      h('button', { class: 'btn', onclick: () => close() }, 'Cancel'));
+      h('button', { class: 'btn', onclick: () => close() }, 'Cancel'),
+      h('button', { class: 'btn danger ft-clear', onclick: () => { close(); clearFlag(song); } }, h('span', null, 'Clear flag'), glyph('flag')));
     const close = () => { box.remove(); fine = null; fineBtn.classList.remove('on'); fineTxt.textContent = '± Fine-tune popup'; };
     fine = { close, song };
     fineBtn.classList.add('on'); fineTxt.textContent = '✕ Close popup';
@@ -285,13 +288,13 @@ function markControls(getP, after) {
     const { song } = getP();
     const has = song && song.ytStart != null;
     // No start flag yet: only "Set start ⚑" (and 0:00) show; the flag buttons appear once one is set (Muz, v1.42.1)
-    fineBtn.hidden = clearBtn.hidden = startBtn.hidden = !has;
+    fineBtn.hidden = startBtn.hidden = !has;
     if (has) markLbl.textContent = 'start ' + fmtT(song.ytStart);
     if (fine && fine.song !== song) fine.close();
     if (mk.onShow) mk.onShow();
   }
   const closeFine = () => { if (fine) fine.close(); };
-  const mk = { startBtn, zeroBtn, setBtn, fineBtn, clearBtn, show, closeFine };
+  const mk = { startBtn, zeroBtn, setBtn, fineBtn, show, closeFine };
   return mk;
 }
 const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -312,8 +315,8 @@ function playerGroups(b) {
     { id: 'C', name: 'Small steps', items: b.backs.map(x => I('b' + x.dataset.n, x)), was: ['b5', 'b3', 'b2', 'b1'],
       layout: ids => ({ cols: ids.length, rows: 1, at: Object.fromEntries(ids.map((id, k) => [id, [k + 1, 1, 1, 1]])), same: [ids] }) },
     // Start, Set start, 0:00 and Fine-tune with its ✕; with no start mark Set start fills Fine-tune's place
-    { id: 'D', name: 'Start', items: [I('start', b.MK.startBtn), I('set', b.MK.setBtn), I('zero', b.MK.zeroBtn), I('fine', b.MK.fineBtn), I('clear', b.MK.clearBtn)],
-      layout: ids => { const f = ids.includes('fine'), st = ids.includes('start'); return { cols: 12, rows: 2, at: { start: [1, 1, 6, 1], set: [7, 1, 6, f ? 1 : 2], zero: st ? [1, 2, 6, 1] : [1, 1, 6, 2], fine: [7, 2, 4, 1], clear: [11, 2, 2, 1] }, same: st ? [['start', 'zero']] : [] }; } },
+    { id: 'D', name: 'Start', items: [I('start', b.MK.startBtn), I('set', b.MK.setBtn), I('zero', b.MK.zeroBtn), I('fine', b.MK.fineBtn)],
+      layout: ids => { const f = ids.includes('fine'), st = ids.includes('start'); return { cols: 12, rows: 2, at: { start: [1, 1, 6, 1], set: [7, 1, 6, f ? 1 : 2], zero: st ? [1, 2, 6, 1] : [1, 1, 6, 2], fine: [7, 2, 6, 1] }, same: st ? [['start', 'zero']] : [] }; } },
     // − 1.0× + on one line, the four speeds on the next
     { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x))],
       layout: () => { const at = { slower: [1, 1, 4, 1], rate: [5, 1, 4, 1], faster: [9, 1, 4, 1] }; rateIds.forEach((id, k) => { at[id] = [1 + k * 3, 2, 3, 1]; }); return { cols: 12, rows: 2, at, same: [rateIds, ['slower', 'faster']] }; } },
