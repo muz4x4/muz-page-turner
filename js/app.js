@@ -22,7 +22,7 @@ import { editSongName, tidyArtists, nameParts } from './artists.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.37.0';
+export const APP_VERSION = '1.38.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -63,10 +63,57 @@ let pedalSeenAt = 0;
 const pedalPill = document.getElementById('pedalPill');
 pedalPill.addEventListener('click', openPedalSetup);
 // The cloud button asks first, so a stray tap never starts a backup.
-document.getElementById('backupBtn').addEventListener('click', async () => {
+document.getElementById('backupBtn').addEventListener('click', () => startBackup());
+
+// Back-up window: where it goes, Drive space, and the file name (can be changed) before anything starts.
+function startBackup() {
+  if (!drive.isConfigured()) { backupNow(); return; }
   const last = localStorage.getItem('mpt.lastBackup'), bl = backupLevel(state.songs.length);
-  if (await confirmBox('Back up to your Drive now?', bl.text + ' ' + (last ? `(Last backup: ${new Date(last).toLocaleString('en-AU')}.) ` : '') + 'This saves all songs, notes, sets and gigs to the Muz Page Turner folder in your Google Drive. Keep the app open with the screen on until it finishes.', 'Back up now')) backupNow();
-});
+  modal((box, close) => {
+    const name = h('input', { type: 'text', class: 'bk-name bk-file', value: drive.defaultBackupName(), maxlength: 100, enterkeyhint: 'go', 'aria-label': 'Backup file name',
+      onkeydown: e => { if (e.key === 'Enter') go1(); } });
+    const space = h('p', { class: 'bk-space' }, drive.isSignedIn() ? 'Checking Google Drive space…' : 'Google Drive space shows once you are connected.');
+    const go1 = () => { const n = name.value; close(); backupNow(n); };
+    // Folder tiles right here: tap one to back up there (it becomes the folder from now on).
+    const path = h('b', { class: 'bk-path' }, drive.backupFolderPath());
+    const tiles = h('div', { class: 'set-tiles bk-tiles' }, h('span', { class: 'hint' }, drive.isSignedIn() ? 'Loading folders…' : drive.backupFolderName()));
+    const input = h('input', { type: 'text', class: 'bk-name bk-fname', placeholder: 'New folder name', maxlength: 60, onkeydown: e => { if (e.key === 'Enter') make(); } });
+    const newRow = h('div', { class: 'bkf-new', hidden: true }, input, h('button', { class: 'btn primary', onclick: () => make() }, 'Create'));
+    let folders = [];
+    const draw = () => {
+      const cur = drive.chosenBackupFolder();
+      tiles.replaceChildren(...folders.map(f => {
+        const on = cur ? f.id === cur.id : f.isDefault;
+        return h('button', { class: 'set-tile' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => { drive.setBackupFolder(f); path.textContent = drive.backupFolderPath(); draw(); } },
+          h('b', null, f.name), h('span', { class: 'st-sub' }, `${f.count} backup${f.count === 1 ? '' : 's'}`));
+      }), h('button', { class: 'set-tile new', onclick: () => { newRow.hidden = false; input.focus(); } }, h('b', null, '+ New folder')));
+      tiles.style.setProperty('--n', Math.min(folders.length + 1, 4));
+    };
+    async function make() {
+      try { const f = await drive.createBackupFolder(input.value); folders.push(f); drive.setBackupFolder(f); path.textContent = drive.backupFolderPath(); input.value = ''; newRow.hidden = true; draw(); }
+      catch (e) { if (e instanceof drive.NeedSignIn) { close(); drive.signIn('backup'); } else toast(e.message); }
+    }
+    if (drive.isSignedIn()) drive.listBackupFolders().then(l => { folders = l; path.textContent = drive.backupFolderPath(); draw(); })
+      .catch(() => tiles.replaceChildren(h('span', { class: 'hint' }, drive.backupFolderName())));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Back up to Google Drive')),
+      h('p', { class: 'bk-status bk-' + bl.level }, bl.text + (last ? ` Last backup: ${new Date(last).toLocaleString('en-AU')}.` : '')),
+      h('p', null, 'Saves all songs, notes, sets and gigs online in the cloud, in your Google Drive: ', path, '.'),
+      h('div', { class: 'bk-pick' }, h('span', { class: 'bk-pick-l' }, 'Backup folder'), tiles, newRow),
+      space,
+      h('label', { class: 'bk-name-row' }, h('span', null, 'Backup file name'), h('span', { class: 'bk-name-box' }, name, h('span', { class: 'muted' }, '.json'))),
+      h('p', { class: 'hint' }, 'The date and time are your own time. Backups with the standard name: the 10 newest are kept. If you change the name, that backup is kept until you delete it in Google Drive.'),
+      h('p', { class: 'bk-warn' }, '⚠ Keep the app open with the screen on until it says “Backed up”.'),
+      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
+        h('button', { class: 'btn', onclick: close }, 'Cancel'),
+        h('button', { class: 'btn primary', onclick: go1 }, icon('cloud'), 'Back up now')));
+    if (drive.isSignedIn()) showSpace(space);
+  });
+}
+// Fill a <p> with the Drive space line, coloured green / yellow / red.
+async function showSpace(el) {
+  try { const sp = drive.spaceLevel(await drive.driveSpace()); el.textContent = sp.text; el.className = 'bk-space bk-status bk-' + sp.level; }
+  catch (e) { el.textContent = e instanceof drive.NeedSignIn ? 'Google Drive space shows once you are connected.' : 'Could not check Google Drive space (no internet?).'; }
+}
 // Traffic light on the backup button: green backed up, yellow some changes, red back up soon.
 const backupBtn = document.getElementById('backupBtn');
 const bkDot = h('span', { class: 'bk-dot', 'aria-hidden': 'true' });
@@ -573,7 +620,14 @@ function handleDriveError(e, statusEl, pending) {
 }
 
 // ---------------- Backup ----------------
-async function backupNow() {
+// A short fingerprint of everything that shows in a song's PDF with notes (not YouTube or play info).
+function pdfSig(s) {
+  const str = JSON.stringify(s, (k, v) => (/^(yt|youtube|played|lastPlayed|uses|plays)/i.test(k) ? undefined : v));
+  let h1 = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h1 ^= str.charCodeAt(i); h1 = Math.imul(h1, 16777619); }
+  return (h1 >>> 0).toString(36) + '.' + str.length.toString(36);
+}
+
+async function backupNow(fileName) {
   if (!drive.isConfigured()) {
     toast('Drive backup needs the one-time Google setup. For now you can save a backup file to this iPad.', { label: 'Settings', fn: () => go('settings') });
     return;
@@ -593,29 +647,29 @@ async function backupNow() {
   const tidy = () => { document.removeEventListener('visibilitychange', onVis); try { lock && lock.release(); } catch {} };
   try {
     const json = await makeBackup();
+    // PDFs with notes are only made for songs that changed since the last backup (see drive.backupToDrive).
     const edited = [];
-    for (const s of state.songs.filter(x => !isVideoSong(x))) {
-      label.textContent = `Making PDF with notes: ${s.name}`;
-      try { edited.push({ name: s.name, bytes: await exportAnnotatedPdf(s) }); } catch {}
-    }
+    for (const s of state.songs.filter(x => !isVideoSong(x)))
+      edited.push({ name: s.name, sig: pdfSig(s), make: () => exportAnnotatedPdf(s) });
     for (const g of state.gigs) {
       const rs = g.runsheetId && state.runsheets.get(g.runsheetId);
-      if (!rs) continue;
-      label.textContent = `Making Run Sheet PDF: ${g.name}`;
-      try { edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, bytes: await exportAnnotatedPdf(rs) }); } catch {}
+      if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), make: () => exportAnnotatedPdf(rs) });
     }
-    const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; });
+    const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; }, fileName);
     closeIt();
     tidy();
     markBackedUp();
-    toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}`);
+    const mk = drive.backupToDrive.lastMade || 0;
+    toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}. ${mk ? `${mk} PDF${mk === 1 ? '' : 's'} with notes updated` : 'No PDFs with notes needed updating'}.`);
   } catch (e) {
     tidy();
     closeIt();
-    if (e.dataSaved) { markBackedUp(); toast(`Songs, notes and sets are backed up. The PDFs with notes stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => backupNow() }); }
+    if (e.noSpace) toast(e.message, { label: 'OK', ms: 30000, fn: () => {} });
+    else if (/quota|storage.*(full|exceeded)/i.test(e.message || '')) toast('Google Drive is full, so the backup could not be saved. Free up space in Google Drive, then try again.', { label: 'OK', ms: 30000, fn: () => {} });
+    else if (e.dataSaved) { markBackedUp(); toast(`Songs, notes and sets are backed up. The PDFs with notes stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() }); }
     else if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
-    else if (wentAway) toast('Backup stopped because the app left the screen. Keep it open with the screen on, then try again.', { label: 'Back up now', ms: 15000, fn: () => backupNow() });
-    else toast('Backup failed: ' + e.message, { label: 'Try again', ms: 15000, fn: () => backupNow() });
+    else if (wentAway) toast('Backup stopped because the app left the screen. Keep it open with the screen on, then try again.', { label: 'Back up now', ms: 15000, fn: () => startBackup() });
+    else toast('Backup failed: ' + e.message, { label: 'Try again', ms: 15000, fn: () => startBackup() });
   }
 }
 
@@ -633,7 +687,7 @@ async function restoreFromDrive() {
           if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.`, 'Restore', true)) return;
           try { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); await afterRestore(r); }
           catch (e) { toast('Restore failed: ' + e.message); }
-        } }, h('b', null, f.name)));
+        } }, h('b', null, f.name), h('span', { class: 'muted' }, ' · ' + f.folder)));
       }
       box.append(list);
     });
@@ -641,6 +695,77 @@ async function restoreFromDrive() {
     if (e instanceof drive.NeedSignIn) drive.signIn('restore');
     else toast('Could not list backups: ' + e.message);
   }
+}
+
+// Ask for a file name (shown first, can be changed). Resolves to the name without .json, or null.
+function askFileName(title, value) {
+  return new Promise(res => modal((box, close) => {
+    const input = h('input', { type: 'text', class: 'bk-name', value, maxlength: 100, enterkeyhint: 'done', 'aria-label': 'File name',
+      onkeydown: e => { if (e.key === 'Enter') ok(); } });
+    const ok = () => { const n = input.value.replace(/\.json$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim(); res(n || value); close(); };
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, title)),
+      h('label', { class: 'bk-name-row' }, h('span', null, 'File name'), h('span', { class: 'bk-name-box' }, input, h('span', { class: 'muted' }, '.json'))),
+      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
+        h('button', { class: 'btn', onclick: () => { res(null); close(); } }, 'Cancel'),
+        h('button', { class: 'btn primary', onclick: ok }, 'Save')));
+  }, { onClose: () => res(null) }));
+}
+
+// Choose which folder Drive backups go to. All are new folders the app makes inside
+// My Drive › Muz Page Turner, so the app never writes anywhere else.
+async function chooseBackupFolder() {
+  let folders;
+  try { toast('Reading your backup folders…'); folders = await drive.listBackupFolders(); }
+  catch (e) {
+    if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('bkfolder') });
+    else toast('Could not read your folders: ' + e.message);
+    return;
+  }
+  const cur = drive.chosenBackupFolder();
+  const curF = folders.find(f => cur ? f.id === cur.id : f.isDefault) || folders[0];
+  modal((box, close) => {
+    const grid = h('div', { class: 'set-grid bkf-grid' });
+    const tile = f => h('button', { class: 'set-tile' + (f === curF ? ' on' : ''), 'aria-pressed': String(f === curF), onclick: () => pick(f) },
+      h('b', null, f.name), h('span', { class: 'st-sub' }, `${f.count} backup${f.count === 1 ? '' : 's'}${f.isDefault ? ' · default' : ''}${f === curF ? ' · in use' : ''}`));
+    const input = h('input', { type: 'text', placeholder: 'New folder name, e.g. Gigs 2027', maxlength: 60, enterkeyhint: 'done',
+      onkeydown: e => { if (e.key === 'Enter') make(); } });
+    const newRow = h('div', { class: 'bkf-new', hidden: true }, input,
+      h('button', { class: 'btn primary', onclick: () => make() }, 'Create'));
+    const newTile = h('button', { class: 'set-tile new', onclick: () => { newRow.hidden = false; newTile.hidden = true; input.focus(); } }, h('b', null, '+ New folder'));
+    grid.append(...folders.map(tile), newTile);
+    async function make() {
+      try { const f = await drive.createBackupFolder(input.value); close(); await pick(f, true); }
+      catch (e) { if (e instanceof drive.NeedSignIn) { close(); drive.signIn('bkfolder'); } else toast(e.message); }
+    }
+    async function pick(f, made) {
+      if (f === curF) { close(); return; }
+      close();
+      let move = false;
+      if (curF && curF.count) {
+        move = await new Promise(res => modal((b, c) => {
+          b.append(h('div', { class: 'modal-head' }, h('h2', null, `Use “${f.name}” for backups`)),
+            h('p', { class: 'hint' }, `“${curF.name}” has ${curF.count} backup${curF.count === 1 ? '' : 's'}. Restore can still find them either way.`),
+            h('div', { class: 'set-grid bkf-grid' },
+              h('button', { class: 'set-tile', onclick: () => { res(true); c(); } }, h('b', null, 'Move my backups there'), h('span', { class: 'st-sub' }, `${curF.count} file${curF.count === 1 ? '' : 's'} move to “${f.name}”`)),
+              h('button', { class: 'set-tile', onclick: () => { res(false); c(); } }, h('b', null, 'Leave them where they are'), h('span', { class: 'st-sub' }, `New backups go to “${f.name}”`))),
+            h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button', { class: 'btn', onclick: () => { res(null); c(); } }, 'Cancel')));
+        }, { onClose: () => res(null) }));
+        if (move === null) return;
+      }
+      try {
+        if (move) { toast('Moving backups…'); await drive.moveBackups(curF.id, f.id); }
+        drive.setBackupFolder(f);
+        toast(`Backups now go to “${f.name}”${move ? '. Old backups moved there.' : ''}`);
+        if (view === 'settings') go('settings');
+      } catch (e) {
+        if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('bkfolder') });
+        else toast('Could not change folder: ' + e.message);
+      }
+    }
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Backup folder'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, `Tap a folder to send backups there. All of them are in My Drive › Muz Page Turner. Each folder keeps its 10 newest backups.`),
+      grid, newRow);
+  });
 }
 
 function shareWithBand() {
@@ -720,15 +845,26 @@ function renderSettings() {
 
   // Backup
   const last = localStorage.getItem('mpt.lastBackup');
+  const spaceP = h('p', { class: 'bk-space' }, drive.isSignedIn() ? 'Checking Google Drive space…' : 'Google Drive space shows once you are connected.');
   v.append(h('div', { class: 'card' }, h('h2', null, 'Backup'),
-    h('p', null, last ? `Last Drive backup: ${new Date(last).toLocaleString('en-AU')}` : 'No Drive backup yet.'),
+    h('p', null, last ? `Last Google Drive backup: ${new Date(last).toLocaleString('en-AU')}` : 'No Google Drive backup yet.'),
     h('p', { class: 'bk-status bk-' + backupLevel(state.songs.length).level }, backupLevel(state.songs.length).text),
+    h('h3', { class: 'bk-h' }, icon('cloud'), 'Google Drive (online, in the cloud)'),
+    h('p', null, 'Saved in your Google account, not on this iPad, so they are safe if the iPad is lost and can be restored on any device. They need internet.'),
+    h('div', { class: 'bkf-line' }, h('span', null, 'Backups go to: ', h('b', null, drive.backupFolderPath())),
+      h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: chooseBackupFolder }, icon('folder'), 'Choose backup folder…')),
+    spaceP,
     h('div', { class: 'view-head' },
-      h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: backupNow }, icon('cloud'), 'Back up to my Drive'),
+      h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: () => startBackup() }, icon('cloud'), 'Back up to my Drive'),
       h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
+    h('p', { class: 'hint' }, 'Each Drive backup also saves every song as a PDF with your notes drawn in. The 10 newest standard-named backups are kept in each folder; older ones go to the Drive bin.'),
+    h('h3', { class: 'bk-h' }, icon('ipad'), 'On this device (local file)'),
+    h('p', null, 'Saves one backup file on this iPad, not online. In the box that opens, tap “Save to Files” and pick a folder, for example On My iPad › Downloads. The app can’t see which folder you picked, so remember it. If you pick iCloud Drive instead, the file goes to the cloud too.'),
     h('div', { class: 'view-head' },
       h('button', { class: 'btn', onclick: async () => {
-        try { toast('Preparing backup file…'); await saveFile(`Muz Page Turner backup ${new Date().toISOString().slice(0, 10)}.json`, await makeBackup(), 'application/json'); }
+        const n = await askFileName('Save backup file to this iPad', 'Muz Page Turner backup ' + drive.localStamp());
+        if (!n) return;
+        try { toast('Preparing backup file…'); await saveFile(n + '.json', await makeBackup(), 'application/json'); }
         catch (e) { toast('Could not save: ' + e.message); }
       } }, 'Save backup file to this iPad'),
       h('button', { class: 'btn', onclick: async () => {
@@ -737,7 +873,8 @@ function renderSettings() {
         if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
         try { await afterRestore(await restoreBackup(await f.text())); } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
-    h('p', null, 'A backup holds every song PDF, your notes, setlists and pedal keys. Drive backup also saves each song as a PDF with the notes drawn in. The 10 newest Drive backups are kept; older ones go to the Drive bin.')));
+    h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
+  if (drive.isSignedIn()) showSpace(spaceP);
 
   // Share with band
   v.append(h('div', { class: 'card' }, h('h2', null, 'Share with band'),
@@ -921,10 +1058,11 @@ async function start() {
   seedFrom([...state.songs.map(x => ['songs', x]), ...state.allSetlists.map(x => ['setlists', x]), ...state.gigs.map(x => ['setlists', x])]);
   showBackupState();
   if (r && r.error) toast('Google sign-in: ' + r.error);
-  if (r && r.pending === 'backup') { go('library'); setTimeout(() => toast('Google Drive connected. Your backup has not started yet.', { label: 'Back up now', ms: 30000, fn: () => backupNow() }), 300); }
+  if (r && r.pending === 'backup') { go('library'); setTimeout(() => toast('Google Drive connected. Your backup has not started yet.', { label: 'Back up now', ms: 30000, fn: () => startBackup() }), 300); }
   else if (r && r.pending === 'restore') { go('settings'); restoreFromDrive(); }
   else if (r && r.pending === 'import') go('import');
   else if (r && r.pending === 'settings') go('settings');
+  else if (r && r.pending === 'bkfolder') { go('settings'); chooseBackupFolder(); }
   else if (r && r.pending === 'runsheet') { go('library'); openRunSheet(); chooseRunSheet(); }
   else go('library');
   if (r && !r.error && r.pending !== 'backup') toast('Google Drive connected');

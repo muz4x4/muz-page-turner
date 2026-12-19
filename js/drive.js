@@ -24,6 +24,7 @@ const LS = {
   state: 'mpt.oauthState',
   pending: 'mpt.oauthPending',
   pints: 'mpt.pintsName',
+  bkFolder: 'mpt.backupFolder', // {id, name} of the chosen backup folder; none = "Backups"
 };
 
 // ids this app created in Muz's own Drive (folders + temp docs). Writes are only allowed here.
@@ -288,25 +289,144 @@ export async function convertToPdf(file, onStep = () => {}) {
 
 // ---------------- Backup ----------------
 
-export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {}) {
+// Backup folders all live inside My Drive › Muz Page Turner. "Backups" is the default;
+// Muz can make more (new folders only, made by this app) and pick which one backups go to.
+export function chosenBackupFolder() {
+  try { const f = JSON.parse(localStorage.getItem(LS.bkFolder)); if (f && f.id && f.name) return f; } catch {}
+  return null;
+}
+export function backupFolderName() { const f = chosenBackupFolder(); return f ? f.name : BACKUP_FOLDER_NAME; }
+export function backupFolderPath() { return `My Drive › ${WORK_FOLDER_NAME} › ${backupFolderName()}`; }
+export function setBackupFolder(f) {
+  if (f && !f.isDefault) localStorage.setItem(LS.bkFolder, JSON.stringify({ id: f.id, name: f.name }));
+  else localStorage.removeItem(LS.bkFolder);
+}
+
+// Every backup folder: the default first, then the others A-Z, with how many backups each holds.
+export async function listBackupFolders() {
   const work = await workFolder();
-  const folder = await ensureFolder(BACKUP_FOLDER_NAME, work);
-  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
+  const def = await ensureFolder(BACKUP_FOLDER_NAME, work);
+  const found = await list(`'${work}' in parents and mimeType = '${FOLDER}' and trashed = false and 'me' in owners`, 'files(id,name)', '&orderBy=name');
+  const out = [{ id: def, name: BACKUP_FOLDER_NAME, isDefault: true }];
+  for (const f of found) {
+    if (f.id === def || f.name === PDF_FOLDER_NAME || f.name === BACKUP_FOLDER_NAME) continue;
+    ownIds.add(f.id); // inside the app's own folder
+    out.push({ id: f.id, name: f.name });
+  }
+  await Promise.all(out.map(async f => {
+    f.count = (await ownBackups(f.id)).length;
+  }));
+  const cur = chosenBackupFolder();
+  if (cur && !out.some(f => f.id === cur.id)) setBackupFolder(null); // deleted in Drive: back to default
+  return out;
+}
+
+const BAD_NAMES = new RegExp(`^(${PDF_FOLDER_NAME}|${BACKUP_FOLDER_NAME})$`, 'i');
+export async function createBackupFolder(name) {
+  name = String(name || '').replace(/[\\/]/g, '-').trim().slice(0, 60);
+  if (!name) throw new Error('Type a folder name');
+  if (BAD_NAMES.test(name)) throw new Error(`“${name}” is already used by the app`);
+  const work = await workFolder();
+  const have = await list(`'${work}' in parents and mimeType = '${FOLDER}' and trashed = false and name = '${q(name)}'`, 'files(id,name)');
+  if (have.length) throw new Error(`There is already a folder called “${name}”`);
+  const id = await ensureFolder(name, work);
+  return { id, name, count: 0 };
+}
+
+// The app's own backup files in a folder: the standard name, or one Muz typed (tagged by the app when it made it).
+async function ownBackups(folderId) {
+  return (await list(`'${folderId}' in parents and trashed = false and 'me' in owners and mimeType = 'application/json'`, 'files(id,name,appProperties)'))
+    .filter(x => BACKUP_NAME.test(x.name) || (x.appProperties && x.appProperties.mpt === 'backup'));
+}
+
+// Move the app's own backup files from one backup folder to another (both are the app's own folders).
+export async function moveBackups(fromId, toId) {
+  ownWrite(fromId); ownWrite(toId);
+  const files = await ownBackups(fromId);
+  for (const f of files) {
+    ownIds.add(f.id); ownWrite(f.id);
+    await call(`${API}/files/${f.id}?addParents=${toId}&removeParents=${fromId}&supportsAllDrives=true&fields=id`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+  }
+  await pruneBackups(toId);
+  return files.length;
+}
+
+// The folder backups go to now. Falls back to "Backups" if the chosen one has gone.
+async function backupFolder() {
+  const work = await workFolder();
+  const cur = chosenBackupFolder();
+  if (cur) {
+    try {
+      const f = await call(`${API}/files/${cur.id}?fields=id,name,trashed,parents&supportsAllDrives=true`);
+      if (!f.trashed && (f.parents || []).includes(work)) { ownIds.add(f.id); return { work, folder: f.id, isDefault: false }; }
+    } catch (e) { if (e instanceof NeedSignIn) throw e; }
+    setBackupFolder(null);
+  }
+  return { work, folder: await ensureFolder(BACKUP_FOLDER_NAME, work), isDefault: true };
+}
+
+// "2026-12-20 06.57" in the iPad's own time zone (not UTC).
+export function localStamp(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
+}
+export const defaultBackupName = () => `Muz Page Turner backup ${localStamp()}`;
+export function cleanBackupName(n) {
+  n = String(n || '').replace(/\.json$/i, '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 100);
+  return (n || defaultBackupName()) + '.json';
+}
+
+// Google Drive space: { limit, usage, free } in bytes (limit null = unlimited).
+export async function driveSpace() {
+  const r = await call(`${API}/about?fields=storageQuota`);
+  const q = r.storageQuota || {};
+  const limit = q.limit ? +q.limit : null, usage = +(q.usage || 0);
+  return { limit, usage, free: limit == null ? null : Math.max(0, limit - usage) };
+}
+export const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+// green / yellow / red for the space left, given roughly how big a backup is.
+export function spaceLevel(sp, need = 0) {
+  if (!sp || sp.free == null) return { level: 'green', text: 'Google Drive space: no limit on this account.' };
+  const left = `${fmtBytes(sp.free)} free of ${fmtBytes(sp.limit)}`;
+  if (need && sp.free < need) return { level: 'red', text: `Google Drive is FULL for this backup: ${left}, the backup needs about ${fmtBytes(need)}. Free up space in Google Drive (or Google Photos / Gmail, which share it) first.` };
+  if (sp.free < Math.max(need * 3, 500e6)) return { level: 'red', text: `Google Drive is almost full: ${left}. Free up space soon or backups will fail.` };
+  if (sp.free < Math.max(2e9, sp.limit * 0.1)) return { level: 'yellow', text: `Google Drive space is getting low: ${left}.` };
+  return { level: 'green', text: `Google Drive space: ${left}.` };
+}
+
+export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {}, fileName) {
+  const { work, folder, isDefault } = await backupFolder();
+  // Check there is room first, so a full Drive gives a clear message instead of a half-done backup.
+  const need = (backupJson.length || backupJson.size || 0);
+  try {
+    const sp = await driveSpace();
+    if (sp.free != null && sp.free < need) { const e = new Error(spaceLevel(sp, need).text); e.noSpace = true; throw e; }
+  } catch (e) { if (e.noSpace || e instanceof NeedSignIn) throw e; }
   onProgress('Uploading backup file…', 0);
-  await uploadNew({ name: `Muz Page Turner backup ${stamp}.json`, parents: [folder], mimeType: 'application/json', appProperties: { mpt: 'backup' } },
+  await uploadNew({ name: cleanBackupName(fileName), parents: [folder], mimeType: 'application/json', appProperties: { mpt: 'backup' } },
     backupJson, 'application/json');
   await pruneBackups(folder);
   // The backup file above is complete from here on (Drive only creates a file once all of it has arrived).
   // If the PDFs-with-notes step stops part way, say so: the data backup itself is safe.
-  let k = 0;
+  // Only songs whose notes, banner, key or name changed since the last backup to this folder get a
+  // new PDF (or ones missing in Drive). That is what makes backups quick.
+  let k = 0, made = 0;
+  const sigKey = 'mpt.pdfSigs.' + folder;
+  let sigs = {}; try { sigs = JSON.parse(localStorage.getItem(sigKey)) || {}; } catch {}
   if (editedPdfs && editedPdfs.length) try {
-    const pdfFolder = await ensureFolder(PDF_FOLDER_NAME, work);
+    // Default folder keeps the old place (Muz Page Turner › Edited PDFs); other folders get their own.
+    const pdfFolder = await ensureFolder(PDF_FOLDER_NAME, isDefault ? work : folder);
     const existing = await list(`'${pdfFolder}' in parents and trashed = false and mimeType = 'application/pdf'`, 'files(id,name)');
     for (k = 0; k < editedPdfs.length; k++) {
-      const { name, bytes } = editedPdfs[k];
-      onProgress(`Edited PDFs ${k + 1} of ${editedPdfs.length}`, (k + 1) / editedPdfs.length);
-      const fname = name.replace(/[\\/]/g, '-') + '.pdf';
+      const item = editedPdfs[k];
+      const fname = item.name.replace(/[\\/]/g, '-') + '.pdf';
       const prev = existing.find(f => f.name === fname);
+      if (prev && item.sig && sigs[fname] === item.sig) continue;   // unchanged and already in Drive
+      onProgress(`PDF with notes: ${item.name} (${k + 1} of ${editedPdfs.length})`, (k + 1) / editedPdfs.length);
+      let bytes = item.bytes;
+      if (!bytes) { try { bytes = await item.make(); } catch { continue; } }
       if (prev) {
         ownIds.add(prev.id); // inside our own folder
         ownWrite(prev.id);
@@ -316,9 +436,12 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
       } else {
         await uploadNew({ name: fname, parents: [pdfFolder], mimeType: 'application/pdf' }, bytes, 'application/pdf');
       }
+      made++;
+      if (item.sig) { sigs[fname] = item.sig; localStorage.setItem(sigKey, JSON.stringify(sigs)); }
     }
   } catch (e) { e.dataSaved = true; e.pdfsDone = k; e.pdfsTotal = editedPdfs.length; throw e; }
-  return `My Drive › ${WORK_FOLDER_NAME}`;
+  backupToDrive.lastMade = made;
+  return backupFolderPath();
 }
 
 // Keep the newest KEEP_BACKUPS backup files; move older ones to the Drive bin (recoverable for 30 days).
@@ -340,11 +463,17 @@ async function pruneBackups(folder) {
   }
 }
 
+// Backups from every backup folder, newest first, each tagged with its folder name.
 export async function listDriveBackups() {
-  const work = await workFolder();
-  const folder = await ensureFolder(BACKUP_FOLDER_NAME, work);
-  const files = await list(`'${folder}' in parents and trashed = false and name contains 'backup'`, 'files(id,name,createdTime,size)', '&orderBy=createdTime desc');
-  return files;
+  const folders = await listBackupFolders();
+  const all = [];
+  for (const f of folders) {
+    const seen = new Set();
+    for (const cond of [`name contains 'backup'`, `appProperties has { key='mpt' and value='backup' }`])
+      for (const x of await list(`'${f.id}' in parents and trashed = false and ${cond}`, 'files(id,name,createdTime,size)', '&orderBy=createdTime desc'))
+        if (!seen.has(x.id)) { seen.add(x.id); all.push({ ...x, folder: f.name }); }
+  }
+  return all.sort((x, y) => String(y.createdTime).localeCompare(String(x.createdTime)));
 }
 
 export async function downloadDriveBackup(id) {
