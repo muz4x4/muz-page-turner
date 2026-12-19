@@ -5,6 +5,8 @@
 // file go through ownWrite(), which refuses any target that isn't a folder or
 // temp file this app created in Muz's own Drive.
 
+import { deviceName, backupTags } from './sync.js';
+
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const SCOPES = [
@@ -372,7 +374,8 @@ export function localStamp(d = new Date()) {
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
 }
-export const defaultBackupName = () => `Muz Page Turner backup ${localStamp()}`;
+// The device's name goes on the end (v1.46.0), so you can see which iPad or iPhone made each backup.
+export const defaultBackupName = () => `Muz Page Turner backup ${localStamp()} - ${deviceName()}`;
 export function cleanBackupName(n) {
   n = String(n || '').replace(/\.json$/i, '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 100);
   return (n || defaultBackupName()) + '.json';
@@ -405,8 +408,9 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
     if (sp.free != null && sp.free < need) { const e = new Error(spaceLevel(sp, need).text); e.noSpace = true; throw e; }
   } catch (e) { if (e.noSpace || e instanceof NeedSignIn) throw e; }
   onProgress('Uploading backup file…', 0);
-  await uploadNew({ name: cleanBackupName(fileName), parents: [folder], mimeType: 'application/json', appProperties: { mpt: 'backup' } },
+  const up = await uploadNew({ name: cleanBackupName(fileName), parents: [folder], mimeType: 'application/json', appProperties: backupTags() },
     backupJson, 'application/json');
+  backupToDrive.lastFile = { id: up.id, at: Date.now() };
   await pruneBackups(folder);
   // The backup file above is complete from here on (Drive only creates a file once all of it has arrived).
   // If the PDFs-with-notes step stops part way, say so: the data backup itself is safe.
@@ -447,7 +451,7 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
 // Keep the newest KEEP_BACKUPS backup files; move older ones to the Drive bin (recoverable for 30 days).
 // Only touches files in the app's own Backups folder that are the app's backup files.
 const KEEP_BACKUPS = 10;
-const BACKUP_NAME = /^Muz Page Turner backup \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.json$/;
+const BACKUP_NAME = /^Muz Page Turner backup \d{4}-\d{2}-\d{2} \d{2}\.\d{2}( - [^\\/]{1,30})?\.json$/;
 async function pruneBackups(folder) {
   ownWrite(folder);
   const files = (await list(`'${folder}' in parents and trashed = false and 'me' in owners and mimeType = 'application/json'`,
@@ -470,7 +474,7 @@ export async function listDriveBackups() {
   for (const f of folders) {
     const seen = new Set();
     for (const cond of [`name contains 'backup'`, `appProperties has { key='mpt' and value='backup' }`])
-      for (const x of await list(`'${f.id}' in parents and trashed = false and ${cond}`, 'files(id,name,createdTime,size)', '&orderBy=createdTime desc'))
+      for (const x of await list(`'${f.id}' in parents and trashed = false and ${cond}`, 'files(id,name,createdTime,size,appProperties)', '&orderBy=createdTime desc'))
         if (!seen.has(x.id)) { seen.add(x.id); all.push({ ...x, folder: f.name }); }
   }
   return all.sort((x, y) => String(y.createdTime).localeCompare(String(x.createdTime)));

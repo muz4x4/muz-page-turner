@@ -26,8 +26,9 @@ import { pdfToChordText } from './transpose.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
+import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.45.0';
+export const APP_VERSION = '1.46.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -683,6 +684,11 @@ async function backupNow(fileName) {
     return;
   }
   if (!drive.isSignedIn()) { drive.signIn('backup'); return; }
+  // Another device backed up newer data: backing up now would make this device's (older) data the newest.
+  try {
+    const nw = newerElsewhere(await drive.listDriveBackups(), { ignoreSkip: true });
+    if (nw && !await confirmBox(`Newer data from ${nw.from}`, `${nw.from} backed up newer data (${whenText(nw.at)}) than this ${deviceName()} has. If you back up now, this ${deviceName()}’s data becomes the newest backup and ${nw.from}’s changes are not on this ${deviceName()}. To get them first, tap Cancel, then “Get it” on the blue bar.`, `Back up this ${deviceName()} anyway`, true)) { showSync(nw); return; }
+  } catch (e) { if (e instanceof drive.NeedSignIn) { drive.signIn('backup'); return; } }
   const prog = h('div', { class: 'progress' }, h('div'));
   const label = h('p', { class: 'hint' }, 'Preparing…');
   let closeIt;
@@ -709,6 +715,8 @@ async function backupNow(fileName) {
     closeIt();
     tidy();
     markBackedUp();
+    if (drive.backupToDrive.lastFile) setBase(drive.backupToDrive.lastFile.id, drive.backupToDrive.lastFile.at);
+    hideSync();
     const mk = drive.backupToDrive.lastMade || 0;
     toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}. ${mk ? `${mk} PDF${mk === 1 ? '' : 's'} with notes updated` : 'No PDFs with notes needed updating'}.`);
   } catch (e) {
@@ -716,7 +724,7 @@ async function backupNow(fileName) {
     closeIt();
     if (e.noSpace) toast(e.message, { label: 'OK', ms: 30000, fn: () => {} });
     else if (/quota|storage.*(full|exceeded)/i.test(e.message || '')) toast('Google Drive is full, so the backup could not be saved. Free up space in Google Drive, then try again.', { label: 'OK', ms: 30000, fn: () => {} });
-    else if (e.dataSaved) { markBackedUp(); toast(`Songs, notes and sets are backed up. The PDFs with notes stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() }); }
+    else if (e.dataSaved) { markBackedUp(); if (drive.backupToDrive.lastFile) setBase(drive.backupToDrive.lastFile.id, drive.backupToDrive.lastFile.at); hideSync(); toast(`Songs, notes and sets are backed up. The PDFs with notes stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() }); }
     else if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
     else if (wentAway) toast('Backup stopped because the app left the screen. Keep it open with the screen on, then try again.', { label: 'Back up now', ms: 15000, fn: () => startBackup() });
     else toast('Backup failed: ' + e.message, { label: 'Try again', ms: 15000, fn: () => startBackup() });
@@ -734,10 +742,10 @@ async function restoreFromDrive() {
       for (const f of files.slice(0, 15)) {
         list.append(h('button', { class: 'pick-row', onclick: async () => {
           close();
-          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.`, 'Restore', true)) return;
-          try { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); await afterRestore(r); }
+          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.` + restoreWarning(f), 'Restore', true)) return;
+          try { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); setBase(f.id, f.createdTime); await afterRestore(r); hideSync(); }
           catch (e) { toast('Restore failed: ' + e.message); }
-        } }, h('b', null, f.name), h('span', { class: 'muted' }, ' · ' + f.folder)));
+        } }, h('b', null, f.name), h('span', { class: 'muted' }, ' · ' + f.folder + (f.createdTime ? ' · ' + whenText(Date.parse(f.createdTime)) : ''))));
       }
       box.append(list);
     });
@@ -819,6 +827,58 @@ async function chooseBackupFolder() {
 }
 
 
+// ---------- backup sync between devices (v1.46.0) ----------
+// On opening (online and connected to Google) look for a newer backup made on another device and offer it.
+// Never restores by itself, never merges.
+function restoreWarning(f) {
+  const bl = backupLevel(state.songs.length), base = getBase();
+  let w = '';
+  const n = bl.items + bl.pdfs;
+  if (!state.songs.length) {}   // a new device with nothing on it: nothing to lose
+  else if (n) w += ` ⚠ This ${deviceName()} has ${n} change${n === 1 ? ' that is' : 's that are'} not backed up; ${n === 1 ? 'it' : 'they'} will be lost. To keep ${n === 1 ? 'it' : 'them'}, Cancel and back up this ${deviceName()} first.`;
+  else if (!bl.last && state.songs.length) w += ` ⚠ This ${deviceName()} has never been backed up; its songs and notes will be lost.`;
+  if (base && f.createdTime && Date.parse(f.createdTime) < base.at - 60000) w += ' ⚠ This backup is OLDER than the data on this device now.';
+  return w;
+}
+let syncEl = null, syncCheckedAt = 0, syncBusy = false;
+function hideSync() { if (syncEl) { syncEl.remove(); syncEl = null; } backupBtn.classList.remove('bk-newer'); showBackupState(); }
+function showSync(nw) {
+  hideSync();
+  backupBtn.classList.add('bk-newer');
+  backupBtn.title = `Newer data from ${nw.from} (${whenText(nw.at)}). ` + backupBtn.title;
+  syncEl = h('div', { class: 'sync-bar', role: 'status' },
+    h('span', { class: 'sync-ic', 'aria-hidden': 'true' }, '⟳'),
+    h('span', { class: 'sync-t' }, h('b', null, `Newer data from ${nw.from}`), ` (${whenText(nw.at)}). Get it?`),
+    h('button', { class: 'btn primary small', onclick: () => getNewer(nw) }, 'Get it'),
+    h('button', { class: 'btn small', onclick: () => { skipSync(nw.file.id); hideSync(); toast('OK. It shows again when there is a newer backup. Restore it any time: Settings › Restore from my Drive.'); } }, 'Not now'));
+  document.body.append(syncEl);
+}
+async function getNewer(nw) {
+  if (isPlaying()) { toast('Finish playing first'); return; }
+  const f = nw.file;
+  if (!await confirmBox(`Get ${nw.from}’s data?`, `Replaces the songs, notes, sets and gigs on this ${deviceName()} with ${nw.from}’s backup from ${whenText(nw.at)} (“${f.name}”).` + restoreWarning(f), 'Get it', true)) return;
+  try {
+    toast('Getting the newer data…');
+    const r = await restoreBackup(await drive.downloadDriveBackup(f.id));
+    setBase(f.id, f.createdTime);
+    hideSync();
+    await afterRestore(r);
+  } catch (e) {
+    if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('settings') });
+    else toast('Could not get it: ' + e.message);
+  }
+}
+async function checkSync(force) {
+  if (syncBusy || !navigator.onLine || !drive.isConfigured() || !drive.isSignedIn()) return;
+  if (!force && Date.now() - syncCheckedAt < 5 * 60 * 1000) return;
+  syncBusy = true; syncCheckedAt = Date.now();
+  try { const nw = newerElsewhere(await drive.listDriveBackups()); if (nw) showSync(nw); else hideSync(); }
+  catch { /* offline or signed out: say nothing */ }
+  finally { syncBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !isPlaying()) checkSync(); });
+window.addEventListener('online', () => checkSync());
+
 async function afterRestore(r) {
   clearRenderCache();
   await loadAll();
@@ -850,6 +910,12 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'Backup'),
     h('p', null, last ? `Last Google Drive backup: ${new Date(last).toLocaleString('en-AU')}` : 'No Google Drive backup yet.'),
     h('p', { class: 'bk-status bk-' + backupLevel(state.songs.length).level }, backupLevel(state.songs.length).text),
+    (() => {   // this device's name goes on its backups, so other devices can say "Newer data from iPhone"
+      const inp = h('input', { type: 'text', class: 'text-input dev-name', value: localStorage.getItem('mpt.deviceName') || '', placeholder: guessDeviceName(), maxlength: 30, 'aria-label': 'This device’s name',
+        onchange: () => { setDeviceName(inp.value); toast(`This device is “${deviceName()}” on its backups`); } });
+      return h('label', { class: 'dev-row' }, h('span', null, 'This device’s name'), inp,
+        h('span', { class: 'hint' }, 'Put on each backup. When another iPad or iPhone has backed up newer data, a blue bar offers to get it when the app opens.'));
+    })(),
     h('h3', { class: 'bk-h' }, icon('cloud'), 'Google Drive (online, in the cloud)'),
     h('p', null, 'Saved in your Google account, not on this iPad, so they are safe if the iPad is lost and can be restored on any device. They need internet.'),
     h('div', { class: 'bkf-line' }, h('span', null, 'Backups go to: ', h('b', null, drive.backupFolderPath())),
@@ -1068,6 +1134,7 @@ async function start() {
   else go('library');
   if (r && !r.error && r.pending !== 'backup') toast('Google Drive connected');
   setTimeout(findKeys, 1500);
+  setTimeout(() => checkSync(true), 2500);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {

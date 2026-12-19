@@ -1040,3 +1040,19 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 .ed-std { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .ed-std .hint { margin: 0; }
 .pc-conv { margin: 0; }
+
+/* Backup sync (v1.46.0): newer data from another device */
+#backupBtn.bk-newer { border-color: #4da3ff; box-shadow: 0 0 0 2px rgba(77,163,255,.45); }
+#backupBtn.bk-newer .bk-dot { background: #4da3ff; animation: bk-pulse 1.6s ease-in-out infinite; }
+.sync-bar { position: fixed; z-index: 250; top: calc(72px + var(--sat, 0px)); left: 50%; transform: translateX(-50%); width: min(680px, calc(100vw - 20px));
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 14px; background: #123a66; border: 2px solid #4da3ff; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.sync-bar .sync-ic { font-size: 22px; color: #8cc4ff; }
+.sync-bar .sync-t { flex: 1; min-width: 0; font-size: 15px; }
+.sync-bar .btn.small { flex: none; }
+.dev-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
+.dev-row .dev-name { width: 180px; }
+.dev-row .hint { flex-basis: 100%; margin: 0; }
+@media (max-width: 700px), (max-height: 500px) { .sync-bar { top: calc(58px + var(--sat, 0px)); flex-wrap: wrap; } .sync-bar .sync-t { flex-basis: calc(100% - 40px); } }
+/* Clear flag ⚑ in the Start panel (v1.46.0): two short lines so it fits a narrow column */
+.btn.yt-clear { flex-direction: column; gap: 2px; color: #ff9a9a; border-color: rgba(240,106,106,.65); background: rgba(240,106,106,.12); line-height: 1.1; }
+.btn.yt-clear .yc-t { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
