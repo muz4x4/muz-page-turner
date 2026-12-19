@@ -5,11 +5,23 @@ import { artistTest, artistSearch } from './artists.js';
 
 export const FILTERS = [
   { id: 'all', label: 'All', test: () => true },
-  { id: 'video', label: '▶ YouTube only', test: s => isVideoSong(s) },
-  { id: 'sheets', label: 'Sheets', test: s => !isVideoSong(s) },
-  { id: 'hasyt', label: 'Sheets + YouTube', test: s => !isVideoSong(s) && !!s.youtube },
-  { id: 'noyt', label: 'Sheets, no YouTube', test: s => !isVideoSong(s) && !s.youtube },
+  { id: 'video', label: 'YouTube only', parts: ['yt', 'YouTube only'], test: s => isVideoSong(s) },
+  { id: 'sheets', label: 'Sheets', parts: ['page', 'Sheets'], test: s => !isVideoSong(s) },
+  { id: 'hasyt', label: 'Sheets + YouTube', parts: ['page', 'Sheets +', 'yt', 'YouTube'], test: s => !isVideoSong(s) && !!s.youtube },
+  { id: 'noyt', label: 'Sheets, no YouTube', parts: ['page', 'Sheets, no YouTube'], test: s => !isVideoSong(s) && !s.youtube },
 ];
+// Small marks on the chips (v1.41.0, Muz): the YouTube logo and the grey page mark used on Library rows.
+const SVG = {
+  yt: '<rect x="1" y="5" width="22" height="14" rx="4" fill="#e62117"/><path d="M10 9l5 3-5 3z" fill="#fff"/>',
+  page: '<path d="M6 2h8l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h7M9 16h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
+function mark(name) {
+  const m = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  m.setAttribute('viewBox', '0 0 24 24'); m.setAttribute('aria-hidden', 'true'); m.setAttribute('class', 'sf-mark sf-' + name);
+  m.innerHTML = SVG[name];
+  return m;
+}
+const chipLabel = f => (f.parts || [f.label]).map(x => SVG[x] ? mark(x) : h('span', null, x));
 const KEY = where => 'mpt.songFilter.' + where;
 export const getFilter = where => FILTERS.find(f => f.id === localStorage.getItem(KEY(where))) || FILTERS[0];
 
@@ -32,7 +44,7 @@ export function filterChips(where, onChange) {
     box.replaceChildren(...FILTERS.map(f => h('button', {
       class: 'sf-chip' + (f === cur ? ' on' : ''), 'aria-pressed': String(f === cur),
       onclick: () => { localStorage.setItem(KEY(where), f.id); draw(); onChange(); },
-    }, f.label, h('span', { class: 'sf-n' }, String(pool.filter(f.test).length)))));
+    }, ...chipLabel(f), h('span', { class: 'sf-n' }, String(pool.filter(f.test).length)))));
   };
   draw();
   return { el: box, setText: v => { text = v || ''; draw(); } };
