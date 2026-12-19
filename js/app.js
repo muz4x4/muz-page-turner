@@ -23,7 +23,7 @@ import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.40.0';
+export const APP_VERSION = '1.41.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -335,9 +335,10 @@ function songRow(s, i, sel, list) {
     marks ? h('span', { class: 'chip' }, marks) : null);
   const row = h('div', { class: 'row song-row' + (sel && sel.on ? ' sel' : ''), 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) sel ? sel.toggle() : play([s.id], s.name); } },
     sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
-    h('span', { class: 'song-details' },
-    isVideoSong(s) ? h('span', { class: 'chip pages-chip vid-chip' }, '▶ Video') : h('span', { class: 'chip pages-chip' }, `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
-    h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
+    // Video songs (most of the library) show no tag; songs with a sheet get a small grey page mark (Muz, v1.41.0).
+    h('span', { class: 'song-details' + (isVideoSong(s) && !hasB && !marks ? ' sd-empty' : '') },
+    isVideoSong(s) ? null : h('span', { class: 'pages-chip sheet-mark', title: 'Has a chord sheet' }, icon('doc'), `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
+    isVideoSong(s) ? null : h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
       !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
     preview),
     ytButton(s, render, list),
