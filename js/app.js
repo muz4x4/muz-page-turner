@@ -20,11 +20,12 @@ import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
+import { pasteChords } from './paste.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 
-export const APP_VERSION = '1.43.2';
+export const APP_VERSION = '1.44.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -245,16 +246,17 @@ function renderLibrary() {
     nameCol && nameCol.place();
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
-        h('p', null, 'Tap “+ Add from YouTube” to add songs from video links, import from The Pints, or add PDFs saved on this iPad.')));
+        h('p', null, 'Tap “+ From YouTube” to add songs from video links, import from The Pints, add PDFs saved on this iPad, or paste chords from a website.')));
     } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
   fill();
   main.replaceChildren(h('div', { class: 'view' },
     h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count),
     h('div', { class: 'view-head lib-actions' },
-      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ Add from YouTube'),
-      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ Import from The Pints'),
-      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ Add PDFs from Files'),
+      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ From YouTube'),
+      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ From The Pints'),
+      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
+      h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs'),
       selBtn),
     selBar,
@@ -381,7 +383,8 @@ function addMenu() {
       h('div', { class: 'set-grid add-grid' },
         tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
         tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),
-        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles)));
+        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles),
+        tile('Paste chords', 'Copy a song from a chord website, paste it here. Also opens ChordPro files.', () => pasteChords(() => render()))));
   });
 }
 
@@ -393,6 +396,7 @@ function songMenu(s, rename) {
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
         h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
+        s.chordpro ? h('button', { class: 'btn', onclick: () => { close(); pasteChords(() => render(), s); } }, icon('pencil'), 'Change chord text or layout') : null,
         isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF (keeps name, setlists and notes)'),
         h('button', { class: 'btn danger', onclick: async () => {
@@ -604,6 +608,10 @@ function renderImport() {
     h('h2', null, 'From this iPad (Files app)'),
     h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
     h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
+  v.append(h('div', { class: 'card' },
+    h('h2', null, 'Paste chords (chord websites, ChordPro files)'),
+    h('p', null, 'Copy a song from a chord website in Safari and paste it in. The app makes a tidy standard sheet: same font and chord colour on every song. A key change rewrites the chords on the sheet. Also opens ChordPro (.cho / .pro) files.'),
+    h('div', null, h('button', { class: 'btn primary', onclick: () => pasteChords(() => toast('Find it in the Library')) }, '+ Paste chords'))));
   main.replaceChildren(v);
 }
 

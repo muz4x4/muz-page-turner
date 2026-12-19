@@ -1,6 +1,6 @@
 // One YouTube link per song, played in a floating window with big practice buttons:
 // play/pause, back 1/2/3/5/10 seconds and playback speed. Needs internet (YouTube streams it).
-import { h, icon, toast, modal } from './ui.js';
+import { h, icon, toast, modal, confirmBox } from './ui.js';
 import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetlist } from './store.js';
 import { createFloatWin } from './floatwin.js';
 import { controlLayout } from './ytlayout.js';
@@ -281,7 +281,15 @@ function markControls(getP, after) {
   const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, ...gl('zero', '0:00'));
   const setBtn = h('button', { class: 'btn yt-back yt-set', onclick: async () => {
     const P = getP(); if (!P.ready) return;
-    P.song.ytStart = Math.max(0, Math.round(P.player.getCurrentTime() * 10) / 10); await saveSong(P.song); show();
+    const now = Math.max(0, Math.round(P.player.getCurrentTime() * 10) / 10);
+    // At 0:00 a start flag means nothing: offer to turn the flag off instead (Muz, v1.44.0)
+    if (now < 0.5) {
+      if (P.song.ytStart == null) { toast('The video is at 0:00. Play to where the song starts, then tap Set start.'); return; }
+      const song = P.song;
+      if (await confirmBox('Reset the start to 0:00?', `The video is at the very beginning. This turns off the start flag for “${song.name}” (it was ${fmtT(song.ytStart)}), so the video plays from 0:00 and the flag buttons hide.`, 'Reset to 0:00', true)) clearFlag(song);
+      return;
+    }
+    P.song.ytStart = now; await saveSong(P.song); show();
     toast(`Start set at ${fmtT(P.song.ytStart)} for ${P.song.name}. Tap “± Fine-tune” to nudge it.`);
   } }, h('span', null, 'Set start'), glyph('flag'));
   function show() {

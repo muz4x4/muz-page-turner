@@ -143,3 +143,24 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
 }
 
 export function clearRenderCache() { for (const k of [...cache.keys()]) evict(k); }
+
+// Draw every page of PDF bytes into canvases (Paste chords preview). Not cached.
+export async function previewPdf(bytes, cssWidth) {
+  const doc = await pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)) }).promise;
+  const out = [];
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const vp1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: cssWidth * dpr / vp1.width });
+    const c = document.createElement('canvas');
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    c.style.width = cssWidth + 'px';
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, canvas: c, viewport: vp, background: '#ffffff' }).promise;
+    out.push(c);
+  }
+  await doc.loadingTask.destroy();
+  return out;
+}

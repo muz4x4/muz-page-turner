@@ -1,0 +1,424 @@
+// Paste chords: turn chords pasted from a website (or a ChordPro .cho/.pro file) into a standard
+// sheet. The song is kept as ChordPro-style text (song.chordpro.text, in its ORIGINAL key) and drawn
+// to a PDF with pdf-lib: same font, sizes, section tags and chord colour on every song.
+// A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
+// Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
+import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
+import { parseChord, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
+
+const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
+const SECTION_RE = /^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|solo|guitar solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?/i;
+// Lines from chord websites that are not part of the song.
+const JUNK_RE = /★|☆|\bratings?\b|\bviews\b|\blog ?in\b|\bsign ?up\b|\bdifficulty\b|\btuning\b|\bauthor\b|\bautoscroll\b|\bprint\b|\breport bad\b|\blast update\b|\bcontributors?\b|\btabs?\b.*\bchords\b.*\bpro\b|^\s*(chords|tab|tabs|lyrics|ukulele|guitar|bass|drums|video|playlists?|transpose|font|simplify)\s*$/i;
+
+const normAcc = s => s.replace(/♯/g, '#').replace(/♭/g, 'b');
+const toks = line => { const out = []; const re = /\|+|[^\s|]+/g; let m; while ((m = re.exec(line))) out.push({ t: m[0], i: m.index }); return out; };
+const isChordTok = t => !!parseChord(t);
+function chordOnly(line) {
+  const ts = toks(line);
+  return ts.length > 0 && ts.some(x => isChordTok(x.t)) && ts.every(x => isChordTok(x.t) || SYMBOL_RE.test(x.t));
+}
+const isStrum = line => chordOnly(line) && toks(line).some(x => /^(x+|[-–—]+)$/i.test(x.t));
+const hasBar = line => /\|/.test(line) || /(^|\s)[%&](\s|$)/.test(line);
+const hasInline = line => /\[([^\[\]\s]{1,10})\]/.test(line) && [...line.matchAll(/\[([^\[\]\s]{1,10})\]/g)].some(m => isChordTok(m[1]));
+const isChordPro = text => /^\s*\{\s*(title|t|start_of_[a-z]+|soc|sov|artist|subtitle|st|key)\s*(:[^}]*)?\}/im.test(text);
+
+function sectionLabel(line) {
+  const m = SECTION_RE.exec(line);
+  if (!m) return null;
+  const word = m[1].replace(/\s+/g, ' ');
+  const label = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() + (m[2] ? ' ' + m[2].trim() : '');
+  const rest = line.slice(m[0].length).trim();
+  // "Verse" on its own, "[Verse 1]", "INTRO: |C#m |%", "Bridge (quiet) |F#m": the word must be the start of the line
+  // and followed by nothing, a colon/bracket, chords or a short note in brackets.
+  const closed = /[\]):]\s*$/.test(m[0]) || !rest || /^\(/.test(rest) || chordOnly(rest.replace(/^\([^)]*\)\s*/, '')) || hasInline(rest);
+  if (!closed && rest && /^[a-z]/i.test(rest) && !/:/.test(m[0])) return null;   // "Intro to love" is a lyric
+  return { label, rest, kind: /^verse/i.test(word) ? 'verse' : /^chorus|^refrain/i.test(word) ? 'chorus' : /^bridge/i.test(word) ? 'bridge' : 'part' };
+}
+
+// Chord names in plain text get [ ] (used for "ring on C#m" after a label and for chord-only lines).
+function bracketChords(text, all) {
+  const ts = toks(text);
+  let out = '', last = 0;
+  for (const x of ts) {
+    out += text.slice(last, x.i);
+    out += isChordTok(x.t) && (all || x.t.length > 1) ? `[${x.t}]` : x.t;
+    last = x.i + x.t.length;
+  }
+  return out + text.slice(last);
+}
+// Bar lines from The Pints "|C#m |% |&  |A B | x2" -> "| [C#m] | % | & | [A] [B] | x2" (evenly spaced).
+function barLine(text) { return toks(text).map(x => isChordTok(x.t) ? `[${x.t}]` : x.t).join(' '); }
+function strumText(text) { return toks(text).map(x => x.t).join(' '); }
+
+// Put chords from a chord line (by column) into the lyric line as [C] marks.
+function mergeLine(chordLine, lyric) {
+  const cs = toks(chordLine).filter(x => isChordTok(x.t));
+  let out = lyric;
+  if (out.length < cs[cs.length - 1].i) out = out.padEnd(cs[cs.length - 1].i, ' ');
+  for (let k = cs.length - 1; k >= 0; k--) out = out.slice(0, cs[k].i) + `[${cs[k].t}]` + out.slice(cs[k].i);
+  return out.replace(/\s+$/, '');
+}
+
+// ---------- plain text (chord website / Pints style) -> ChordPro ----------
+export function toChordPro(raw, { name = '', artist = '' } = {}) {
+  let text = normAcc(raw.replace(/\r\n?/g, '\n').replace(/\t/g, '        ').replace(/\u00a0/g, ' '));
+  const info = { name, artist, key: '', capo: '', dropped: [], chordLines: 0, sections: 0 };
+  if (isChordPro(text)) return fromChordPro(text, info);
+  let lines = text.split('\n').map(l => l.replace(/\s+$/, ''));
+  const isContent = l => chordOnly(l) || hasInline(l) || !!sectionLabel(l) || /^\s*strum\s*:/i.test(l);
+  const first = lines.findIndex(isContent);
+  const out = [];
+  const meta = l => {
+    let m;
+    if ((m = /^\s*key\s*:?\s*([A-G][#b]?m?)\b/i.exec(l))) { info.key = info.key || m[1]; return true; }
+    if ((m = /^\s*capo\s*:?\s*(\d+|no capo)/i.exec(l))) { if (/\d/.test(m[1])) info.capo = m[1]; return true; }
+    return false;
+  };
+  // Lines before the song starts: title/artist, site menus and ratings.
+  for (let i = 0; i < (first < 0 ? 0 : first); i++) {
+    let l = lines[i].trim();
+    if (!l) continue;
+    let m;
+    // "(The Harbour Boys)  Key: C#m   Capo 4": take the key and capo out, keep the rest
+    const k0 = /\bkey\s*(?:of\s*)?:?\s*([A-G][#b]?m?)(?![a-z#])/i.exec(l), c0 = /\bcapo\s*:?\s*(\d+)/i.exec(l);
+    if ((k0 || c0) && !chordOnly(l)) {
+      if (k0) info.key = info.key || k0[1];
+      if (c0) info.capo = info.capo || c0[1];
+      const rest = l.replace(k0 ? k0[0] : '', '').replace(c0 ? c0[0] : '', '').replace(/\bcapo\s*:?\s*no capo/i, '').replace(/[\s·|,;-]+$/, '').trim();
+      info.dropped.push(l);
+      if (!rest) continue;
+      l = rest;
+    }
+    if ((m = /^(.*?)\s+(?:chords|tabs?|lyrics|ukulele chords)\s+by\s+(.+?)(?:\s{2,}|\s*[★☆*]|$)/i.exec(l))) {
+      info.name = info.name || m[1].trim(); info.artist = info.artist || m[2].trim(); info.dropped.push(l); continue;
+    }
+    if (meta(l)) { info.dropped.push(l); continue; }
+    if (JUNK_RE.test(l) || /\s[·•|]\s.*\s[·•|]\s/.test(l)) { info.dropped.push(l); continue; }
+    if (/^\(.*\)$/.test(l) && info.name && !info.artist) { info.artist = l.slice(1, -1).trim(); if (info.dropped[info.dropped.length - 1] !== lines[i].trim()) info.dropped.push(l); continue; }
+    if (!info.name && l.length < 70 && !/[.!?,]$/.test(l)) {
+      const d = /^(.+?)\s+[-–—]\s+(.+)$/.exec(l) || /^(.+?)\s+by\s+(.+)$/i.exec(l);
+      if (d) { info.name = d[1].trim(); info.artist = info.artist || d[2].trim(); } else info.name = l;
+      info.dropped.push(l); continue;
+    }
+    if (!info.artist && info.name && /^\(?[A-Z][^.!?]{1,50}\)?$/.test(l) && i < 3) { info.artist = l.replace(/^\(|\)$/g, ''); info.dropped.push(l); continue; }
+    out.push(l);
+  }
+  for (let i = first < 0 ? lines.length : first; i < lines.length; i++) {
+    const l = lines[i];
+    const t = l.trim();
+    if (!t) { out.push(''); continue; }
+    if (JUNK_RE.test(t) && !chordOnly(t) && !hasInline(t) && t.length < 60 && /★|rating|views|log ?in|report|last update|contributor/i.test(t)) { info.dropped.push(t); continue; }
+    if (meta(t)) continue;
+    let m;
+    if ((m = /^\s*strum(?:ming)?\s*(?:pattern)?\s*:?\s*(.*)$/i.exec(t)) && m[1]) { out.push(`{strum: ${strumText(m[1])}}`); info.chordLines++; continue; }
+    const sec = sectionLabel(t);
+    if (sec) {
+      info.sections++;
+      const dir = `{start_of_${sec.kind}: ${sec.label}}`;
+      if (!sec.rest) { out.push(dir); continue; }
+      if (hasInline(sec.rest)) { out.push(dir, sec.rest); info.chordLines++; continue; }
+      const note = (/^\([^)]*\)/.exec(sec.rest) || [''])[0];
+      const body = sec.rest.slice(note.length).trim();
+      if (body && isStrum(body)) { out.push(dir + (note ? ' ' + note : ''), `{strum: ${strumText(body)}}`); info.chordLines++; continue; }
+      const content = body && chordOnly(body) ? barLine(body) : bracketChords(body, false);
+      if (content !== body || chordOnly(body)) info.chordLines++;
+      out.push(`${dir} ${note ? note + ' ' : ''}${content}`.trimEnd());
+      continue;
+    }
+    if (chordOnly(l)) {
+      info.chordLines++;
+      if (isStrum(l)) { out.push(`{strum: ${strumText(l)}}`); continue; }
+      const next = lines[i + 1];
+      if (!hasBar(l) && next && next.trim() && !chordOnly(next) && !sectionLabel(next.trim()) && !hasInline(next) && !/^\s*strum/i.test(next)) {
+        out.push(mergeLine(l, next)); i++; continue;
+      }
+      out.push(hasBar(l) ? barLine(l) : bracketChords(l, true));
+      continue;
+    }
+    if (hasInline(l)) info.chordLines++;
+    out.push(l);
+  }
+  // no more than one blank line in a row, none at the ends
+  const tidy = [];
+  for (const l of out) if (l || (tidy.length && tidy[tidy.length - 1])) tidy.push(l);
+  while (tidy.length && !tidy[tidy.length - 1]) tidy.pop();
+  const tc = s => s && s === s.toUpperCase() && /[A-Z]{3}/.test(s) ? s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (a, b, c) => b + c.toUpperCase()) : s;
+  info.name = tc(info.name); info.artist = tc(info.artist);
+  const head = [];
+  if (info.name) head.push(`{title: ${info.name}}`);
+  if (info.artist) head.push(`{artist: ${info.artist}}`);
+  if (info.key || info.capo) head.push([info.key && `{key: ${info.key}}`, info.capo && `{capo: ${info.capo}}`].filter(Boolean).join(' '));
+  info.text = [...head, ...tidy].join('\n');
+  return info;
+}
+
+// A ChordPro file/paste: read title, artist, key, capo; count chords and sections.
+function fromChordPro(text, info) {
+  const m = (re) => (re.exec(text) || [])[1];
+  info.name = info.name || (m(/\{\s*(?:title|t)\s*:\s*([^}]*)\}/i) || '').trim();
+  info.artist = info.artist || (m(/\{\s*(?:artist|subtitle|st)\s*:\s*([^}]*)\}/i) || '').trim();
+  info.key = (m(/\{\s*key\s*:\s*([^}]*)\}/i) || '').trim();
+  info.capo = (m(/\{\s*capo\s*:\s*([^}]*)\}/i) || '').trim();
+  for (const l of text.split('\n')) {
+    if (/\{\s*(start_of_|so[cvb]\b)/i.test(l)) info.sections++;
+    if (hasInline(l) || /\{\s*strum/i.test(l)) info.chordLines++;
+  }
+  info.text = text.replace(/\s+$/, '');
+  return info;
+}
+
+// ---------- ChordPro -> rows ----------
+const DIR_RE = /\{\s*([a-z_]+)\s*(?::\s*([^}]*))?\}/gi;
+export function parseSong(text) {
+  const song = { title: '', artist: '', key: '', capo: '', items: [] };
+  for (const raw of text.split('\n')) {
+    if (/^\s*#/.test(raw)) continue;
+    let line = raw.replace(/\s+$/, '');
+    let label = null, strum = null, note = null, any = false;
+    line = line.replace(DIR_RE, (all, d, v) => {
+      any = true; d = d.toLowerCase(); v = (v || '').trim();
+      if (d === 'title' || d === 't') song.title = v;
+      else if (d === 'artist' || d === 'subtitle' || d === 'st') song.artist = song.artist || v;
+      else if (d === 'key') song.key = v;
+      else if (d === 'capo') song.capo = v;
+      else if (d === 'strum') strum = v;
+      else if (/^(comment|c|ci|comment_italic|cb|comment_box|highlight)$/.test(d)) note = v;
+      else if (/^start_of_|^so[cvbt]$/.test(d)) label = v || { soc: 'Chorus', sov: 'Verse', sob: 'Bridge', sot: 'Tab' }[d] || cap(d.replace('start_of_', '').replace(/_/g, ' '));
+      else if (d === 'chorus') label = v || 'Chorus (repeat)';
+      return '';
+    }).replace(/^\s+$/, '');
+    if (any && !line.trim() && label == null && strum == null && note == null) continue;   // {title:} {end_of_chorus} ...
+    if (label != null) {
+      song.items.push({ type: 'tag', label, rest: line.trim() ? line.trim() : '' });
+      continue;
+    }
+    if (strum != null) { song.items.push({ type: 'strum', text: strum }); continue; }
+    if (note != null) { song.items.push({ type: 'note', text: note }); continue; }
+    if (!line.trim()) { song.items.push({ type: 'blank' }); continue; }
+    const sec = !hasInline(line) && sectionLabel(line.trim());
+    if (sec && sec.rest.length < 50) { song.items.push({ type: 'tag', label: sec.label, rest: chordOnly(sec.rest) ? barLine(sec.rest) : sec.rest }); continue; }
+    song.items.push({ type: 'line', text: line });
+  }
+  return song;
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Split a line with [C] marks into segments: {t:'text'|'chord', s}
+function segments(text) {
+  const out = []; let last = 0; const re = /\[([^\[\]]{1,12})\]/g; let m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push({ t: 'text', s: text.slice(last, m.index) });
+    out.push(isChordTok(m[1].trim()) ? { t: 'chord', s: m[1].trim() } : { t: 'text', s: m[0] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ t: 'text', s: text.slice(last) });
+  return out;
+}
+
+// A chord stuck to a word ("[A]Lights", "a[C#m]way") means chords go above the words.
+const glued = text => /\[[^\[\]]{1,12}\][A-Za-z'’]|[A-Za-z'’]\[[^\[\]]{1,12}\]/.test(text);
+
+// Rows of monospace runs. tr(chord) gives the chord in the key to show.
+// A row: { kind, runs:[{col, s, st}], tag? } st: chord | sym | text | strum | note | x
+function layoutRows(song, tr, inline) {
+  const rows = [];
+  const runLine = (text, rowKind) => {
+    // chord-only / mixed text line: keep spacing, chords coloured, bar symbols coloured
+    const segs = segments(text), runs = []; let col = 0;
+    for (const sg of segs) {
+      if (sg.t === 'chord') { const c = tr(sg.s); runs.push({ col, s: c, st: 'chord' }); col += c.length; continue; }
+      const re = /\s+|[^\s]+/g; let m;
+      while ((m = re.exec(sg.s))) {
+        const w = m[0];
+        if (!/\S/.test(w)) { col += w.length; continue; }
+        const st = /^(\|+:?|:?\|+|%+|&+|\/+)$/.test(w) ? 'sym' : /^(x\d+|\d+x)$/i.test(w) ? 'x' : 'text';
+        runs.push({ col, s: w, st }); col += w.length;
+      }
+    }
+    return { kind: rowKind, runs, w: col };
+  };
+  const strumRow = text => {
+    const runs = [{ col: 0, s: 'Strum', st: 'strumL' }]; let col = 7;
+    for (const w of text.split(/\s+/).filter(Boolean)) { const c = isChordTok(w) ? tr(w) : w; runs.push({ col, s: c, st: 'strum' }); col += c.length + 1; }
+    return { kind: 'strum', runs, w: col };
+  };
+  for (const it of song.items) {
+    if (it.type === 'blank') { rows.push({ kind: 'blank' }); continue; }
+    if (it.type === 'note') { rows.push({ kind: 'note', runs: [{ col: 0, s: it.text, st: 'note' }], w: it.text.length }); continue; }
+    if (it.type === 'strum') { rows.push(strumRow(it.text)); continue; }
+    if (it.type === 'tag') {
+      if (rows.length && rows[rows.length - 1].kind !== 'blank') rows.push({ kind: 'blank' });   // a little space before each section
+      const r = it.rest ? (glued(it.rest) ? null : runLine(it.rest, 'tagline')) : null;
+      if (r) { r.tag = it.label; rows.push(r); }
+      else { rows.push({ kind: 'tag', tag: it.label, runs: [], w: 0 }); if (it.rest) rows.push(...lyricRows(it.rest)); }
+      continue;
+    }
+    rows.push(...lyricRows(it.text));
+  }
+  function lyricRows(text) {
+    const segs = segments(text);
+    if (!segs.some(s => s.t === 'chord')) return [{ kind: 'lyric', runs: [{ col: 0, s: text, st: 'text' }], w: text.length }];
+    if (!glued(text)) return [runLine(text, 'chords')];   // "| [C#m] | % |", "ring on [C#m]": chords stay in the line
+    if (inline) {
+      const runs = []; let col = 0;
+      for (const sg of segs) { const s = sg.t === 'chord' ? `[${tr(sg.s)}]` : sg.s; runs.push({ col, s, st: sg.t === 'chord' ? 'chord' : 'text' }); col += s.length; }
+      return [{ kind: 'lyric', runs, w: col }];
+    }
+    // chords above the words: pad the words when two chords would touch
+    let lyric = '', cEnd = 0; const cr = [];
+    for (const sg of segs) {
+      if (sg.t === 'text') { lyric += sg.s; continue; }
+      const c = tr(sg.s);
+      if (lyric.length < cEnd + (cr.length ? 1 : 0)) lyric = lyric.padEnd(cEnd + 1, lyric.length && /\S$/.test(lyric) ? '-' : ' ');
+      cr.push({ col: lyric.length, s: c, st: 'chord' });
+      cEnd = lyric.length + c.length;
+    }
+    return [{ kind: 'chords', runs: cr, w: cEnd, pair: true }, { kind: 'lyric', runs: [{ col: 0, s: lyric, st: 'text' }], w: lyric.length }];
+  }
+  return rows;
+}
+
+// ---------- drawing the PDF ----------
+const A4 = [595.28, 841.89];
+const M = { x: 42, top: 40, bottom: 36 };
+const COL = { chord: rgb(0.72, 0.34, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.91, 0.91, 0.92) };
+export const SIZES = { s: 10, m: 12, l: 14 };
+
+function safe(font, s) {
+  let out = '';
+  for (const ch of s) { try { font.encodeText(ch); out += ch; } catch { out += ch === '’' || ch === '‘' ? "'" : ch === '“' || ch === '”' ? '"' : '?'; } }
+  return out;
+}
+
+// The key a sheet is shown in. shift = semitones from the original key.
+function trFor(shift, flats) { return shift ? c => transposeToken(c, shift, flats) : c => c; }
+
+// All chords in the song (for guessing the key).
+export function songChords(text) {
+  const out = [];
+  const song = parseSong(text);
+  for (const it of song.items) {
+    const t = it.text || it.rest || '';
+    if (it.type === 'strum') { for (const w of t.split(/\s+/)) { const c = parseChord(w); if (c) out.push(c); } continue; }
+    for (const s of segments(t)) if (s.t === 'chord') { const c = parseChord(s.s); if (c) out.push(c); }
+  }
+  return out;
+}
+export function originalKey(text) {
+  const song = parseSong(text);
+  const k = song.key && parseChord(song.key.replace(/\s.*$/, ''));
+  if (k) return { key: { pc: k.root, minor: k.minor }, set: true };
+  const g = guessKey(songChords(text));
+  return g ? { key: g, set: false } : null;
+}
+
+// Make the sheet. opts: {size:'s'|'m'|'l'|'fit', cols:1|2, inline:bool}; key: {orig, to} as on songs.
+export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) {
+  const song = parseSong(text);
+  const shift = keyInfo ? (((keyInfo.to == null ? 0 : keyInfo.to - keyInfo.orig.pc) % 12) + 12) % 12 : 0;
+  const tk = keyInfo && keyInfo.orig ? { pc: keyInfo.to == null ? keyInfo.orig.pc : keyInfo.to, minor: keyInfo.orig.minor } : null;
+  const flats = tk ? useFlats(tk.pc, tk.minor) : false;
+  const rows = layoutRows(song, trFor(shift, flats), !!opts.inline);
+  // Widest row over every key, so a key change never changes the font size or the page breaks.
+  let maxW = 1;
+  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline)) maxW = Math.max(maxW, (r.w || 0) + (r.tag ? r.tag.length * 1.05 + 2.5 : 0));
+  const doc = await PDFDocument.create();
+  const F = { m: await doc.embedFont(StandardFonts.Courier), mb: await doc.embedFont(StandardFonts.CourierBold), h: await doc.embedFont(StandardFonts.Helvetica), hb: await doc.embedFont(StandardFonts.HelveticaBold), hi: await doc.embedFont(StandardFonts.HelveticaOblique) };
+  const [W, H] = A4;
+  const cols = opts.cols === 2 ? 2 : 1, gap = 22;
+  const colW = (W - M.x * 2 - gap * (cols - 1)) / cols;
+  const title = extra.name || song.title || 'Untitled';
+  const artist = extra.name ? (extra.artist || '') : (song.artist || extra.artist || '');
+  const headH = 22 + 8 + (artist || tk || song.capo ? 18 : 0) + 10;
+
+  const plan = fs => {
+    // groups that must stay together: a chord row + its words; a tag + the next group
+    const lh = fs * 1.22;
+    const hOf = r => r.kind === 'blank' ? fs * 0.75 : r.kind === 'tag' ? fs * 1.55 : r.tag ? Math.max(fs * 1.55, lh) : lh;
+    const groups = [];
+    for (let i = 0; i < rows.length; i++) {
+      const g = [rows[i]];
+      if (rows[i].pair && rows[i + 1]) g.push(rows[++i]);
+      if (rows[i].kind === 'tag' && rows[i + 1] && rows[i + 1].kind !== 'blank') { g.push(rows[++i]); if (rows[i].pair && rows[i + 1]) g.push(rows[++i]); }
+      groups.push({ rows: g, h: g.reduce((a, r) => a + hOf(r), 0) });
+    }
+    const pages = [[[]]]; let y = headH, c = 0;
+    const room = p => H - M.top - M.bottom - (p === 0 ? headH : 0);
+    for (const g of groups) {
+      const p = pages.length - 1;
+      const used = pages[p][c].reduce((a, x) => a + x.h, 0);
+      if (used && used + g.h > room(p)) {
+        if (g.rows.length === 1 && g.rows[0].kind === 'blank') continue;
+        if (c + 1 < cols) { c++; pages[p].push([]); } else { pages.push([[]]); c = 0; }
+      }
+      const cur = pages[pages.length - 1][c];
+      if (!cur.length && g.rows.length === 1 && g.rows[0].kind === 'blank') continue;
+      cur.push(g);
+    }
+    return { pages, hOf };
+  };
+  const widthFs = colW / (maxW * 0.6);
+  let fs;
+  if (opts.size === 'fit') {
+    fs = Math.min(16, widthFs);
+    while (fs > 8 && plan(fs).pages.length > 1) fs -= 0.5;
+    if (plan(fs).pages.length > 1) fs = Math.min(SIZES.m, widthFs);   // too long for one page: normal size over 2+ pages
+  } else fs = Math.min(SIZES[opts.size] || SIZES.m, widthFs);
+  fs = Math.max(6, fs);
+  const { pages, hOf } = plan(fs);
+  const cw = fs * 0.6;
+  const subText = [artist, tk ? (shift ? `Key ${keyName(tk)} (transposed from ${keyName(keyInfo.orig)})` : `Key ${keyName(tk)}`) : '', song.capo && song.capo !== '0' ? `Capo ${song.capo}` : '', extra.date || ''].filter(Boolean).join('  ·  ');
+
+  pages.forEach((pcols, pi) => {
+    const page = doc.addPage(A4);
+    let top = H - M.top;
+    if (pi === 0) {
+      let ts = 22; while (ts > 12 && F.hb.widthOfTextAtSize(safe(F.hb, title), ts) > W - M.x * 2) ts -= 1;
+      page.drawText(safe(F.hb, title), { x: M.x, y: top - ts, size: ts, font: F.hb, color: COL.text });
+      if (subText) page.drawText(safe(F.h, subText), { x: M.x, y: top - 22 - 8 - 12, size: 12, font: F.h, color: COL.grey });
+      top -= headH;
+    } else {
+      page.drawText(safe(F.h, `${title}  (page ${pi + 1})`), { x: M.x, y: H - 24, size: 9, font: F.h, color: COL.grey });
+    }
+    pcols.forEach((groups, ci) => {
+      const x0 = M.x + ci * (colW + gap);
+      let y = top;
+      for (const g of groups) for (const r of g.rows) {
+        const rh = hOf(r);
+        const base = y - rh + fs * 0.32;
+        let x = x0;
+        if (r.tag) {
+          const tsz = fs * 0.95, tw = F.hb.widthOfTextAtSize(safe(F.hb, r.tag), tsz);
+          page.drawRectangle({ x: x0, y: base - fs * 0.32, width: tw + 10, height: fs * 1.3, color: COL.tag });
+          page.drawText(safe(F.hb, r.tag), { x: x0 + 5, y: base, size: tsz, font: F.hb, color: COL.text });
+          x = x0 + tw + 10 + cw * 1.2;
+        }
+        for (const run of r.runs || []) {
+          const st = run.st;
+          const font = st === 'chord' || st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
+          const color = st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' ? COL.strum : st === 'note' ? COL.grey : COL.text;
+          page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : fs, font, color });
+        }
+        y -= rh;
+      }
+    });
+  });
+  const bytes = await doc.save();
+  return { bytes, pageCount: pages.length, fs };
+}
+
+// Draw a pasted song again in its current key (after a key change).
+export async function rebuildSheet(song) {
+  const cp = song.chordpro;
+  const { bytes } = await makeSheetPdf(cp.text, cp.opts, song.key && song.key.orig ? song.key : null, { name: song.name, artist: song.artist, date: cp.date });
+  const { db } = await import('./db.js');
+  const { inspectPdf, forgetDoc } = await import('./pdfrender.js');
+  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const info = await inspectPdf(buf);
+  await db.put('pdfs', { id: song.id, data: buf });
+  forgetDoc(song.id);
+  song.pageCount = info.pageCount; song.pageSizes = info.pageSizes;
+}
+
+export { songShift, targetKey };

@@ -1,0 +1,119 @@
+// "Paste chords" window: paste a song from a chord website (or open a ChordPro file), see the
+// standard sheet, then add it to the Library as a normal song (a PDF made by the app).
+import { h, toast, modal, pickFiles } from './ui.js';
+import { addSongFromPdf, saveSong } from './store.js';
+import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
+import { keyName } from './transpose.js';
+import { previewPdf } from './pdfrender.js';
+
+const OPTS_KEY = 'mpt.pasteOpts';
+const loadOpts = () => { try { return { size: 'fit', cols: 1, inline: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { size: 'fit', cols: 1, inline: false }; } };
+const today = () => 'added ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+
+// song given = change the chord text of a pasted song.
+export function pasteChords(onDone, song = null) {
+  modal((box, close) => {
+    box.classList.add('pc-modal');
+    const opts = song ? { size: 'fit', cols: 1, inline: false, ...song.chordpro.opts } : loadOpts();
+    const name = h('input', { class: 'text-input', placeholder: 'Song name', 'aria-label': 'Song name' });
+    const artist = h('input', { class: 'text-input', placeholder: '(optional)', 'aria-label': 'Artist' });
+    let nameTyped = !!song, artistTyped = !!song;
+    if (song) { name.value = song.name; artist.value = song.artist || ''; }
+    name.addEventListener('input', () => { nameTyped = !!name.value; later(); });
+    artist.addEventListener('input', () => { artistTyped = !!artist.value; later(); });
+    const ta = h('textarea', { class: 'text-input pc-text', rows: 10, spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off',
+      placeholder: 'Paste the song here.\n\nIn Safari, open the song on a chord website, select the chords and words, tap Copy, then come back and tap here › Paste.\nSection names like [Verse] or Chorus:, bar lines | C#m | % | and strum lines are kept.' });
+    if (song) ta.value = song.chordpro.text;
+    ta.addEventListener('input', later);
+    const pills = h('div', { class: 'pc-pills' });
+    const prev = h('div', { class: 'pc-prev' });
+    const prevHead = h('div', { class: 'pc-prev-head' }, 'PREVIEW');
+    const addBtn = h('button', { class: 'btn primary', disabled: true, onclick: save }, song ? 'Save changes' : 'Add to Library');
+    const seg = (label, items, cur, set) => h('div', { class: 'pc-seg' }, h('span', { class: 'lbl' }, label),
+      ...items.map(([v, t]) => h('button', { class: 'btn small' + (cur() === v ? ' on' : ''), onclick: e => { set(v); [...e.target.parentNode.querySelectorAll('.btn')].forEach(b => b.classList.toggle('on', b === e.target)); if (!song) localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); later(0); } }, t)));
+    const optRow = h('div', { class: 'pc-opts' },
+      seg('Text', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['fit', 'Fit page']], () => opts.size, v => { opts.size = v; }),
+      seg('Columns', [[1, '1'], [2, '2']], () => opts.cols, v => { opts.cols = v; }),
+      seg('Chords', [[false, 'Above lyrics'], [true, '[Inline]']], () => opts.inline, v => { opts.inline = v; }));
+    const fileBtn = h('button', { class: 'btn', onclick: openFile }, 'ChordPro file…');
+    box.append(
+      h('div', { class: 'modal-head' }, h('h2', null, song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, h('button', { class: 'btn', onclick: close }, 'Cancel'))),
+      h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), name), h('label', null, h('span', { class: 'lbl' }, 'Artist'), artist)),
+      ta, pills, optRow, h('div', { class: 'pc-prev-wrap' }, prevHead, prev),
+      h('div', { class: 'pc-foot' }, h('span', { class: 'hint' }, 'Saved as a PDF in your Library, offline like every other song. Nothing is fetched from the website.'),
+        h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), addBtn)));
+    if (song) { fileBtn.hidden = true; }
+    setTimeout(() => (song ? null : ta.focus()), 50);
+
+    let timer = null, cur = null, job = 0;
+    function later(ms = 450) { clearTimeout(timer); timer = setTimeout(update, ms); }
+    async function update() {
+      const raw = ta.value;
+      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
+      const info = toChordPro(raw, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '' });
+      if (!nameTyped && info.name) name.value = info.name;
+      if (!artistTyped && info.artist) artist.value = info.artist;
+      const k = song && song.key && song.key.set ? { key: song.key.orig, set: true } : originalKey(info.text);
+      const n = songChords(info.text).length;
+      pills.replaceChildren(
+        h('span', { class: 'pc-pill' }, 'Found ', h('b', null, String(info.chordLines)), ` chord line${info.chordLines === 1 ? '' : 's'} · `, h('b', null, String(info.sections)), ` section${info.sections === 1 ? '' : 's'}`),
+        k ? h('span', { class: 'pc-pill' }, 'Key ', h('b', null, keyName(k.key)), k.set ? ' (from the sheet)' : ' (guessed, change in Edit Song)') : h('span', { class: 'pc-pill warn' }, 'No chords found yet'),
+        ...(info.dropped.length ? [h('span', { class: 'pc-pill ok', title: info.dropped.join('\n') }, `✓ ${info.dropped.length} title, menu or rating line${info.dropped.length === 1 ? '' : 's'} left out`)] : []));
+      const my = ++job;
+      try {
+        const keyInfo = k ? { orig: k.key, to: song && song.key && song.key.orig && song.key.to != null ? song.key.to : null } : null;
+        const out = await makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : today() });
+        if (my !== job) return;
+        const w = Math.max(260, Math.min(prev.clientWidth - 24, 620));
+        const pages = await previewPdf(out.bytes, w);
+        if (my !== job) return;
+        prev.replaceChildren(...pages);
+        prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
+        cur = { info, k, n, opts: { ...opts } };
+        addBtn.disabled = !name.value.trim() && !info.name;
+      } catch (e) { if (my === job) prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not make the sheet: ' + e.message)); }
+    }
+    async function openFile() {
+      const [f] = await pickFiles('', false);   // no filter: iPad greys out .cho/.pro files otherwise
+      if (!f) return;
+      if (f.size > 500_000) { toast('That file is too big for a song'); return; }
+      ta.value = await f.text();
+      nameTyped = false; artistTyped = false; name.value = ''; artist.value = '';
+      update();
+    }
+    async function save() {
+      if (!cur) return;
+      // Read the box and options again: a tap on an option just before Add must count.
+      clearTimeout(timer);
+      { const info = toChordPro(ta.value, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '' });
+        cur = { info, k: song && song.key && song.key.set ? { key: song.key.orig, set: true } : originalKey(info.text), n: songChords(info.text).length, opts: { ...opts } }; }
+      const nm = name.value.trim() || cur.info.name || 'Untitled';
+      addBtn.disabled = true;
+      try {
+        if (song) {
+          song.name = nm; song.artist = artist.value.trim() || undefined;
+          song.chordpro = { ...song.chordpro, text: cur.info.text, opts: cur.opts };
+          if (!(song.key && song.key.set)) song.key = cur.k ? { orig: cur.k.key, detected: cur.k.key, to: song.key ? song.key.to : null, set: cur.k.set } : null;
+          song.chordMap = { v: 0, pages: [], count: cur.n };
+          await rebuildSheet(song);
+          await saveSong(song);
+          close(); toast('Sheet updated'); onDone && onDone(song);
+          return;
+        }
+        const date = today();
+        const keyInfo = cur.k ? { orig: cur.k.key, to: null } : null;
+        const out = await makeSheetPdf(cur.info.text, cur.opts, keyInfo, { name: nm, artist: artist.value.trim(), date });
+        const bytes = out.bytes;
+        const s = await addSongFromPdf(nm, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), { type: 'paste' });
+        s.name = nm;
+        if (artist.value.trim()) s.artist = artist.value.trim();
+        s.chordpro = { v: 1, text: cur.info.text, opts: cur.opts, date };
+        if (cur.k) s.key = { orig: cur.k.key, detected: cur.k.key, to: null, set: cur.k.set };
+        s.chordMap = { v: 0, pages: [], count: cur.n };
+        await saveSong(s);
+        close(); toast(`Added “${nm}”`); onDone && onDone(s);
+      } catch (e) { addBtn.disabled = false; toast('Could not save: ' + e.message); }
+    }
+    setTimeout(update, 0);   // after the window is on screen, so the preview knows its width
+  });
+}

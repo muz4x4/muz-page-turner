@@ -10,6 +10,7 @@ import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid } from './db.js';
 import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift, keyName } from './transpose.js';
+import { rebuildSheet } from './chordpro.js';
 
 const DEFAULT_PREFS = { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true, fingerDraw: false,
   fit: { land: 'width', port: 'page' }, railHidden: { land: false, port: false }, landOpen: { banner: true, key: true } };
@@ -241,11 +242,16 @@ export function openEditor(container, song, { onDone, noBanner = false }) {
     body.replaceChildren(
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Song is in'), origSel),
       h('p', { class: 'hint' }, k.set ? 'You set this key.' : 'Guessed from the chords. Change it if it’s wrong.'),
+      song.chordpro ? h('p', { class: 'hint' }, 'Pasted song: a key change writes the new chords into the sheet itself.') : '',
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Play in'), toSel),
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
       songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
   }
-  async function keyChanged() { await flush(); hiRes(); refreshRail(); refreshSec('key'); }
+  async function keyChanged() {
+    // Pasted songs: draw the sheet again in the new key (chords rewritten, nothing painted over).
+    if (song.chordpro) { try { await rebuildSheet(song); } catch (e) { console.warn('rebuild', e); } }
+    await flush(); hiRes(); refreshRail(); refreshSec('key');
+  }
 
   // ---------- sizing, zoom and panning ----------
   function fit(keep) {

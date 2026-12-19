@@ -29,7 +29,7 @@ export function keyName(k) { return k ? (k.minor ? MINOR_NAMES : MAJOR_NAMES)[((
 export function keyOptions(minor) { return (minor ? MINOR_NAMES : MAJOR_NAMES).map((n, pc) => ({ pc, name: n })); }
 export const allKeyOptions = () => [...MAJOR_NAMES.map((n, pc) => ({ pc, minor: false, name: n })), ...MINOR_NAMES.map((n, pc) => ({ pc, minor: true, name: n }))];
 
-function useFlats(pc, minor) { const rel = minor ? (pc + 3) % 12 : pc; return FLAT_MAJORS.has(rel) || (minor && rel === 6); } // Ebm uses flats like its name
+export function useFlats(pc, minor) { const rel = minor ? (pc + 3) % 12 : pc; return FLAT_MAJORS.has(rel) || (minor && rel === 6); } // Ebm uses flats like its name
 
 export function transposeToken(tok, shift, flats) {
   const c = parseChord(tok);
@@ -46,7 +46,8 @@ export function songShift(song) {
   if (!k || !k.orig || k.to == null) return 0;
   return ((k.to - k.orig.pc) % 12 + 12) % 12;
 }
-export function isTransposed(song) { return !!(song.chordMap && song.chordMap.count && songShift(song)); }
+// Pasted songs (song.chordpro) are drawn again in the new key instead of being painted over.
+export function isTransposed(song) { return song.chordpro ? !!songShift(song) : !!(song.chordMap && song.chordMap.count && songShift(song)); }
 export function targetKey(song) { const k = song.key; return k && k.orig ? { pc: k.to == null ? k.orig.pc : k.to, minor: k.orig.minor } : null; }
 
 // ---------- key guess ----------
@@ -72,7 +73,7 @@ export function guessKey(chords) {
 
 // ---------- reading the chord lines from the PDF ----------
 const MAP_VERSION = 5;   // 4: inline [A] chords inside lyric lines   // 2: bar-line notation (|C#m |% |&); 3: strum lines (G G D - | D x x x|)
-export const needsAnalysis = song => !!song.pageCount && (!song.chordMap || song.chordMap.v !== MAP_VERSION);
+export const needsAnalysis = song => !!song.pageCount && !song.chordpro && (!song.chordMap || song.chordMap.v !== MAP_VERSION);
 
 // x of character idx in a text piece, using real (proportional) character widths scaled to the piece's width.
 let mctx = null;
@@ -222,7 +223,7 @@ const fontFor = ch => (ch.mono ? '"Courier New", Courier, monospace' : 'Helvetic
 // The chords on page i that change, with their new names.
 export function transposeChords(song, i) {
   const shift = songShift(song);
-  if (!shift || !song.chordMap) return [];
+  if (!shift || !song.chordMap || song.chordpro) return [];
   const tk = targetKey(song);
   const flats = useFlats(tk.pc, tk.minor);
   const out = [];

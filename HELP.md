@@ -31,7 +31,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 2. Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.
 3. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.
 4. Once installed it works with no internet. Songs, notes and setlists live on this iPad.
-5. iPhone: install the same way. The top bar is compact there: the Update button shows just the version (for example “v1.29.0”) and Run Sheet shows as an icon. In the Library each song is one compact row: the name and its details on the left, YouTube, Edit Song and ⋯ on the right. Rename is in the ⋯ menu. “+ Add songs” opens big tiles for Files, The Pints and YouTube. Filter chips sit in one row; swipe it sideways. In Setlists song names wrap onto two lines and set tiles go 3 to a row. In Play for YouTube songs, ⏮ Prev, Play and Next ⏭ share one row. Turned sideways, the top bar and tab bar get slimmer and the page scrolls. The iPad layout is unchanged. In Play the bar shows Exit, the song and Buttons (Tap zones is hidden), and the YouTube controls are smaller so more of the song list shows; drag the amber bar to give the list more room. Each device keeps its own songs.
+5. iPhone: install the same way. The top bar is compact there: the Update button shows just the version (for example “v1.29.0”) and Run Sheet shows as an icon. In the Library each song is one compact row: the name and its details on the left, YouTube, Edit Song and ⋯ on the right. Rename is in the ⋯ menu. “+ Add songs” opens big tiles for YouTube, The Pints, Files and Paste chords. Filter chips sit in one row; swipe it sideways. In Setlists song names wrap onto two lines and set tiles go 3 to a row. In Play for YouTube songs, ⏮ Prev, Play and Next ⏭ share one row. Turned sideways, the top bar and tab bar get slimmer and the page scrolls. The iPad layout is unchanged. In Play the bar shows Exit, the song and Buttons (Tap zones is hidden), and the YouTube controls are smaller so more of the song list shows; drag the amber bar to give the list more room. Each device keeps its own songs.
 6. Copy everything from iPad to iPhone: on the iPad, Settings › “Save backup file to this iPad”, AirDrop the file to the iPhone, then in the iPhone’s Home Screen app Settings › “Restore from backup file”. Or back up to Drive on the iPad and use “Restore from my Drive” on the iPhone. Restore replaces everything on the iPhone.
 
 ## Connect your BlueTurn pedal
@@ -52,11 +52,12 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Add songs
 
-1. The add buttons are in the order you use them most: YouTube first, then The Pints, then PDFs from Files (same order in the Library, the iPhone “+ Add songs” tiles and the Import tab).
-2. From YouTube (practice songs with no chord sheet): Library › “+ Add from YouTube”. See “Practice songs from YouTube” below.
+1. The add buttons are in the order you use them most: YouTube first, then The Pints, then PDFs from Files, then Paste chords (same order in the Library, the iPhone “+ Add songs” tiles and the Import tab). In the Library they read “+ From YouTube”, “+ From The Pints”, “+ PDFs from Files” and “+ Paste chords” so they fit on one line.
+2. From YouTube (practice songs with no chord sheet): Library › “+ From YouTube”. See “Practice songs from YouTube” below.
 3. From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.
-4. From Files: Library or Import › “Add PDFs from Files”, then pick one or more PDFs.
-5. To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.
+4. From Files: Library › “+ PDFs from Files” (or Import › “+ Add PDFs from Files”), then pick one or more PDFs.
+5. Paste chords: copy a song from a chord website and paste it in. See “Paste chords” below.
+6. To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.
 
 ## Library
 
@@ -183,7 +184,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 4. Arrange the buttons your way: tap “⚙ Arrange” on the bar above the buttons. A small Arrange window opens (drag it by its top bar, or tap – to shrink it). Groups never overlap: drag a blue border between groups to make one bigger and its neighbour smaller (it snaps in 5% steps, and when it comes close to lining up the buttons beside it with button edges in another panel it jumps to line them up and turns green, so the edges stay neat). Tap ✕ on a group’s top bar to hide it, and the others fill the space; tap it under “Hidden groups” in the Arrange window to show it again. The Grow/Spread switch on each group’s top bar chooses whether buttons get bigger with the group (Grow) or keep normal size and space out (Spread). Drag a button onto another in the same group to swap them. Save layout keeps it, Cancel undoes, Reset layout goes back to the start. Buttons don’t work while you arrange.
 5. Make the whole button area bigger or smaller by dragging the bar above it (the video gets smaller or bigger). Double tap the bar to reset. Layouts are saved on this device, separately for Play and the floating window and for portrait and landscape, and stretch to fit as the player changes shape.
 6. Start ⚑ / ⟲ Resume (under the Auto button): tap to switch where videos open. “Start ⚑” always opens a song at its start flag (or 0:00 if it has none). “⟲ Resume” carries on where you last stopped (or the start flag if you have not played it yet). The choice is kept on this device for every song. A video stopped in its last 10 seconds counts as finished, so next time it opens at the start flag again.
-7. Set start: until a song has a start flag, the Start area shows only “Set start ⚑” and “0:00” (the Start ⚑ and Fine-tune buttons appear once a flag is set, and the Start / Resume switch shows the ⚑ only then). Play the video to where the song begins, then tap “Set start ⚑”. That song now always opens at that point, and “± Fine-tune popup” shows it, e.g. “start 0:45”. “Start” goes back to your mark and “0:00” to the very beginning of the video. To remove the flag, open “± Fine-tune popup” and tap “Clear flag ⚑” (Undo on the message straight after). A pasted link with a time in it (like …&t=45 or ?t=1m5s) sets the start for you. Marks are kept in backups and band shares. The same buttons are in Play for YouTube-only songs.
+7. Set start: until a song has a start flag, the Start area shows only “Set start ⚑” and “0:00” (the Start ⚑ and Fine-tune buttons appear once a flag is set, and the Start / Resume switch shows the ⚑ only then). Play the video to where the song begins, then tap “Set start ⚑”. That song now always opens at that point, and “± Fine-tune popup” shows it, e.g. “start 0:45”. “Start” goes back to your mark and “0:00” to the very beginning of the video. To remove the flag, open “± Fine-tune popup” and tap “Clear flag ⚑” (Undo on the message straight after), or go to 0:00 and tap “Set start ⚑”: it asks “Reset the start to 0:00?” and Reset turns the flag off. A pasted link with a time in it (like …&t=45 or ?t=1m5s) sets the start for you. Marks are kept in backups and band shares. The same buttons are in Play for YouTube-only songs.
 8. Fine-tune the start: tap “± Fine-tune popup” (under Set start) to open the Fine-tune popup; while it is open the button reads “✕ Close popup”. Move the popup by dragging its title (⠿ Fine-tune start); it opens in the same place next time (portrait and landscape are remembered separately). Drag the slider up (later) or down (earlier), up to 3 seconds either way, or tap ▲ / ▼ for 0.1-second steps. Each move jumps the video to the new start and plays it so you can hear it; “▶ Test” plays it again. Tap Save to keep it (it shows tenths, e.g. “start 1:07.9”) or Cancel to leave the mark as it was.
 9. Without a start mark, close the window and open it again and the video carries on from where you left off.
 10. Opened from a set (or the Library), the YouTube window has “⏮ Previous” and “Next ⏭” buttons and shows e.g. “2 of 9”. They go through the songs in that set (or the Library list as filtered) that have a YouTube link. If a video is playing when you skip, the next one keeps playing. With Auto-next on (“Auto: on”), the next video starts when one ends.
@@ -194,7 +195,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Practice songs from YouTube
 
-1. A song can be just a YouTube video, with no PDF. Library › “+ Add from YouTube”, paste a video link and tap Add. The song is named from the video title (rename it with the pencil). In the Library video songs have no tag; songs with a chord sheet show a small grey page mark and their page count instead.
+1. A song can be just a YouTube video, with no PDF. Library › “+ From YouTube”, paste a video link and tap Add. The song is named from the video title (rename it with the pencil). In the Library video songs have no tag; songs with a chord sheet show a small grey page mark and their page count instead.
 2. Several at once: paste many video links into the same box, one per line (tap Paste again to add the next link under the last). You get a tick list with every title; untick any you don’t want, then Add. Songs already in your library are not doubled.
 3. Straight into a set: in Setlists pick the set, then tap “+ Add YouTube” under it. Paste one or many links (or a playlist link). The videos go into your library and onto the end of that set, in the order pasted. A song already in the set isn’t added twice.
 4. Paste a playlist link instead and the app reads every video and its full title, then shows a tick list. The top of the list shows the playlist’s name, how many videos it has and its ID, so you can check it’s the one you pasted; the name is also used for the new set. Untick the ones you don’t want (Select all / Select none help), check the name of the new set, then tap Add. Only the ticked videos become songs, in a new set in the current gig, in playlist order. Videos already in your library are marked and not added twice. A link with both a video and a playlist asks “Import whole playlist” or “Just this video”. Playlists must be public or unlisted.
@@ -205,6 +206,19 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 9. Auto-next (“Auto: on”) starts the next song when a video ends. Tap it to turn it off, and each video stops at its end.
 10. Edit Song on a video song lets you type its banner note, change the YouTube link, or “Attach a PDF”, which turns it into a normal song and keeps the video link.
 11. Video songs need internet to play. Backups keep them (name, note, link and speed); they just have no PDF.
+
+## Paste chords
+
+1. For songs that aren’t in The Pints. In Safari open the song on a chord website, select the chords and words, tap Copy. In the app: Library › “+ Paste chords” (iPhone: “+ Add songs” › Paste chords, or Import › Paste chords), tap the big box and Paste.
+2. The app makes a tidy standard sheet: title, artist and key at the top, grey section tags (Intro, Verse 1, Chorus…), orange chords above the words in the same font on every song. The preview under the box shows exactly what you’ll get.
+3. It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.
+4. Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.
+5. Options: Text S, M, L or Fit page (as big as fits on one page). Columns 1 or 2 (2 fits long songs on one page). Chords Above lyrics, or [Inline] to keep chords inside the words.
+6. ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.
+7. Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.
+8. Key change: Edit Song › Key. For pasted songs the new chords are written into the sheet itself (nothing is painted over), and the top says e.g. “Key A (transposed from G)”.
+9. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style.
+10. Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.
 
 ## Song key and transpose
 
