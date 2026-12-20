@@ -194,7 +194,9 @@ export function parseSong(text) {
     }).replace(/^\s+$/, '');
     if (any && !line.trim() && label == null && strum == null && note == null) continue;   // {title:} {end_of_chorus} ...
     if (label != null) {
-      song.items.push({ type: 'tag', label, rest: line.trim() ? line.trim() : '' });
+      // a row of chords saved as plain text after a section name gets its chords marked when drawn (v1.60.1)
+      const r0 = line.trim();
+      song.items.push({ type: 'tag', label, rest: r0 && !/\[/.test(r0) && !hasColour(r0) && chordOnly(r0) ? barLine(r0) : r0 });
       continue;
     }
     if (strum != null) { song.items.push({ type: 'strum', text: strum }); continue; }
@@ -202,6 +204,12 @@ export function parseSong(text) {
     if (!line.trim()) { song.items.push({ type: 'blank' }); continue; }
     const sec = !hasInline(line) && sectionLabel(line.trim());
     if (sec && sec.rest.length < 50) { song.items.push({ type: 'tag', label: sec.label, rest: chordOnly(sec.rest) ? barLine(sec.rest) : sec.rest }); continue; }
+    // chords saved as plain text ("A C D E (x16)", "/ G - - - / C - - -") are drawn as chords (v1.60.1)
+    if (!/\[/.test(line) && !hasColour(line) && chordOnly(line)) {
+      if (isStrum(line)) song.items.push({ type: 'strum', text: strumText(line) });
+      else song.items.push({ type: 'line', text: barLine(line) });
+      continue;
+    }
     song.items.push({ type: 'line', text: line });
   }
   // Standard layout (Muz): a row of chords at the top is the Intro, at the end it is the Ending.
@@ -222,6 +230,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // They are taken out before anything is lined up; each letter remembers its colour.
 const COLOURS = ['red', 'blue', 'green', 'orange', 'purple', 'pink'];
 const TAG_RE = new RegExp(`<(/?)(${COLOURS.join('|')})>`, 'gi');
+const hasColour = t => /<\/?[a-z]+>/i.test(t);
 export const stripColours = t => (t || '').replace(TAG_RE, '');
 function colourMap(text) {
   let plain = '', cur = null; const cols = []; let last = 0, m;
