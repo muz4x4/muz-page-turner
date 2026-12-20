@@ -113,7 +113,7 @@ export function ytId(text) {
   return null;
 }
 
-const ytIcon = () => {
+export const ytIcon = () => {
   const s = icon('play');
   s.innerHTML = '<rect x="2" y="5" width="20" height="14" rx="4" fill="#e62117"/><path d="M10 9l5 3-5 3z" fill="#fff"/>';
   return s;

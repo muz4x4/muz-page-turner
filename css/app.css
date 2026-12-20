@@ -1084,3 +1084,5 @@ body.simple .search-row .sel-icon { display: none !important; }
 .play-bar .view-sw[hidden] { display: none; }
 .play-bar .view-sw .btn.on { background: var(--amber); color: #1a1a1a; border-color: var(--amber); }
 @media (max-width: 700px), (max-height: 500px) { .play-bar .view-sw .btn:not(.on) { display: none; } }
+.play-bar .btn svg { width: 18px; height: 18px; flex: none; }
+.play-bar .zones-btn, .play-bar > .btn { gap: 6px; }

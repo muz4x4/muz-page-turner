@@ -5,7 +5,7 @@ import { h, icon, modal } from './ui.js';
 import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById, isVideoSong, fullName } from './store.js';
-import { openVideo, videoPanel, autoNextOn } from './youtube.js';
+import { openVideo, videoPanel, autoNextOn, ytIcon } from './youtube.js';
 
 let P = null; // current play session
 
@@ -39,14 +39,14 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = '
   P.pgEl = h('span', { class: 'pg' });
   P.nextEl = h('span', { class: 'next-up' });
   P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
-  const zonesBtn = P.zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, 'Tap zones');
+  const zonesBtn = P.zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, icon('tapzones'), 'Tap zones');
   const btnsBtn = P.btnsBtn = h('button', { class: 'btn', onclick: () => {
     const hide = localStorage.getItem('mpt.hideButtons') !== '1';
     localStorage.setItem('mpt.hideButtons', hide ? '1' : '0');
     root.classList.toggle('no-btns', hide);
-  } }, 'Buttons');
+  } }, icon('buttons'), 'Buttons');
   root.classList.toggle('no-btns', localStorage.getItem('mpt.hideButtons') === '1');
-  P.ytBtn = h('button', { class: 'btn', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, 'YouTube');
+  P.ytBtn = h('button', { class: 'btn', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, ytIcon(), 'YouTube');
   // Landscape page view (Muz, v1.49.0): Half page (top then bottom), Whole page, or 2 pages side by side.
   // Tapping the lit one moves on to the next choice (on a phone only the lit one shows).
   P.viewSw = h('div', { class: 'view-sw', role: 'group', 'aria-label': 'Landscape page view' },

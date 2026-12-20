@@ -27,6 +27,8 @@ function append(el, children) {
 }
 
 const P = {
+  tapzones: '<rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4v16" stroke="currentColor" stroke-width="2" stroke-dasharray="2.5 2"/><circle cx="15" cy="12" r="2.6" fill="currentColor"/>',
+  buttons: '<rect x="2.5" y="8" width="7.5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="8" width="7.5" height="8" rx="2.5" fill="currentColor"/>',
   select: '<rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12.2l2.8 2.8L16.2 9.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   logo: '<rect x="4" y="2" width="16" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7h8M8 11h8M8 15h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   search: '<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
