@@ -290,7 +290,8 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
   };
   const strumRow = text => {
     const runs = [{ col: 0, s: 'Strum', st: 'strumL' }]; let col = 7;
-    for (const w of text.split(/\s+/).filter(Boolean)) { const c = isChordTok(w) ? tr(w) : w; runs.push({ col, s: c, st: 'strum' }); col += c.length + 1; }
+    // chords in a strum line are as big as the other chords (v1.57.0, Muz); still blue
+    for (const w of text.split(/\s+/).filter(Boolean)) { const ch = isChordTok(w), c = ch ? tr(w) : w; runs.push({ col, s: c, st: ch ? 'strumC' : 'strum' }); col += (ch ? cc(c) : c.length) + 1; }
     return { kind: 'strum', runs, w: col };
   };
   for (const it of song.items) {
@@ -415,7 +416,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const plan = fs => {
     // groups that must stay together: a chord row + its words; a tag + the next group
     const lh = fs * 1.22;
-    const big = r => r.runs && r.runs.some(x => x.st === 'chord');
+    const big = r => r.runs && r.runs.some(x => x.st === 'chord' || x.st === 'strumC');
     // a section name gets its own grey band across the column; its music starts on the next line (Muz, v1.50.0)
     const hOf = r => r.kind === 'blank' ? fs * 1.5 : r.kind === 'tag' ? fs * 1.6 : r.tag ? fs * 1.6 + (big(r) ? fs * 1.42 : lh) : big(r) ? fs * 1.42 : lh;
     const groups = [];
@@ -517,9 +518,9 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         }
         for (const run of r.runs || []) {
           const st = run.st;
-          const font = st === 'chord' ? F.hb : st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
-          const color = run.c && PAL[run.c] ? PAL[run.c] : st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' ? COL.strum : st === 'note' ? COL.grey : COL.text;
-          page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : st === 'chord' ? fs * CH : fs, font, color });
+          const font = st === 'chord' || st === 'strumC' ? F.hb : st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
+          const color = run.c && PAL[run.c] ? PAL[run.c] : st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' || st === 'strumC' ? COL.strum : st === 'note' ? COL.grey : COL.text;
+          page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : st === 'chord' || st === 'strumC' ? fs * CH : fs, font, color });
         }
         y -= rh;
       }
