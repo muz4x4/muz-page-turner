@@ -175,14 +175,15 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. Each song can have one YouTube link. Tap the dashed “+ YouTube” button, then in YouTube tap Share › Copy link and paste it. With a link the button is red.
 2. The button opens the video in a floating window and starts it. The first video after opening the app may need one tap on Play. Move the window by its title bar, resize it by the amber corner.
-3. Panels of buttons: Song (e.g. “2 of 9” and the title); Play/Pause with » 10 s and « 10 s; Time; Previous / Next song; Auto-next (on or off); Small steps back 1, 2, 3 or 5 s; Start; Speed (− / + in 0.05× steps, or 0.25×, 0.5×, 0.75×, 1.0×; remembered per song); and Ads? in the floating window.
-4. Start flag: play to where the song begins and tap “Set start ⚑”. The song now opens there. Then “Start ⚑” jumps back to it, “0:00” to the very start, “± Fine-tune popup” moves it by tenths of a second (drag the slider or ▲ ▼, then Save), and the amber crossed-out-flag button (showing the time) clears it (Undo straight after). A link with a time in it (…&t=45) sets the flag for you.
-5. Start ⚑ / ⟲ Resume (under Auto): open every video at its flag, or carry on where you stopped. A video stopped in its last 10 seconds counts as finished.
-6. “▭ Mini” shrinks the video to a small window above Back / Next with just « 5s, Play, time and 10s » — listen while you read the music. “⤢ Big” brings all the buttons back. The video must stay on screen: YouTube doesn’t allow sound only.
-7. “⚙ Arrange” changes the button layout: drag the blue borders between panels (they snap and line up), ✕ hides a panel, Grow/Spread, drag a button onto another to swap. Save layout, Cancel or Reset layout. Drag the bar above the buttons to make the button area bigger or smaller.
-8. Opened from a set (or the Library) the window goes through that list: ⏮ Previous / Next ⏭; with Auto-next on, the next video starts when one ends.
-9. Change or remove the link: “Link” at the top of the video window, or Library › ⋯.
-10. Needs internet. YouTube Premium (no ads): sign in at youtube.com in Safari and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking, then fully close and reopen the app. Leave it off.
+3. The video picture re-fits itself whenever its area changes size (song list opened or closed, rotating, coming back to the app). If it ever still looks cut off, rotate the iPad once.
+4. Panels of buttons: Song (e.g. “2 of 9” and the title); Play/Pause with » 10 s and « 10 s; Time; Previous / Next song; Auto-next (on or off); Small steps back 1, 2, 3 or 5 s; Start; Speed (− / + in 0.05× steps, or 0.25×, 0.5×, 0.75×, 1.0×; remembered per song); and Ads? in the floating window.
+5. Start flag: play to where the song begins and tap “Set start ⚑”. The song now opens there. Then “Start ⚑” jumps back to it, “0:00” to the very start, “± Fine-tune popup” moves it by tenths of a second (drag the slider or ▲ ▼, then Save), and the amber crossed-out-flag button (showing the time) clears it (Undo straight after). A link with a time in it (…&t=45) sets the flag for you.
+6. Start ⚑ / ⟲ Resume (under Auto): open every video at its flag, or carry on where you stopped. A video stopped in its last 10 seconds counts as finished.
+7. “▭ Mini” shrinks the video to a small window above Back / Next with just « 5s, Play, time and 10s » — listen while you read the music. “⤢ Big” brings all the buttons back. The video must stay on screen: YouTube doesn’t allow sound only.
+8. “⚙ Arrange” changes the button layout: drag the blue borders between panels (they snap and line up), ✕ hides a panel, Grow/Spread, drag a button onto another to swap. Save layout, Cancel or Reset layout. Drag the bar above the buttons to make the button area bigger or smaller.
+9. Opened from a set (or the Library) the window goes through that list: ⏮ Previous / Next ⏭; with Auto-next on, the next video starts when one ends.
+10. Change or remove the link: “Link” at the top of the video window, or Library › ⋯.
+11. Needs internet. YouTube Premium (no ads): sign in at youtube.com in Safari and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking, then fully close and reopen the app. Leave it off.
 
 ## Practice songs from YouTube
 

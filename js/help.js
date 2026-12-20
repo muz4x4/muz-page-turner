@@ -112,6 +112,7 @@ export const HELP = [
   { title: 'YouTube video for a song', items: [
     'Each song can have one YouTube link. Tap the dashed “+ YouTube” button, then in YouTube tap Share › Copy link and paste it. With a link the button is red.',
     'The button opens the video in a floating window and starts it. The first video after opening the app may need one tap on Play. Move the window by its title bar, resize it by the amber corner.',
+    'The video picture re-fits itself whenever its area changes size (song list opened or closed, rotating, coming back to the app). If it ever still looks cut off, rotate the iPad once.',
     'Panels of buttons: Song (e.g. “2 of 9” and the title); Play/Pause with » 10 s and « 10 s; Time; Previous / Next song; Auto-next (on or off); Small steps back 1, 2, 3 or 5 s; Start; Speed (− / + in 0.05× steps, or 0.25×, 0.5×, 0.75×, 1.0×; remembered per song); and Ads? in the floating window.',
     'Start flag: play to where the song begins and tap “Set start ⚑”. The song now opens there. Then “Start ⚑” jumps back to it, “0:00” to the very start, “± Fine-tune popup” moves it by tenths of a second (drag the slider or ▲ ▼, then Save), and the amber crossed-out-flag button (showing the time) clears it (Undo straight after). A link with a time in it (…&t=45) sets the flag for you.',
     'Start ⚑ / ⟲ Resume (under Auto): open every video at its flag, or carry on where you stopped. A video stopped in its last 10 seconds counts as finished.',

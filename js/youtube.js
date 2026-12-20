@@ -200,6 +200,36 @@ export function loadApi() {
   return apiP;
 }
 
+// iPad Safari sometimes leaves the picture inside the YouTube frame laid out for an old size (the
+// video drawn half off the side, black on the other). Nudging the frame's width by one pixel makes
+// the player lay itself out again. Done when the video area changes size, when the app comes back
+// to the front, and twice after a video loads (v1.58.0, Muz).
+function nudgeFrame(video) {
+  const f = video.querySelector('iframe');
+  if (!f || !video.isConnected) return;
+  const w = video.clientWidth;
+  if (!w) return;
+  f.style.width = (w - 1) + 'px';
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.width = ''; }));
+}
+function keepFitted(video) {
+  let t = null, lastW = 0, lastH = 0;
+  const later = (ms = 150) => { clearTimeout(t); t = setTimeout(() => nudgeFrame(video), ms); };
+  const ro = new ResizeObserver(() => {
+    const w = video.clientWidth, hh = video.clientHeight;
+    if (w === lastW && hh === lastH) return;
+    lastW = w; lastH = hh; later();
+  });
+  ro.observe(video);
+  let seen = false;
+  const gone = () => { if (video.isConnected) { seen = true; return false; } if (!seen) return false; ro.disconnect(); document.removeEventListener('visibilitychange', vis); window.removeEventListener('orientationchange', rot); return true; };
+  const vis = () => { if (!gone() && document.visibilityState === 'visible') later(400); };
+  const rot = () => { if (!gone()) later(600); };
+  document.addEventListener('visibilitychange', vis);
+  window.addEventListener('orientationchange', rot);
+  return { loaded: () => { later(300); setTimeout(() => nudgeFrame(video), 1500); } };
+}
+
 // ---------- the player window ----------
 let cur = null; // { win, song, player, ready, timer }
 export const isVideoOpen = () => !!cur && cur.win.isShown();
@@ -370,6 +400,7 @@ export function openVideo(song, list) {
     onClose: () => { MK.closeFine(); remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
   });
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
+  const fitted = keepFitted(video);
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
     if (!cur.ready) return;
     const st = cur.player.getPlayerState();
@@ -504,7 +535,7 @@ export function openVideo(song, list) {
       playerVars: { start: Math.floor(startOf(song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => {
-          if (!cur) return; cur.ready = true; applyRate(); tick(); cur.timer = setInterval(tick, 500);
+          if (!cur) return; cur.ready = true; fitted.loaded(); applyRate(); tick(); cur.timer = setInterval(tick, 500);
           { const s0 = startOf(cur.song); if (s0 % 1) cur.player.seekTo(s0, true); }
           // Start playing straight away (the tap on the YouTube button allows it). If the iPad blocks it, say so.
           try { cur.player.playVideo(); } catch {}
@@ -782,6 +813,7 @@ export const autoNextOn = () => localStorage.getItem(AUTO_KEY) !== '0';
 
 export function videoPanel({ onEnded, onPrev, onNext }) {
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
+  const fitted = keepFitted(video);
   const banner = h('div', { class: 'pv-banner', hidden: true });
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
   const rateEl = h('span', { class: 'yt-rate' }, '1.0×');
@@ -860,7 +892,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
         videoId: V.song.youtube, width: '100%', height: '100%',
         playerVars: { start: Math.floor(startOf(V.song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
-          onReady: () => { if (V.dead) return; V.ready = true; { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
+          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
           onStateChange: e => { tick(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
           onPlaybackRateChange: () => showRate(),
           onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),
