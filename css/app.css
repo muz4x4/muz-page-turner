@@ -1176,3 +1176,6 @@ body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !im
   .rail-std .rail-btn { flex-direction: row; justify-content: flex-start; gap: 8px; min-height: 48px; padding: 4px 10px; }
   .rail-std .rail-btn span { text-align: left; }
 }
+/* Simple mode Library: every title box the same width, up to the YouTube button; no notes text (Muz chose B, v1.52.3) */
+body.simple .song-row .song-details { display: none !important; }
+body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }

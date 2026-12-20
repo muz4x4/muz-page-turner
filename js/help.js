@@ -51,6 +51,7 @@ export const HELP = [
   { title: 'Simple or Full screens', items: [
     'The Simple | Full switch at the top changes how much you see. Simple is for just playing: find a song, pick a gig and set, Play. Full has everything for adding and editing.',
     'Simple hides: the Import tab, the “+ Add” buttons, Tidy names, Select, the filter chips, the pencil, Edit Song, the ⋯ menu, “+ YouTube” (songs with a video keep their ▶ button), the pages and key labels, and in Setlists the library pane, drag dots, ⇄ and ✕ buttons, set renaming and Copy, Move, Merge and Delete.',
+    'In Simple the Library shows just the song names (all the same width) and their YouTube buttons; banner notes and drawings counts show in Full.',
     'Play works the same in both. The choice is remembered on each device, so you can hand a bandmate an iPad set to Simple. There is no code: anyone can tap Full.',
   ] },
   { title: 'Add songs', items: [
