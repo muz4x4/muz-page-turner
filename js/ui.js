@@ -127,6 +127,23 @@ function addClear(label) {
   label.appendChild(btn);
   sync();
 }
+// Any text box: wrap it with a round ✕ inside its right end that empties it (artist boxes, Muz v1.63.0).
+export function clearable(input, onClear) {
+  const btn = h('button', { type: 'button', class: 'clr-x', 'aria-label': 'Clear', onmousedown: e => e.preventDefault() }, '✕');
+  const sync = () => { btn.hidden = !input.value; };
+  btn.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+    sync(); input.focus(); onClear && onClear();
+  });
+  input.addEventListener('input', sync);
+  const wrap = h('span', { class: 'clr-wrap' }, input, btn);
+  sync();
+  // value set from code (a pick from the list, ⇄ swap) also shows or hides the ✕
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(input, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); sync(); } });
+  return wrap;
+}
 const scan = root => { if (root.querySelectorAll) root.querySelectorAll('label.search').forEach(addClear); };
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('label.search')) addClear(n); scan(n); } })
   .observe(document.documentElement, { childList: true, subtree: true });

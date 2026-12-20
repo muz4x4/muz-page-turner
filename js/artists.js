@@ -1,7 +1,7 @@
 // Artists: one name per artist, picked from a type-ahead list so spellings stay the same (Muz).
 // Also the "Tidy names & artists" suggestions: split "Title - Artist - G" names, fix spellings, and fill in
 // the artist for well-known songs that came from The Pints without one. Suggestions are only applied after review.
-import { h, modal, toast } from './ui.js';
+import { h, modal, toast, clearable } from './ui.js';
 import { state, saveSong, sortSongs } from './store.js';
 
 // Different spellings of the same artist -> one name.
@@ -150,7 +150,7 @@ export function artistInput(value, onPick) {
       ...[inp.value.trim() && !exact ? h('button', { class: 'ar-row ar-new', onclick: () => onPick(cleanArtist(inp.value)) }, h('b', null, `+ New artist “${cleanArtist(inp.value)}”`)) : null].filter(Boolean));
   };
   inp.addEventListener('input', draw); draw();
-  return { el: h('div', { class: 'ar-box' }, inp, list), input: inp };
+  return { el: h('div', { class: 'ar-box' }, clearable(inp), list), input: inp };
 }
 
 // The name popup: two fields, Song name and Artist. Changing the artist can change it for every song by that artist.
@@ -177,7 +177,7 @@ export function editSongName(song, onDone) {
     };
     for (const el of [nameIn, ai.input]) el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) save(); });
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Song name and artist'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
-      h('label', { class: 'ar-lab' }, 'Song name'), nameIn,
+      h('label', { class: 'ar-lab' }, 'Song name'), clearable(nameIn),
       h('button', { class: 'btn small ar-swap', onclick: () => { const n = nameIn.value; nameIn.value = ai.input.value; ai.input.value = n; artist = n; ai.input.dispatchEvent(new Event('input')); } }, '⇄ Swap song and artist'),
       h('label', { class: 'ar-lab' }, 'Artist'), h('p', { class: 'hint' }, 'Start typing: tap an artist you already have so the spelling matches, or add a new one.'),
       ai.el, allRow,
@@ -186,6 +186,33 @@ export function editSongName(song, onDone) {
   });
 }
 export const editArtist = editSongName;
+
+// Select mode (Library and Setlists): one artist on every ticked song, picked from the list or typed; Undo (Muz, v1.63.0).
+export function setArtistMany(songs, onDone) {
+  songs = [...new Set(songs)].filter(Boolean);
+  if (!songs.length) return;
+  modal((box, close) => {
+    const cur = [...new Set(songs.map(x => x.artist || ''))];
+    let artist = cur.length === 1 ? cur[0] : '';
+    const ai = artistInput(artist, a => { artist = a; ai.input.value = a; });
+    const names = songs.slice(0, 6).map(x => x.name).join(', ') + (songs.length > 6 ? `, and ${songs.length - 6} more` : '');
+    const save = async () => {
+      const a = cleanArtist(ai.input.value);
+      const undo = songs.map(x => [x, x.artist || '']);
+      for (const x of songs) { x.artist = a; await saveSong(x); }
+      sortSongs(); close(); onDone && onDone();
+      toast(a ? `Artist “${a}” set on ${songs.length} song${songs.length === 1 ? '' : 's'}` : `Artist removed from ${songs.length} song${songs.length === 1 ? '' : 's'}`,
+        { label: 'Undo', ms: 20000, fn: async () => { for (const [x, o] of undo) { x.artist = o; await saveSong(x); } sortSongs(); onDone && onDone(); toast('Put back'); } });
+    };
+    ai.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) save(); });
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, `Set artist on ${songs.length} song${songs.length === 1 ? '' : 's'}`),
+      h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: save }, 'Set artist'))),
+      h('p', { class: 'hint' }, names + '.'),
+      h('p', { class: 'hint' }, 'Start typing: tap an artist you already have so the spelling matches, or add a new one. Leave it empty to remove the artist.'),
+      ai.el);
+    setTimeout(() => { ai.input.focus(); ai.input.select(); }, 50);
+  });
+}
 
 // Rename an artist on every song; renaming to an artist you already have merges them.
 export function manageArtists(onDone) {
@@ -225,9 +252,10 @@ export function manageArtists(onDone) {
 export function artistSearch(where, onChange) {
   const inp = h('input', { type: 'search', class: 'ar-search-in', placeholder: '👤 Artist', 'aria-label': 'Search by artist', autocomplete: 'off' });
   const pop = h('div', { class: 'ar-pop', hidden: true });
-  const clear = h('button', { class: 'ar-clear', 'aria-label': 'Show all artists', hidden: true, onclick: () => { setArtistFilter(where, ''); sync(); onChange(); } }, '✕');
+  const clear = h('button', { class: 'ar-clear', 'aria-label': 'Show all artists', hidden: true, onmousedown: e => e.preventDefault(), onclick: () => { const had = getArtistFilter(where); setArtistFilter(where, ''); sync(); if (had) onChange(); } }, '✕');
   const wrap = h('div', { class: 'ar-search' }, inp, clear, pop);
   const sync = () => { const a = getArtistFilter(where); inp.value = a ? artistLabel(a) : ''; wrap.classList.toggle('on', !!a); clear.hidden = !a; pop.hidden = true; };
+  inp.addEventListener('input', () => { clear.hidden = !inp.value && !getArtistFilter(where); });
   const pick = a => { setArtistFilter(where, a); sync(); inp.blur(); onChange(); };
   const draw = () => {
     const t = norm(inp.value), all = allArtists(), none = state.songs.filter(x => !x.artist).length;
@@ -251,26 +279,41 @@ export function tidyArtists(onDone) {
   const rows = state.songs.map(s => ({ s, g: suggest(s) })).filter(r => r.g);
   if (!rows.length) { toast('Names and artists already look tidy'); return; }
   modal((box, close) => {
+    // Column labels and "use new / keep" + "existing / new artist" markers on every row (Muz, v1.63.0).
+    const artistCount = v => { const n = normA(v); return n ? state.songs.filter(o => o.artist && normA(o.artist) === n).length : 0; };
     const items = rows.map(r => {
-      const tick = h('input', { type: 'checkbox', checked: !r.g.check, 'aria-label': 'Apply to ' + r.s.name });
-      const t = h('input', { class: 'name-input', value: r.g.title, 'aria-label': 'Title' });
-      const a = h('input', { class: 'name-input', value: r.g.artist, 'aria-label': 'Artist', placeholder: 'Artist' });
+      const tick = h('input', { type: 'checkbox', checked: !r.g.check, 'aria-label': 'Use the new name for ' + r.s.name });
+      const tickLab = h('span', { class: 'tidy-ticklab' });
+      const t = h('input', { class: 'name-input', value: r.g.title, 'aria-label': 'New song name' });
+      const a = h('input', { class: 'name-input', value: r.g.artist, 'aria-label': 'New artist', placeholder: 'Artist' });
+      const aState = h('span', { class: 'tidy-astate' });
       const swap = h('button', { class: 'btn small tidy-swap', 'aria-label': 'Swap song and artist', title: 'Swap song and artist',
-        onclick: e => { e.preventDefault(); [t.value, a.value] = [a.value, t.value]; tick.checked = true; upd(); } }, '⇄');
-      const row = h('label', { class: 'tidy-row' + (r.g.check ? ' check' : '') + (r.g.swapped ? ' swapped' : '') }, tick,
-        h('span', { class: 'tidy-old' }, r.s.name + (r.s.artist ? ' · ' + r.s.artist : '')), swap, t, a,
+        onclick: e => { e.preventDefault(); [t.value, a.value] = [a.value, t.value]; tick.checked = true; mark(); upd(); } }, '⇄');
+      const row = h('label', { class: 'tidy-row' + (r.g.check ? ' check' : '') + (r.g.swapped ? ' swapped' : '') },
+        h('span', { class: 'tidy-tick' }, tick, tickLab),
+        h('span', { class: 'tidy-old' }, h('span', { class: 'tidy-oldl' }, h('i', null, 'Song '), r.s.name), h('span', { class: 'tidy-oldl' }, h('i', null, 'Artist '), r.s.artist || '—')),
+        swap, clearable(t), h('span', { class: 'tidy-acell' }, clearable(a), aState),
         r.g.check || r.g.swapped ? h('span', { class: 'chip tidy-flag' }, [r.g.swapped ? '⇄ song and artist swapped' : '', r.g.check ? 'check' + (r.g.swapped ? '' : ' artist') : ''].filter(Boolean).join(' · ')) : null);
-      return { r, tick, t, a, row };
+      function mark() {
+        tickLab.textContent = tick.checked ? 'Use new' : 'Keep';
+        row.classList.toggle('off', !tick.checked);
+        const v = cleanArtist(a.value), n = artistCount(v);
+        aState.textContent = !v ? 'no artist' : n ? `existing artist · ${n} song${n === 1 ? '' : 's'}` : 'new artist';
+        aState.className = 'tidy-astate ' + (!v ? '' : n ? 'old' : 'new');
+      }
+      tick.addEventListener('change', mark); a.addEventListener('input', mark); mark();
+      return { r, tick, t, a, row, mark };
     });
+    const headRow = h('div', { class: 'tidy-row tidy-head' }, h('span', null, 'Tick'), h('span', { class: 'tidy-old' }, 'Now (existing)'), h('span', { class: 'tidy-hswap' }, ''), h('span', null, 'New song name'), h('span', null, 'New artist'));
     const count = h('b');
     function upd() { count.textContent = `${items.filter(i => i.tick.checked).length} of ${items.length} ticked`; }
     items.forEach(i => i.tick.addEventListener('change', upd)); upd();
     box.classList.add('tidy-modal');
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Tidy names & artists'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
-      h('p', { class: 'hint' }, 'Suggested titles (artist taken out) and artists. Fix anything by typing. Untick any you don’t want. ⇄ swaps the song and artist on a row. Rows marked “⇄ song and artist swapped” were the wrong way round. Rows marked “check” start unticked: more than one well-known version, or a less certain swap. Nothing changes until you tap Apply.'),
-      h('div', { class: 'tidy-list' }, ...items.map(i => i.row)),
+      h('p', { class: 'hint' }, 'Now = the name and artist today. New = the suggestion (type to fix). “Use new” rows change, “Keep” rows don’t. Under each new artist: existing artist (already in your Library) or new artist. ⇄ swaps song and artist. “Check” rows start unticked. Nothing changes until you tap Apply.'),
+      h('div', { class: 'tidy-list' }, headRow, ...items.map(i => i.row)),
       h('div', { class: 'view-head' }, count,
-        h('button', { class: 'btn', onclick: () => { items.forEach(i => { i.tick.checked = true; }); upd(); } }, 'Tick all'),
+        h('button', { class: 'btn', onclick: () => { items.forEach(i => { i.tick.checked = true; i.mark(); }); upd(); } }, 'Tick all'),
         h('button', { class: 'btn primary', onclick: async () => {
           const undo = [];
           for (const i of items) if (i.tick.checked) {

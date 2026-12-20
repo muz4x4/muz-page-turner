@@ -1,6 +1,6 @@
 // "Paste chords" window: paste a song from a chord website (or open a ChordPro file), see the
 // standard sheet, then add it to the Library as a normal song (a PDF made by the app).
-import { h, toast, modal, pickFiles } from './ui.js';
+import { h, toast, modal, pickFiles, clearable } from './ui.js';
 import { addSongFromPdf, saveSong } from './store.js';
 import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
 import { applyStandard, isStandard, ORIG } from './standard.js';
@@ -187,7 +187,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
       h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, checkBtn, h('button', { class: 'btn', onclick: cancel }, 'Cancel'), addBtn)),
       conv ? h('p', { class: 'hint pc-conv' }, 'Read from the song’s PDF. Check the preview: fix any word or chord in the box, or move a [chord] to the right letter. Your original PDF stays on this device, and you can switch back any time (Library › ⋯).') : '',
       conv || song ? '' : siteRow(),
-      conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), name), h('label', null, h('span', { class: 'lbl' }, 'Artist'), artist)),
+      conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), clearable(name)), h('label', null, h('span', { class: 'lbl' }, 'Artist'), clearable(artist))),
       // iPad: words on the left, the sheet on the right (Muz, v1.51.0)
       splitEl,
       h('div', { class: 'pc-foot' }, h('span', { class: 'hint' }, conv ? 'Drawings and text boxes on the original stay with the original.' : 'Saved as a PDF in your Library, offline like every other song. Nothing is fetched from the website.'),
