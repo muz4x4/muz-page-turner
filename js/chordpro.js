@@ -362,7 +362,8 @@ function chordRow(text) {
 }
 // A chord stuck to a word ("[A]Lights", "a[C#m]way") means chords go above the words.
 const glued = text => GLUED_RE.test(stripColours(text));
-const GLUED_RE = /\[[^\[\]]{1,14}\][A-Za-z'’]|[A-Za-z'’]\[[^\[\]]{1,14}\]/
+// a chord stuck inside a beat mark ("/__[Bm7]/", Spooky ending, v1.65.2) also means chords go above
+const GLUED_RE = /\[[^\[\]]{1,14}\][A-Za-z'’_\/]|[A-Za-z'’_\/]\[[^\[\]]{1,14}\]/
 
 // Rows of monospace runs. tr(chord) gives the chord in the key to show.
 // A row: { kind, runs:[{col, s, st}], tag? } st: chord | sym | text | strum | note | x

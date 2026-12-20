@@ -31,7 +31,8 @@ function missing(a, b) {
   return out;
 }
 
-const norm = t => (t || '').toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
+// A line with no words ("| /__/ /__/ / /__/ | / ||") is matched by its marks instead (Spooky item 2, v1.65.2)
+const norm = t => { const b = (t || '').replace(/<\/?[a-z]+>/gi, '').replace(/\[[^\]]*\]/g, ''); const a = b.toLowerCase().replace(/[^a-z0-9]+/g, ''); return a.length >= 3 ? a : b.replace(/\s+/g, ''); };
 
 // issues: [{ kind, tone:'amber'|'blue', text, find (line of words to highlight), side:'both'|'orig'|'std', done }]
 export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages = 0, text = '', cp = '' }) {
