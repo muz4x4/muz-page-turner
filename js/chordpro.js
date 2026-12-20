@@ -569,7 +569,8 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
       let y = top;
       for (const g of groups) for (const r of g.rows) {
         const rh = hOf(r);
-        const base = y - rh + fs * 0.32;
+        // a chord row sits close to its own words below (Muz, v1.61.1): lower in its row, clear of the letters
+        const base = y - rh + fs * (r.pair && r.kind === 'chords' ? 0.12 : 0.32);
         let x = x0;
         if (r.tag) {
           // grey band right across the column; the word lines up with the left edge of the words and chords
