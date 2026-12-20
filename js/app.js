@@ -18,7 +18,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
-import { editSongName, tidyArtists, nameParts, setArtistMany } from './artists.js';
+import { editSongName, tidyArtists, nameParts, setArtistMany, swapMany } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, dropStandard } from './standard.js';
@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.63.0';
+export const APP_VERSION = '1.64.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -227,11 +227,12 @@ function renderLibrary() {
   const selCount = h('span', { class: 'sel-count' });
   const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('x'), 'Delete selected');
   const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, '👤 Set artist…');
+  const swapBtn = h('button', { class: 'btn small sel-swap', onclick: () => swapMany(state.songs.filter(x => selected.has(x.id)), render) }, '⇄ Swap song/artist');
   const selBar = h('div', { class: 'sel-bar', hidden: !selMode },
     selCount,
     h('button', { class: 'btn small', onclick: () => { shown.forEach(x => selected.add(x.id)); fill(); } }, 'Select all shown'),
     h('button', { class: 'btn small', onclick: () => { selected.clear(); fill(); } }, 'Select none'),
-    artBtn, delBtn,
+    artBtn, swapBtn, delBtn,
     h('button', { class: 'btn primary', onclick: () => { selMode = false; selected.clear(); render(); } }, 'Done'));
   // Select = small ticked-square icon left of the search box (Muz, v1.47.1)
   const selBtn = h('button', { class: 'btn outline sel-icon', hidden: selMode, title: 'Select songs', 'aria-label': 'Select songs', onclick: () => { selMode = true; selected.clear(); render(); } }, icon('select'));
@@ -240,7 +241,7 @@ function renderLibrary() {
   const updSel = () => {
     for (const id of [...selected]) if (!state.songs.some(x => x.id === id)) selected.delete(id);
     selCount.textContent = `${selected.size} selected`;
-    delBtn.disabled = artBtn.disabled = !selected.size;
+    delBtn.disabled = artBtn.disabled = swapBtn.disabled = !selected.size;
   };
   async function deleteSelected() {
     const songs = state.songs.filter(x => selected.has(x.id));
@@ -285,7 +286,7 @@ function renderLibrary() {
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
-    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
+    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
     chips.el,
     sr.el,
     selBar,   // under the search box, just above the list (Muz, v1.50.1)

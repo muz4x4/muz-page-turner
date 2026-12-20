@@ -214,6 +214,20 @@ export function setArtistMany(songs, onDone) {
   });
 }
 
+// Select mode (Library and Setlists): swap song name and artist on every ticked song, Undo on the message (Muz, v1.64.0).
+// Songs with no artist are left alone (the name would be empty).
+export async function swapMany(songs, onDone) {
+  songs = [...new Set(songs)].filter(Boolean);
+  const go = songs.filter(x => (x.artist || '').trim() && (x.name || '').trim()), skip = songs.length - go.length;
+  const pl = n => `${n} song${n === 1 ? '' : 's'}`;
+  if (!go.length) { toast(songs.length ? `Nothing to swap: ${songs.length === 1 ? 'that song has' : 'those songs have'} no artist` : 'Tick songs first'); return; }
+  const undo = go.map(x => [x, x.name, x.artist]);
+  for (const x of go) { const n = x.name.trim(); x.name = x.artist.trim(); x.artist = cleanArtist(n); await saveSong(x); }
+  sortSongs(); onDone && onDone();
+  toast(`Swapped song and artist on ${pl(go.length)}` + (skip ? ` (${skip} with no artist left as is)` : ''),
+    { label: 'Undo', ms: 20000, fn: async () => { for (const [x, n, a] of undo) { x.name = n; x.artist = a; await saveSong(x); } sortSongs(); onDone && onDone(); toast('Put back'); } });
+}
+
 // Rename an artist on every song; renaming to an artist you already have merges them.
 export function manageArtists(onDone) {
   modal((box, close) => {
