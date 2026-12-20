@@ -428,6 +428,7 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
       const fname = item.name.replace(/[\\/]/g, '-') + '.pdf';
       const prev = existing.find(f => f.name === fname);
       if (prev && item.sig && sigs[fname] === item.sig) continue;   // unchanged and already in Drive
+      if (prev && item.oldSig && sigs[fname] === item.oldSig) { sigs[fname] = item.sig; localStorage.setItem(sigKey, JSON.stringify(sigs)); continue; }   // unchanged since a backup made before v1.54.0
       onProgress(`PDF with notes: ${item.name} (${k + 1} of ${editedPdfs.length})`, (k + 1) / editedPdfs.length);
       let bytes = item.bytes;
       if (!bytes) { try { bytes = await item.make(); } catch { continue; } }

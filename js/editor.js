@@ -50,8 +50,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
   const undo = [];
   let saveTimer = null, renderToken = 0, lastOrient = orient();
 
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveSong(song), 300); };
-  const flush = () => { clearTimeout(saveTimer); return saveSong(song); };
+  // Only save when something really changed (v1.54.0): opening a song and leaving it must not
+  // count as a change for the backup light or the backup's PDFs with notes (Muz).
+  const look = () => JSON.stringify(song, (k, v) => (k === 'updatedAt' ? undefined : v));
+  let savedLook = look();
+  const saveIfChanged = () => { const l = look(); if (l === savedLook) return Promise.resolve(); savedLook = l; return saveSong(song); };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); };
+  const flush = () => { clearTimeout(saveTimer); return saveIfChanged(); };
   const snapshot = () => { undo.push({ pi, a: JSON.stringify(pageAnn(song, pi)) }); if (undo.length > 100) undo.shift(); refreshRail(); };
 
   // ---------- DOM ----------

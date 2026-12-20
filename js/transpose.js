@@ -248,29 +248,90 @@ export function drawTransposed(ctx, song, i, s, offsetY = 0) {
   }
 }
 
+// Colour of every letter of every text item, from the page's drawing commands (the text layer has
+// no colours). null = black/grey. Text items come in the same order as the drawing commands, so
+// the letters are matched one by one (spaces skipped).
+const NAMED = [['red', [220, 0, 0]], ['blue', [20, 90, 200]], ['green', [20, 140, 60]], ['orange', [230, 120, 0]], ['purple', [130, 40, 170]], ['pink', [220, 40, 140]]];
+export const COLOUR_NAMES = NAMED.map(c => c[0]);
+function colourName(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return null;
+  const v = [1, 2, 3].map(k => parseInt(m[k], 16));
+  if (Math.max(...v) - Math.min(...v) < 70) return null;   // black, white or grey
+  let best = null, bd = 1e9;
+  for (const [n, c] of NAMED) { const d = c.reduce((a, x, k) => a + (x - v[k]) ** 2, 0); if (d < bd) { bd = d; best = n; } }
+  return best;
+}
+async function itemColours(page, items) {
+  let ops;
+  try { ops = await page.getOperatorList(); } catch { return items.map(() => null); }
+  const O = { save: 10, restore: 11, fill: 59, show: [44, 45, 46, 47] };
+  const stream = []; let col = null; const stack = [];
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const fn = ops.fnArray[i], a = ops.argsArray[i];
+    if (fn === O.save) stack.push(col);
+    else if (fn === O.restore) col = stack.length ? stack.pop() : null;
+    else if (fn === O.fill) col = colourName(typeof a[0] === 'string' ? a[0] : Array.isArray(a) && a.length >= 3 ? '#' + a.slice(0, 3).map(x => Math.round(x > 1 ? x : x * 255).toString(16).padStart(2, '0')).join('') : null);
+    else if (O.show.includes(fn)) {
+      const gl = fn === 47 ? a[2] : a[0];
+      if (!Array.isArray(gl)) continue;
+      for (const g of gl) if (g && typeof g === 'object' && g.unicode) for (const ch of g.unicode) if (/\S/.test(ch)) stream.push([ch, col]);
+    }
+  }
+  if (!stream.some(s => s[1])) return items.map(() => null);
+  let p = 0;
+  return items.map(it => {
+    const out = [];
+    for (const ch of it.str || '') {
+      if (!/\S/.test(ch)) { out.push(null); continue; }
+      let q = p; while (q < stream.length && q < p + 40 && stream[q][0] !== ch) q++;
+      if (q < stream.length && stream[q][0] === ch) { out.push(stream[q][1]); p = q + 1; } else out.push(null);
+    }
+    return out;
+  });
+}
+// Units of text, each with a colour, written with <red>…</red> marks around coloured runs.
+function withColours(units) {
+  let s = '', cur = null;
+  const next = k => { for (let j = k + 1; j < units.length; j++) if (/\S/.test(units[j].s)) return units[j].c || null; return null; };
+  units.forEach((u, k) => {
+    let c = u.c || null;
+    if (!/\S/.test(u.s)) c = cur && next(k) === cur ? cur : null;   // a space between two red words stays inside
+    if (c !== cur) { if (cur) s += `</${cur}>`; if (c) s += `<${c}>`; cur = c; }
+    s += u.s;
+  });
+  if (cur) s += `</${cur}>`;
+  return s;
+}
+
 // ---------- PDF text -> plain chord text (for "Make standard sheet", v1.45.0) ----------
 // Each chord on a chord line is put into the words below it at the letter under it, as [C],
 // using the real letter positions (Pints sheets use proportional fonts, so columns don't line up).
 // notes (optional array): things for the check view to show (v1.51.0): chords that sat over a gap.
+// v1.54.0: chords keep their order when several sit on one word; words like STOP or N.C. in a
+// chord line become notes above the words [*STOP]; coloured text keeps its colour (<red>…</red>);
+// the rest of the title line (e.g. "intro Asus4 A x4") is kept.
 export async function pdfToChordText(song, notes = null) {
   const doc = await openDoc(song.id);
   const out = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const tc = await page.getTextContent();
+    const icol = await itemColours(page, tc.items);
     const lines = [];
-    for (const it of tc.items) {
-      if (!it.str || !it.str.trim()) continue;
+    tc.items.forEach((it, idx) => {
+      if (!it.str || !it.str.trim()) return;
+      it._c = icol[idx] || null;
       const y = it.transform[5];
       let line = lines.find(l => Math.abs(l.y - y) < 1.5);
       if (!line) { line = { y, items: [] }; lines.push(line); }
       line.items.push(it);
-    }
+    });
     lines.sort((a, b) => b.y - a.y);
-    // Build each line's text and the x of every character.
+    // Build each line's text, the x and the colour of every character.
     for (const line of lines) {
       line.items.sort((a, b) => a.transform[4] - b.transform[4]);
-      let s = '', xs = [], end = null, fs = 0;
+      let s = '', xs = [], cs = [], end = null, fs = 0;
       for (const it of line.items) {
         const st = tc.styles[it.fontName] || {};
         const f = Math.hypot(it.transform[2], it.transform[3]) || Math.abs(it.transform[0]) || 10;
@@ -279,23 +340,32 @@ export async function pdfToChordText(song, notes = null) {
         if (end != null) {
           const gap = x0 - end;
           const n = gap <= f * 0.12 ? 0 : gap < f * 0.9 ? 1 : Math.min(6, Math.round(gap / (f * 0.3)));   // a word gap = one space; big gaps at most 6
-          for (let k = 0; k < n; k++) { xs.push(end + (gap * k) / n); s += ' '; }
+          for (let k = 0; k < n; k++) { xs.push(end + (gap * k) / n); s += ' '; cs.push(null); }
         }
-        for (let k = 0; k < it.str.length; k++) { xs.push(charX(it, st, k)); s += it.str[k]; }
+        for (let k = 0; k < it.str.length; k++) { xs.push(charX(it, st, k)); s += it.str[k]; cs.push(it._c ? it._c[k] : null); }
         end = x0 + it.width;
       }
       xs.push(end);
-      line.s = s.replace(/\s+$/, ''); line.xs = xs; line.fs = fs || 10;
+      line.s = s.replace(/\s+$/, ''); line.xs = xs; line.cs = cs.slice(0, line.s.length); line.fs = fs || 10;
     }
+    const plain = L => withColours([...L.s].map((ch, k) => ({ s: ch, c: L.cs[k] })));
     // the usual distance from one line to the next on this page (sheets differ in line spacing)
     const steps = lines.slice(1).map((l, k) => lines[k].y - l.y).filter(d => d > 0).sort((x, y) => x - y);
     const gapStep = steps.length ? steps[Math.floor(steps.length / 2)] : 14;
     const isChordLn = s => { const ts = s.match(/\|+|[^\s|]+/g) || []; return ts.some(t => parseChord(t)) && ts.every(t => parseChord(t) || SYMBOL_RE.test(t)); };
+    // A chord line with a word or two of instructions in it: "STOP   A E   D", "N.C.  Asus4  A", "D  (slide)"
+    const noteTok = t => /^[A-Z][A-Z.!']{1,11}$/.test(t) || /^\([^()]{1,14}\)$/.test(t) || SYMBOL_RE.test(t);
+    const isChordLnNotes = s => {
+      if (/\|/.test(s)) return false;
+      const ts = s.match(/\S+/g) || [];
+      const nc = ts.filter(t => parseChord(t)).length;
+      return nc > 0 && ts.every(t => parseChord(t) || noteTok(t)) && nc >= ts.length - nc;
+    };
     for (let i = 0; i < lines.length; i++) {
       const L = lines[i], N = lines[i + 1];
       const prev = lines[i - 1];
       if (prev && prev.y - L.y > Math.max(gapStep * 1.6, Math.max(prev.fs, L.fs) * 1.5)) out.push('');   // a bigger gap than usual = a blank line
-      if (isChordLn(L.s) && N && !isChordLn(N.s) && !/\|/.test(L.s) && L.y - N.y < Math.max(L.fs, N.fs) * 2.1 && !/^\s*[\[(]?\s*(intro|verse|chorus|bridge|outro|solo|end|instrumental|strum)/i.test(N.s)) {
+      if ((isChordLn(L.s) || isChordLnNotes(L.s)) && N && !isChordLn(N.s) && !isChordLnNotes(N.s) && !/\|/.test(L.s) && L.y - N.y < Math.max(L.fs, N.fs) * 2.1 && !/^\s*[\[(]?\s*(intro|verse|chorus|bridge|outro|solo|end|instrumental|strum)/i.test(N.s)) {
         // chords over words: put each chord into the words at the letter under it
         const marks = [];
         const re = /\S+/g; let m;
@@ -305,31 +375,55 @@ export async function pdfToChordText(song, notes = null) {
           if (k < 0 || k > N.s.length) k = N.s.length;
           const k0 = k;
           while (k < N.s.length && N.s[k] === ' ') k++;            // over a space: the next word
-          if (notes && k - k0 >= 2 && k < N.s.length) { let we2 = k; while (we2 < N.s.length && N.s[we2] !== ' ') we2++; notes.push({ kind: 'gap', chord: m[0], word: N.s.slice(k, we2), line: N.s.trim(), page: p }); }
+          if (notes && k - k0 >= 2 && k < N.s.length && parseChord(m[0])) { let we2 = k; while (we2 < N.s.length && N.s[we2] !== ' ') we2++; notes.push({ kind: 'gap', chord: m[0], word: N.s.slice(k, we2), line: N.s.trim(), page: p }); }
           let ws = k; while (ws > 0 && N.s[ws - 1] !== ' ') ws--;
           let we = k; while (we < N.s.length && N.s[we] !== ' ') we++;
           const into = x - N.xs[ws], wordW = (N.xs[we] || N.xs[N.xs.length - 1]) - N.xs[ws];
-          if (k < N.s.length && ws < k && (into < N.fs * 1.2 || into < wordW * 0.5)) k = ws;   // a few letters into a word: the word's start
-          marks.push({ k, c: m[0] });
+          const before = marks[marks.length - 1];
+          // a few letters into a word: the word's start, unless an earlier chord is already on this word
+          if (k < N.s.length && ws < k && (into < N.fs * 1.2 || into < wordW * 0.5) && !(before && before.k >= ws)) k = ws;
+          if (before && k < before.k) k = before.k;                 // chords never swap places
+          const chord = !!parseChord(m[0]);
+          marks.push({ k, s: chord ? `[${m[0]}]` : `[*${m[0]}]`, c: L.cs[m.index] || null });
         }
-        let w = N.s;
-        const extra = marks.filter(mk => mk.k >= w.length);
-        if (extra.length) w = w.padEnd(w.length + 1, ' ');
+        // the words as units (one per letter) with the chords put in, last first so equal places keep their order
+        const units = [...N.s].map((ch, k) => ({ s: ch, c: N.cs[k] }));
+        const extra = marks.filter(mk => mk.k >= N.s.length);
+        for (const mk of marks.filter(mk => mk.k < N.s.length).reverse()) units.splice(mk.k, 0, { s: mk.s, c: mk.c });
         // chords past the end of the words go after them, a space apart
-        let tail = '';
-        for (const mk of extra) tail += `[${mk.c}] `;
-        for (const mk of marks.filter(mk => mk.k < N.s.length).sort((a, b) => b.k - a.k)) w = w.slice(0, mk.k) + `[${mk.c}]` + w.slice(mk.k);
-        out.push((w + tail).replace(/\s+$/, ''));
+        if (extra.length) for (const mk of extra) units.push({ s: ' ' }, { s: mk.s, c: mk.c });
+        out.push(withColours(units).replace(/\s+$/, ''));
         i++;
         continue;
       }
       if (/^\s*page \d+( of \d+)?\s*$/i.test(L.s)) continue;
-      // the title line at the top of page 1 ("Khe Sanh – Cold Chisel"): the app has its own
+      // the title line at the top of a page ("Khe Sanh – Cold Chisel"): the app has its own, but
+      // anything after it on the same line is kept ("April Sun in Cuba     intro Asus4 A x4")
       const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      if (i === 0 && song.name && norm(L.s).includes(norm(song.name))) continue;   // repeated at the top of each page
-      out.push(L.s);
+      if (i === 0 && song.name && norm(L.s).includes(norm(song.name))) {
+        const rest = titleRest(L.s, song);
+        if (rest) out.push(rest);
+        continue;
+      }
+      out.push(plain(L));
     }
     out.push('');
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// What is left of a title line once the song name (and " – artist") is taken out.
+function titleRest(s, song) {
+  const letters = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const want = letters(song.name);
+  // find where the name ends: the shortest start of the line that holds all its letters
+  let end = -1;
+  for (let k = 1; k <= s.length; k++) if (letters(s.slice(0, k)).includes(want)) { end = k; break; }
+  if (end < 0) return '';
+  let rest = s.slice(end);
+  const art = song.artist ? letters(song.artist) : '';
+  // " – The Living End", " - Dragon": the artist part (up to a big gap) goes too
+  const d = /^\s*[-–—:]\s*(.*?)(\s{3,}|$)/.exec(rest);
+  if (d && (!art || letters(d[1]).includes(art) || art.includes(letters(d[1])) || d[2] === '')) rest = rest.slice(d[0].length - d[2].length);
+  rest = rest.trim();
+  return /[a-z0-9]/i.test(rest) ? rest : '';
 }

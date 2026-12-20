@@ -14,6 +14,19 @@ const OPTS_KEY = 'mpt.pasteOpts';
 const loadOpts = () => { try { return { size: 'fit', cols: 1, inline: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { size: 'fit', cols: 1, inline: false }; } };
 const today = () => 'added ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 
+// Chord websites to copy from (Muz, v1.54.0): open in Safari, copy the song, come back and paste.
+// Links only: the app never reads these sites itself.
+export const CHORD_SITES = {
+  rock: [['Ultimate Guitar', 'https://www.ultimate-guitar.com/'], ['E-Chords', 'https://www.e-chords.com/'], ['Chordie', 'https://www.chordie.com/']],
+  jazz: [['Learn Jazz Standards', 'https://www.learnjazzstandards.com/'], ['JazzStandards.com', 'https://www.jazzstandards.com/'], ['iReal Pro', 'https://www.irealpro.com/']],
+};
+function siteRow() {
+  const a = ([t, u]) => h('a', { class: 'btn small pc-site', href: u, target: '_blank', rel: 'noopener noreferrer' }, t + ' ↗');
+  return h('div', { class: 'pc-sites' },
+    h('div', null, h('span', { class: 'lbl' }, 'Rock & pop'), ...CHORD_SITES.rock.map(a)),
+    h('div', null, h('span', { class: 'lbl' }, 'Jazz standards'), ...CHORD_SITES.jazz.map(a)));
+}
+
 // song given = change the chord text of a pasted song.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
 export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
@@ -61,7 +74,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
         onCancel: () => cancel() });
     }
     function selectLine(find) {
-      const n = t => t.toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
+      const n = t => t.toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
       const k = n(find).slice(0, 40);
       const lines = ta.value.split('\n'); let at = 0;
       for (const l of lines) {
@@ -123,6 +136,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
     box.append(
       h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, checkBtn, h('button', { class: 'btn', onclick: cancel }, 'Cancel'), addBtn)),
       conv ? h('p', { class: 'hint pc-conv' }, 'Read from the song’s PDF. Check the preview: fix any word or chord in the box, or move a [chord] to the right letter. Your original PDF stays on this device, and you can switch back any time (Library › ⋯).') : '',
+      conv || song ? '' : siteRow(),
       conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), name), h('label', null, h('span', { class: 'lbl' }, 'Artist'), artist)),
       // iPad: words on the left, the sheet on the right (Muz, v1.51.0)
       splitEl,

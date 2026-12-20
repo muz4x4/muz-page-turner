@@ -196,11 +196,12 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 ## Paste chords
 
 1. For songs that aren’t in The Pints. In Safari select the chords and words on a chord website and Copy. In the app: “+ Paste chords”, tap the box, Paste. ChordPro file… opens a .cho or .pro file instead. Nothing is ever fetched from websites.
-2. On iPad the window fills the screen: the words on the left, the sheet on the right, with an amber bar between them to drag (remembered). On iPhone the sheet is under the words.
-3. The sheet updates as you type. Big ‹ Page / Page › buttons go through it. “Text size” A− / A+ changes the words in the box (remembered). If the sheet ever stays empty, tap Try again; you can still save without it.
-4. Name and Artist fill in from the paste (type over them if wrong). Website menus and ratings are left out (a green note says how many).
-5. Options: Text S, M, L or Fit page (as big as fits; never too small to read), Columns 1 or 2, Chords above the words or [Inline].
-6. Tap “Add to Library”. It is then a normal song: banner, drawing, sets, YouTube, backups all work. Change it later: Edit Song › Edit standard, or Library › ⋯ › Change chord text or layout.
+2. Links at the top open well-known chord sites in Safari: Rock & pop (Ultimate Guitar, E-Chords, Chordie) and Jazz standards (Learn Jazz Standards, JazzStandards.com, iReal Pro). Find the song, copy it, come back and paste. Jazz sites often show charts as pictures, which can’t be pasted; Ultimate Guitar also has many jazz standards as text.
+3. On iPad the window fills the screen: the words on the left, the sheet on the right, with an amber bar between them to drag (remembered). On iPhone the sheet is under the words.
+4. The sheet updates as you type. Big ‹ Page / Page › buttons go through it. “Text size” A− / A+ changes the words in the box (remembered). If the sheet ever stays empty, tap Try again; you can still save without it.
+5. Name and Artist fill in from the paste (type over them if wrong). Website menus and ratings are left out (a green note says how many).
+6. Options: Text S, M, L or Fit page (as big as fits; never too small to read), Columns 1 or 2, Chords above the words or [Inline].
+7. Tap “Add to Library”. It is then a normal song: banner, drawing, sets, YouTube, backups all work. Change it later: Edit Song › Edit standard, or Library › ⋯ › Change chord text or layout.
 
 ## Standard sheet for your Pints songs
 
@@ -231,14 +232,15 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 8. Save your changes and go back to the comparison
 9. Use standard sheet: save it (your original is kept)
 
-1. The standard sheet is the app’s own clean layout, the same on every song: the title with a line under it, artist, key and date (with the year) below, “1 / 2” on every page, each section (Intro, Verse, Chorus…) in a grey band lined up with the words, and big bold black chords. A row of chords at the very top becomes the Intro and one at the very end the Ending. Blocks are never split across pages. Pints bar lines (| C#m | % | & |), x2 and strum lines are kept.
-2. Make one from any PDF song: Edit Song › “Make standard” (or Library › ⋯ › Make standard sheet…). The app reads the words and chords from the PDF.
-3. It opens on the Check screen: your original on the left, the standard sheet on the right, one page at a time. Numbered highlights: amber = please check (a chord that sat over a gap between words, a line left out), blue = just so you know (bar lines drawn closer together, a different number of pages). Tap a highlight or Edit to open the words at that line; fix it, then “Save & back to compare” returns to the same page. OK clears an item. “Use standard sheet” saves it; Cancel goes back to Edit Song.
-4. Fix a word or chord: move the [chord] to the right letter in the box, or retype it.
-5. Later: Edit Song › “Edit standard” opens the words and sheet side by side, with “Compare ›” to check against the original again.
-6. Your original PDF is always kept. Switch back: Library › ⋯ › “Switch back to the original sheet”. Switch again with “Use the standard sheet” (Library › ⋯ or Edit Song › “Use standard”); your text and layout are kept.
-7. A key change on a standard sheet rewrites the chords in the sheet itself.
-8. Drawings and text boxes belong to the sheet you drew them on: the original and the standard sheet each keep their own. Backups keep both. Scanned PDFs (pictures of pages) can’t be read.
+1. The standard sheet is the app’s own clean layout, the same on every song: the title with a line under it, artist, key and date (with the year) below, “1 / 2” on every page, each section (Intro, Verse, Chorus…) in a grey band lined up with the words, and big bold black chords. A row of chords at the very top becomes the Intro and one at the very end the Ending. Blocks are never split across pages. Pints bar lines (| C#m | % | & |), x2 and strum lines are kept. Coloured words keep their colour (a red STOP stays red), and words in a chord line such as STOP or N.C. sit above the words like chords. Anything after the title on the first line (like “intro Asus4 A x4”) is kept.
+2. In the text box, colour is written <red>STOP</red> (also blue, green, orange, purple, pink), and a note above the words is [*STOP].
+3. Make one from any PDF song: Edit Song › “Make standard” (or Library › ⋯ › Make standard sheet…). The app reads the words and chords from the PDF.
+4. It opens on the Check screen: your original on the left, the standard sheet on the right, one page at a time. Numbered highlights: amber = please check (a chord that sat over a gap between words, a line left out), blue = just so you know (bar lines drawn closer together, a different number of pages). Item 1 is lit up when it opens. Tap an item in the list to light it up on both pages (each side turns to its page); its number sits beside the line, not on the words. Tap a highlight or Edit to open the words at that line; fix it, then “Save & back to compare” returns to the same page. OK clears an item. “Use standard sheet” saves it; Cancel goes back to Edit Song.
+5. Fix a word or chord: move the [chord] to the right letter in the box, or retype it.
+6. Later: Edit Song › “Edit standard” opens the words and sheet side by side, with “Compare ›” to check against the original again.
+7. Your original PDF is always kept. Switch back: Library › ⋯ › “Switch back to the original sheet”. Switch again with “Use the standard sheet” (Library › ⋯ or Edit Song › “Use standard”); your text and layout are kept.
+8. A key change on a standard sheet rewrites the chords in the sheet itself.
+9. Drawings and text boxes belong to the sheet you drew them on: the original and the standard sheet each keep their own. Backups keep both. Scanned PDFs (pictures of pages) can’t be read.
 
 ## Song key and transpose
 

@@ -1117,14 +1117,22 @@ body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !im
 .ck-page { position: relative; width: 100%; }
 .ck-page canvas { display: block; border-radius: 4px; }
 .ck-none { padding: 30px 10px; text-align: center; }
-.ck-box { position: absolute; border-radius: 6px; border: 2.5px solid #f0a51c; background: rgba(240,165,28,.14); padding: 0; cursor: pointer; }
-.ck-box.blue { border-color: #4a8fe0; background: rgba(74,143,224,.12); }
-.ck-num { position: absolute; left: -13px; top: -13px; width: 24px; height: 24px; border-radius: 50%; background: #f0a51c; color: #111; font: 700 14px/24px system-ui, sans-serif; text-align: center; }
-.ck-box.blue .ck-num { background: #4a8fe0; color: #fff; }
+.ck-box { position: absolute; border-radius: 6px; border: 2.5px solid #f0a51c; background: rgba(240,165,28,.10); padding: 0; cursor: pointer; }
+.ck-box.blue { border-color: #4a8fe0; background: rgba(74,143,224,.10); }
+.ck-box.dim { opacity: .45; border-width: 1.5px; background: transparent; }
+.ck-box.sel { border-width: 3.5px; background: rgba(240,165,28,.22); box-shadow: 0 0 0 3px rgba(240,165,28,.35); }
+.ck-box.blue.sel { background: rgba(74,143,224,.2); box-shadow: 0 0 0 3px rgba(74,143,224,.35); }
+/* the number sits beside the line, never on the words (v1.54.0) */
+.ck-num { position: absolute; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #f0a51c; color: #111; font: 700 14px/26px system-ui, sans-serif; text-align: center; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.ck-num.blue { background: #4a8fe0; color: #fff; }
+.ck-num.dim { opacity: .5; }
+.ck-num.sel { transform: scale(1.2); }
 .ck-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ck-item { background: var(--panel); border-radius: 12px; border-left: 5px solid #f0a51c; padding: 10px 12px; cursor: pointer; line-height: 1.35; }
 .ck-item.blue { border-left-color: #4a8fe0; }
 .ck-item.done { opacity: .55; }
+.ck-item.sel { outline: 3px solid #f0a51c; background: var(--amber-soft, rgba(240,165,28,.15)); }
+.ck-item.blue.sel { outline-color: #4a8fe0; background: rgba(74,143,224,.15); }
 .ck-n { color: #f0a51c; }
 .ck-item.blue .ck-n { color: #4a8fe0; }
 .ck-ibtns { display: flex; gap: 8px; margin-top: 8px; }
@@ -1188,3 +1196,9 @@ body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
 .help-float { position: fixed; right: 18px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; gap: 10px; }
 .help-float .btn { min-height: 52px; padding: 0 18px; font-size: 17px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
 [id^="help-"] { scroll-margin-top: 12px; }
+
+/* chord website links in the Paste chords window (v1.54.0) */
+.pc-sites { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; }
+.pc-sites > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pc-sites .lbl { font-size: 13px; color: var(--muted, #aaa); margin-right: 2px; }
+.pc-site { text-decoration: none; }

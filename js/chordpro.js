@@ -216,15 +216,45 @@ export function parseSong(text) {
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Split a line with [C] marks into segments: {t:'text'|'chord', s}
-function segments(text) {
-  const out = []; let last = 0; const re = /\[([^\[\]]{1,12})\]/g; let m;
-  while ((m = re.exec(text))) {
-    if (m.index > last) out.push({ t: 'text', s: text.slice(last, m.index) });
-    out.push(isChordTok(m[1].trim()) ? { t: 'chord', s: m[1].trim() } : { t: 'text', s: m[0] });
+// Colour marks in the text (v1.54.0): <red>STOP</red>, also blue, green, orange, purple, pink.
+// They are taken out before anything is lined up; each letter remembers its colour.
+const COLOURS = ['red', 'blue', 'green', 'orange', 'purple', 'pink'];
+const TAG_RE = new RegExp(`<(/?)(${COLOURS.join('|')})>`, 'gi');
+export const stripColours = t => (t || '').replace(TAG_RE, '');
+function colourMap(text) {
+  let plain = '', cur = null; const cols = []; let last = 0, m;
+  TAG_RE.lastIndex = 0;
+  while ((m = TAG_RE.exec(text))) {
+    const part = text.slice(last, m.index);
+    plain += part; for (let k = 0; k < part.length; k++) cols.push(cur);
+    cur = m[1] ? null : m[2].toLowerCase();
     last = m.index + m[0].length;
   }
-  if (last < text.length) out.push({ t: 'text', s: text.slice(last) });
+  const part = text.slice(last); plain += part; for (let k = 0; k < part.length; k++) cols.push(cur);
+  return { plain, cols };
+}
+// [*STOP], [*N.C.] (and a plain [N.C.]) = a note above the words, never transposed
+const isAnn = s => /^\*/.test(s) || /^N\.?C\.?$/i.test(s);
+
+// Split a line with [C] marks into segments: {t:'text'|'chord', s, c (colour or null), ann}
+function segments(text) {
+  const { plain, cols } = colourMap(text);
+  const out = [];
+  // text split where the colour changes
+  const pushText = (a, b) => {
+    let k = a;
+    while (k < b) { let j = k; while (j < b && cols[j] === cols[k]) j++; out.push({ t: 'text', s: plain.slice(k, j), c: cols[k] || null }); k = j; }
+  };
+  let last = 0; const re = /\[([^\[\]]{1,14})\]/g; let m;
+  while ((m = re.exec(plain))) {
+    if (m.index > last) pushText(last, m.index);
+    const v = m[1].trim();
+    if (isAnn(v)) out.push({ t: 'chord', s: v.replace(/^\*\s*/, ''), c: cols[m.index] || null, ann: true });
+    else if (isChordTok(v)) out.push({ t: 'chord', s: v, c: cols[m.index] || null });
+    else pushText(m.index, m.index + m[0].length);
+    last = m.index + m[0].length;
+  }
+  if (last < plain.length) pushText(last, plain.length);
   return out;
 }
 
@@ -234,7 +264,8 @@ function chordRow(text) {
   return segs.some(s => s.t === 'chord') && segs.every(s => s.t === 'chord' || !s.s.trim() || s.s.trim().split(/\s+/).every(w => SYMBOL_RE.test(w)));
 }
 // A chord stuck to a word ("[A]Lights", "a[C#m]way") means chords go above the words.
-const glued = text => /\[[^\[\]]{1,12}\][A-Za-z'’]|[A-Za-z'’]\[[^\[\]]{1,12}\]/.test(text);
+const glued = text => GLUED_RE.test(stripColours(text));
+const GLUED_RE = /\[[^\[\]]{1,14}\][A-Za-z'’]|[A-Za-z'’]\[[^\[\]]{1,14}\]/
 
 // Rows of monospace runs. tr(chord) gives the chord in the key to show.
 // A row: { kind, runs:[{col, s, st}], tag? } st: chord | sym | text | strum | note | x
@@ -246,13 +277,13 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
     // chord-only / mixed text line: keep spacing, chords coloured, bar symbols coloured
     const segs = segments(text), runs = []; let col = 0;
     for (const sg of segs) {
-      if (sg.t === 'chord') { const c = tr(sg.s); runs.push({ col, s: c, st: 'chord' }); col += cc(c); continue; }
+      if (sg.t === 'chord') { const c = sg.ann ? sg.s : tr(sg.s); runs.push({ col, s: c, st: 'chord', c: sg.c }); col += cc(c); continue; }
       const re = /\s+|[^\s]+/g; let m;
       while ((m = re.exec(sg.s))) {
         const w = m[0];
         if (!/\S/.test(w)) { col += w.length; continue; }
         const st = /^(\|+:?|:?\|+|%+|&+|\/+)$/.test(w) ? 'sym' : /^(x\d+|\d+x)$/i.test(w) ? 'x' : 'text';
-        runs.push({ col, s: w, st }); col += w.length;
+        runs.push({ col, s: w, st, c: sg.c }); col += w.length;
       }
     }
     return { kind: rowKind, runs, w: col };
@@ -264,8 +295,8 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
   };
   for (const it of song.items) {
     if (it.type === 'blank') { rows.push({ kind: 'blank' }); continue; }
-    if (it.type === 'note') { rows.push({ kind: 'note', runs: [{ col: 0, s: it.text, st: 'note' }], w: it.text.length }); continue; }
-    if (it.type === 'strum') { rows.push(strumRow(it.text)); continue; }
+    if (it.type === 'note') { const t = stripColours(it.text); rows.push({ kind: 'note', runs: [{ col: 0, s: t, st: 'note' }], w: t.length }); continue; }
+    if (it.type === 'strum') { rows.push(strumRow(stripColours(it.text))); continue; }
     if (it.type === 'tag') {
       if (rows.length && rows[rows.length - 1].kind !== 'blank') rows.push({ kind: 'blank' });   // a little space before each section
       const r = it.rest ? (glued(it.rest) ? null : runLine(it.rest, 'tagline')) : null;
@@ -277,23 +308,40 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
   }
   function lyricRows(text) {
     const segs = segments(text);
-    if (!segs.some(s => s.t === 'chord')) return [{ kind: 'lyric', runs: [{ col: 0, s: text, st: 'text' }], w: text.length }];
+    if (!segs.some(s => s.t === 'chord')) {
+      const runs = []; let col = 0;
+      for (const sg of segs) { runs.push({ col, s: sg.s, st: 'text', c: sg.c }); col += sg.s.length; }
+      return [{ kind: 'lyric', runs, w: col }];
+    }
     if (!glued(text)) return [runLine(text, 'chords')];   // "| [C#m] | % |", "ring on [C#m]": chords stay in the line
     if (inline) {
       const runs = []; let col = 0;
-      for (const sg of segs) { const s = sg.t === 'chord' ? `[${tr(sg.s)}]` : sg.s; runs.push({ col, s, st: sg.t === 'chord' ? 'chord' : 'text' }); col += sg.t === 'chord' ? cc(s) : s.length; }
+      for (const sg of segs) { const s = sg.t === 'chord' ? `[${sg.ann ? sg.s : tr(sg.s)}]` : sg.s; runs.push({ col, s, st: sg.t === 'chord' ? 'chord' : 'text', c: sg.c }); col += sg.t === 'chord' ? cc(s) : s.length; }
       return [{ kind: 'lyric', runs, w: col }];
     }
     // chords above the words: pad the words when two chords would touch
-    let lyric = '', cEnd = 0; const cr = [];
+    // the words keep their colours: one run per piece of text
+    let lyric = '', cEnd = 0; const cr = [], lr = [];
     for (const sg of segs) {
-      if (sg.t === 'text') { lyric += sg.s; continue; }
-      const c = tr(sg.s);
-      if (lyric.length < cEnd + (cr.length ? 1 : 0)) lyric = lyric.padEnd(cEnd + 1, lyric.length && /\S$/.test(lyric) ? '-' : ' ');
-      cr.push({ col: lyric.length, s: c, st: 'chord' });
+      if (sg.t === 'text') { lr.push({ col: lyric.length, s: sg.s, st: 'text', c: sg.c }); lyric += sg.s; continue; }
+      const c = sg.ann ? sg.s : tr(sg.s);
+      // two chords close together inside a word: the second one moves a little to the right rather
+      // than breaking the word with "-" (v1.54.0: "al-ready" was hard to read)
+      const need = cEnd + (cr.length ? 1 : 0) - lyric.length;
+      const nextText = (segs[segs.indexOf(sg) + 1] || {}).s || '';
+      if (need > 0 && need <= 4 && /\S$/.test(lyric) && /^\S/.test(nextText) && sg.t === 'chord') {
+        cr.push({ col: cEnd + 1, s: c, st: 'chord', c: sg.c });
+        cEnd = cEnd + 1 + cc(c);
+        continue;
+      }
+      if (lyric.length < cEnd + (cr.length ? 1 : 0)) {
+        const pad = ''.padEnd(cEnd + 1 - lyric.length, lyric.length && /\S$/.test(lyric) ? '-' : ' ');
+        lr.push({ col: lyric.length, s: pad, st: 'text', c: null }); lyric += pad;
+      }
+      cr.push({ col: lyric.length, s: c, st: 'chord', c: sg.c });
       cEnd = lyric.length + cc(c);
     }
-    return [{ kind: 'chords', runs: cr, w: cEnd, pair: true }, { kind: 'lyric', runs: [{ col: 0, s: lyric, st: 'text' }], w: lyric.length }];
+    return [{ kind: 'chords', runs: cr, w: cEnd, pair: true }, { kind: 'lyric', runs: lr.filter(r => r.s.trim()), w: lyric.length }];
   }
   return rows;
 }
@@ -304,6 +352,8 @@ const M = { x: 42, top: 40, bottom: 36 };
 // Chords: plain black Helvetica Bold, 1.2x the words (Muz, v1.47.1: bigger, black and clear)
 const CH = 1.2;
 const COL = { chord: rgb(0, 0, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.86, 0.86, 0.88) };
+// Coloured words from the original keep their colour (v1.54.0, Muz: red stays red)
+const PAL = { red: rgb(0.85, 0, 0), blue: rgb(0.08, 0.35, 0.8), green: rgb(0.05, 0.55, 0.25), orange: rgb(0.9, 0.45, 0), purple: rgb(0.5, 0.15, 0.65), pink: rgb(0.85, 0.15, 0.55) };
 export const SIZES = { s: 10, m: 12, l: 14 };
 
 function safe(font, s) {
@@ -468,7 +518,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         for (const run of r.runs || []) {
           const st = run.st;
           const font = st === 'chord' ? F.hb : st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
-          const color = st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' ? COL.strum : st === 'note' ? COL.grey : COL.text;
+          const color = run.c && PAL[run.c] ? PAL[run.c] : st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' ? COL.strum : st === 'note' ? COL.grey : COL.text;
           page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : st === 'chord' ? fs * CH : fs, font, color });
         }
         y -= rh;

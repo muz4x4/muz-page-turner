@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.53.2';
+export const APP_VERSION = '1.54.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -693,11 +693,17 @@ function handleDriveError(e, statusEl, pending) {
 }
 
 // ---------------- Backup ----------------
-// A short fingerprint of everything that shows in a song's PDF with notes (not YouTube or play info).
+// A short fingerprint of everything that shows in a song's PDF with notes. Only what is drawn counts
+// (v1.54.0: it used to include the save time, so just opening Make standard or Edit Song and
+// cancelling made the PDF upload again, Muz).
+const hash = str => { let h1 = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h1 ^= str.charCodeAt(i); h1 = Math.imul(h1, 16777619); } return (h1 >>> 0).toString(36) + '.' + str.length.toString(36); };
 function pdfSig(s) {
-  const str = JSON.stringify(s, (k, v) => (/^(yt|youtube|played|lastPlayed|uses|plays)/i.test(k) ? undefined : v));
-  let h1 = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h1 ^= str.charCodeAt(i); h1 = Math.imul(h1, 16777619); }
-  return (h1 >>> 0).toString(36) + '.' + str.length.toString(36);
+  const cp = s.chordpro ? { text: s.chordpro.text, opts: s.chordpro.opts, date: s.chordpro.date } : null;
+  return '2.' + hash(JSON.stringify({ n: s.name, b: s.banner, a: s.ann, k: s.key, m: s.chordMap, p: s.pageCount, z: s.pageSizes, std: s.std ? !!s.std.on : null, cp }));
+}
+// the fingerprint as backups before v1.54.0 made it, so songs backed up then are not sent again
+function oldPdfSig(s) {
+  return hash(JSON.stringify(s, (k, v) => (/^(yt|youtube|played|lastPlayed|uses|plays)/i.test(k) ? undefined : v)));
 }
 
 async function backupNow(fileName) {
@@ -728,10 +734,10 @@ async function backupNow(fileName) {
     // PDFs with notes are only made for songs that changed since the last backup (see drive.backupToDrive).
     const edited = [];
     for (const s of state.songs.filter(x => !isVideoSong(x)))
-      edited.push({ name: s.name, sig: pdfSig(s), make: () => exportAnnotatedPdf(s) });
+      edited.push({ name: s.name, sig: pdfSig(s), oldSig: oldPdfSig(s), make: () => exportAnnotatedPdf(s) });
     for (const g of state.gigs) {
       const rs = g.runsheetId && state.runsheets.get(g.runsheetId);
-      if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), make: () => exportAnnotatedPdf(rs) });
+      if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), oldSig: oldPdfSig(rs), make: () => exportAnnotatedPdf(rs) });
     }
     const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; }, fileName);
     closeIt();

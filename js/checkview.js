@@ -5,7 +5,7 @@
 import { h } from './ui.js';
 import { openDoc, openBytes, drawPage } from './pdfrender.js';
 
-const norm = t => (t || '').toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
+const norm = t => (t || '').toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
 
 // issues: [{ kind, tone:'amber'|'blue', text, find (line of words to highlight), side:'both'|'orig'|'std', done }]
 export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages = 0, text = '' }) {
@@ -15,7 +15,14 @@ export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages =
   const spread = ls.findIndex((l, i) => /\|/.test(l) && /\S\s{4,}\S/.test(l.trim()) && ls[i + 1] && /[a-z]{3}/i.test(ls[i + 1]) && !/\|/.test(ls[i + 1]));
   if (spread >= 0) out.push({ kind: 'bars', tone: 'blue', side: 'both', find: ls[spread + 1], text: 'Bar lines like | C#m | % | are drawn close together above the words, not spread over them as in the original. The chords and bars are all there.' });
   for (const d of dropped) out.push({ kind: 'dropped', tone: 'amber', side: 'orig', find: d, text: `Left out: “${d.length > 50 ? d.slice(0, 50) + '…' : d}”. It looked like a title, menu or note line. Put it back in the text if it belongs in the song.` });
-  for (const n of notes) out.push({ kind: 'gap', tone: 'amber', side: 'both', find: n.line, chord: n.chord, text: `Chord ${n.chord} was over a gap between words. Check it sits on the right word (“${n.word}”).` });
+  // chords over gaps: one item per line, however many chords (v1.54.0: three items on one line hid each other)
+  const byLine = new Map();
+  for (const n of notes) { const k = (n.page || 0) + '|' + n.line; if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(n); }
+  for (const ns of byLine.values()) {
+    const list = ns.map(n => `${n.chord} (on “${n.word}”)`);
+    const one = ns.length === 1;
+    out.push({ kind: 'gap', tone: 'amber', side: 'both', find: ns[0].line, chord: ns[0].chord, text: one ? `Chord ${ns[0].chord} was over a gap between words. Check it sits on the right word (“${ns[0].word}”).` : `Chords ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]} were over gaps between words. Check each sits on the right word.` });
+  }
   if (origPages && stdPages && origPages !== stdPages) out.push({ kind: 'pages', tone: 'blue', side: 'none', text: stdPages < origPages ? `The standard sheet fits on ${stdPages} page${stdPages === 1 ? '' : 's'} (the original has ${origPages}). Nothing is missing, the music is just closer together.` : `The standard sheet needs ${stdPages} pages (the original has ${origPages}), because the text is bigger and blocks are kept together.` });
   return out;
 }
@@ -69,55 +76,78 @@ export function openCheck(opts) {
   }
 
   function numOf(x) { return issues.indexOf(x) + 1; }
+  // The item being looked at (v1.54.0, Muz): tap an item in the list and it lights up on both
+  // pages, each side turning to its own page. Item 1 is chosen when the window opens.
+  let sel = null;
   function renderList() {
     const open = issues.filter(x => !x.done);
     list.replaceChildren(
       h('div', { class: 'ck-colhead' }, open.length ? `${open.length} THING${open.length === 1 ? '' : 'S'} TO CHECK` : 'NOTHING TO CHECK'),
       ...(issues.length ? [] : [h('p', { class: 'hint' }, 'The app found nothing unusual. Still look through each page against the original.')]),
-      ...issues.map(x => h('div', { class: `ck-item ${x.tone}${x.done ? ' done' : ''}`, onclick: () => jump(x) },
+      ...issues.map(x => h('div', { class: `ck-item ${x.tone}${x.done ? ' done' : ''}${x === sel ? ' sel' : ''}`, onclick: () => select(x) },
         h('div', null, h('b', { class: 'ck-n' }, String(numOf(x))), ' ', x.done ? (x.done === 'edited' ? '✓ Edited. ' : '✓ OK. ') : '', x.text),
         x.done ? '' : h('div', { class: 'ck-ibtns' },
-          h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); x.done = 'ok'; renderList(); paintBoxes(); } }, 'OK'),
+          h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); x.done = 'ok'; if (sel === x) sel = issues.find(y => !y.done && y.find && (where.o.has(y) || where.s.has(y))) || null; renderList(); paintBoxes(); } }, 'OK'),
           x.find && x.kind !== 'pages' ? h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); close(); opts.onEdit(x, pg); } }, 'Edit') : ''))),
       h('p', { class: 'hint ck-key' }, 'Amber = please check. Blue = just so you know.'),
-      h('p', { class: 'hint' }, h('b', null, 'Tap a highlight (or Edit)'), ' to open the song text at that line. Save brings you straight back here, on the same page.'));
+      h('p', { class: 'hint' }, h('b', null, 'Tap an item'), ' to light it up on both pages. ', h('b', null, 'Tap a highlight (or Edit)'), ' to open the song text at that line. Save brings you straight back here, on the same page.'));
   }
-  function jump(x) {
-    const p = where.s.get(x) || where.o.get(x);
-    if (p && p - 1 !== pg) go(p - 1);
+  function select(x) {
+    sel = x;
+    renderList();
+    const po = where.o.get(x), ps = where.s.get(x);
+    if (!po && !ps) { paintBoxes(); return; }
+    const want = { o: po ? po - 1 : null, s: ps ? ps - 1 : null };
+    if ((want.o == null || want.o === shown.o) && (want.s == null || want.s === shown.s)) { paintBoxes(); scrollToSel(); return; }
+    go(want.s != null ? want.s : want.o, want);
+  }
+  function scrollToSel() {
+    const b = wrap.querySelector('.ck-box.sel');
+    if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  let cur = { o: null, s: null };
+  let cur = { o: null, s: null }, shown = { o: 0, s: 0 };
   function paintBoxes() {
     for (const [side, col] of [['o', colO], ['s', colS]]) {
+      col.querySelectorAll('.ck-box, .ck-num').forEach(b => b.remove());
       const r = cur[side]; if (!r) continue;
-      col.querySelectorAll('.ck-box').forEach(b => b.remove());
-      for (const x of issues) {
-        if (x.done || where[side].get(x) !== pg + 1) continue;
+      const W = r.canvas.clientWidth || r.canvas.width;
+      // the chosen item last, so it sits on top; otherwise lower numbers on top
+      const list = issues.filter(x => !x.done && where[side].get(x) === shown[side] + 1).sort((a, b) => (a === sel) - (b === sel) || numOf(b) - numOf(a));
+      for (const x of list) {
         const k = norm(x.find).slice(0, 40);
         const l = r.lines.find(L => norm(L.text).includes(k)) || r.lines.find(L => k.length > 12 && norm(L.text).includes(k.slice(0, 12)));
         if (!l) continue;
-        const b = l.box;
-        col.append(h('button', { class: `ck-box ${x.tone}`, style: `left:${b.x - 4}px;top:${b.y - 3}px;width:${b.w + 8}px;height:${b.h + 6}px`, 'aria-label': 'Fix this', onclick: () => { close(); opts.onEdit(x, pg); } }, h('span', { class: 'ck-num' }, String(numOf(x)))));
+        const b = l.box, on = x === sel;
+        const tone = `${x.tone}${on ? ' sel' : sel ? ' dim' : ''}`;
+        col.append(h('button', { class: `ck-box ${tone}`, style: `left:${b.x - 4}px;top:${b.y - 3}px;width:${b.w + 8}px;height:${b.h + 6}px`, 'aria-label': 'Fix this', onclick: () => { close(); opts.onEdit(x, pg); } }));
+        // the number sits beside the line, never on the words: right of it, else left, else above
+        const D = 26, cy = b.y + b.h / 2 - D / 2;
+        let nx = b.x + b.w + 10, ny = cy;
+        if (nx + D > W - 2) { nx = b.x - 10 - D; if (nx < 2) { nx = Math.min(W - D - 2, b.x + b.w - D); ny = b.y - 6 - D; } }
+        col.append(h('button', { class: `ck-num ${tone}`, style: `left:${nx}px;top:${ny}px`, 'aria-label': 'Item ' + numOf(x), onclick: () => select(x) }, String(numOf(x))));
       }
     }
   }
 
-  async function go(i) {
+  // i = the page for both sides; each = { o, s } to show a different page on each side
+  async function go(i, each = null) {
     const n = Math.max(nOrig, nStd, 1);
     pg = Math.max(0, Math.min(n - 1, i));
-    lbl.textContent = `Page ${pg + 1} of ${n}`;
+    const po = each && each.o != null ? each.o : pg, ps = each && each.s != null ? each.s : pg;
+    lbl.textContent = po === ps ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
     prevB.disabled = pg <= 0; nextB.disabled = pg >= n - 1;
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));
     const [o, s] = await Promise.all([
-      pg < nOrig ? drawPage(origDoc, pg + 1, w) : null,
-      pg < nStd ? drawPage(stdDoc, pg + 1, w) : null]);
+      po < nOrig ? drawPage(origDoc, po + 1, w) : null,
+      ps < nStd ? drawPage(stdDoc, ps + 1, w) : null]);
     if (!alive || my !== job) return;
-    cur = { o, s };
-    colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (pg + 1) + '.'));
-    colS.replaceChildren(s ? s.canvas : h('p', { class: 'hint ck-none' }, 'The standard sheet has no page ' + (pg + 1) + '.'));
+    cur = { o, s }; shown = { o: po, s: ps };
+    colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (po + 1) + '.'));
+    colS.replaceChildren(s ? s.canvas : h('p', { class: 'hint ck-none' }, 'The standard sheet has no page ' + (ps + 1) + '.'));
     paintBoxes();
+    if (sel) scrollToSel();
   }
   function colWidth() { return Math.max(200, colO.clientWidth || 300); }
 
@@ -130,8 +160,11 @@ export function openCheck(opts) {
       nOrig = origDoc.numPages; nStd = stdDoc.numPages;
       if (!issues.some(x => x.kind === 'pages')) issues.push(...makeIssues({ origPages: nOrig, stdPages: nStd }));
       await locate(origDoc, nOrig, 'o'); await locate(stdDoc, nStd, 's');
+      // item 1 first (or the first one still to do) when the window opens
+      if (!opts.page) sel = issues.find(x => !x.done && x.find && (where.o.has(x) || where.s.has(x))) || null;
       renderList();
-      await go(pg);
+      if (sel) { const po = where.o.get(sel), ps = where.s.get(sel); await go(ps ? ps - 1 : po - 1, { o: po ? po - 1 : null, s: ps ? ps - 1 : null }); }
+      else await go(pg);
     } catch (e) { colS.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the pages: ' + e.message)); }
   })();
   return { close };
