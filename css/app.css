@@ -1102,3 +1102,69 @@ input.sl-name { width: 100%; background: transparent; border: 0; border-bottom: 
 input.sl-name:focus { border-bottom-color: var(--amber); }
 .sl-namerow .btn[hidden] { display: none; }
 body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !important; }
+
+/* Check view (v1.51.0): original and standard side by side */
+.ck-overlay { position: fixed; inset: 0; z-index: 260; background: var(--bg, #0f1115); display: flex; flex-direction: column; border: 2px solid var(--amber, #f0a51c); border-radius: 14px; overflow: hidden; }
+.ck-head { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ck-head h2 { margin: 0; font-size: 20px; flex: 1 1 260px; min-width: 0; }
+.ck-song { color: var(--muted, #aaa); font-weight: 600; }
+.ck-nav, .ck-btns { display: flex; align-items: center; gap: 8px; }
+.ck-pglbl { min-width: 96px; text-align: center; }
+.ck-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 280px; gap: 14px; padding: 12px 16px; overflow: auto; }
+.ck-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ck-colhead { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--muted, #aaa); text-align: center; }
+.ck-list .ck-colhead { text-align: left; }
+.ck-page { position: relative; width: 100%; }
+.ck-page canvas { display: block; border-radius: 4px; }
+.ck-none { padding: 30px 10px; text-align: center; }
+.ck-box { position: absolute; border-radius: 6px; border: 2.5px solid #f0a51c; background: rgba(240,165,28,.14); padding: 0; cursor: pointer; }
+.ck-box.blue { border-color: #4a8fe0; background: rgba(74,143,224,.12); }
+.ck-num { position: absolute; left: -13px; top: -13px; width: 24px; height: 24px; border-radius: 50%; background: #f0a51c; color: #111; font: 700 14px/24px system-ui, sans-serif; text-align: center; }
+.ck-box.blue .ck-num { background: #4a8fe0; color: #fff; }
+.ck-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ck-item { background: var(--panel); border-radius: 12px; border-left: 5px solid #f0a51c; padding: 10px 12px; cursor: pointer; line-height: 1.35; }
+.ck-item.blue { border-left-color: #4a8fe0; }
+.ck-item.done { opacity: .55; }
+.ck-n { color: #f0a51c; }
+.ck-item.blue .ck-n { color: #4a8fe0; }
+.ck-ibtns { display: flex; gap: 8px; margin-top: 8px; }
+@media (max-width: 1100px) and (orientation: portrait), (max-width: 900px) {
+  .ck-body { grid-template-columns: 1fr 1fr; }
+  .ck-list { grid-column: 1 / -1; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  .ck-overlay { border-radius: 0; }
+  .ck-head { padding: 8px 10px; gap: 8px; }
+  .ck-head h2 { font-size: 16px; flex-basis: 100%; }
+  .ck-song { display: none; }
+  .ck-body { grid-template-columns: 1fr; padding: 8px; }
+  .ck-btns .btn, .ck-nav .btn { padding: 6px 10px; }
+}
+
+/* Paste / Make standard window on iPad: words left, sheet right (v1.51.0, Muz) */
+.pc-pgnav .pc-pgbtn { min-height: 52px; min-width: 120px; font-size: 18px; font-weight: 700; padding: 0 22px; }
+.pc-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+@media (min-width: 701px) and (min-height: 501px) {
+  .pc-modal { max-width: none !important; width: 98vw !important; height: 94dvh; max-height: 94dvh; }
+  .pc-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pc-left { min-height: 0; }
+  .pc-left .pc-text { flex: 1; max-height: none; min-height: 200px; resize: none; }
+  .pc-split .pc-prev-wrap { min-height: 0; overflow: auto; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  .pc-split { display: flex; flex-direction: column; gap: 10px; }
+  .pc-pgnav .pc-pgbtn { min-height: 44px; min-width: 96px; font-size: 16px; }
+}
+.pc-splitter { display: none; }
+@media (min-width: 701px) and (min-height: 501px) {
+  .pc-split { grid-template-columns: var(--pcl, 1fr) 18px var(--pcr, 1fr); gap: 0; }
+  .pc-left { padding-right: 4px; }
+  .pc-splitter { display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; }
+  .pc-splitter span { width: 6px; height: 64px; border-radius: 3px; background: var(--amber); opacity: .7; }
+  .pc-splitter.drag span { opacity: 1; height: 100%; }
+}
+/* whole iPad screen (Muz, v1.51.0) */
+@media (min-width: 701px) and (min-height: 501px) {
+  .modal-back:has(.pc-modal) { padding: 0; }
+  .pc-modal { width: 100vw !important; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; padding: max(14px, env(safe-area-inset-top)) 18px max(14px, env(safe-area-inset-bottom)); }
+}

@@ -175,3 +175,41 @@ export async function previewPdf(bytes, cssWidth) {
   await doc.loadingTask.destroy();
   return out;
 }
+
+// Check view (v1.51.0): open PDF bytes (on the preview worker), draw one page at a CSS width,
+// and list its text lines with their boxes in CSS pixels, to put highlights on.
+export function openBytes(bytes) {
+  return pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)), worker: previewWorker() }).promise;
+}
+export async function drawPage(doc, i, cssWidth) {
+  const page = await doc.getPage(i);
+  const vp1 = page.getViewport({ scale: 1 });
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const scale = cssWidth / vp1.width;
+  const vp = page.getViewport({ scale: scale * dpr });
+  const c = document.createElement('canvas');
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  c.style.width = cssWidth + 'px'; c.style.height = (vp1.height * scale) + 'px';
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('the iPad is short of memory for the picture');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, canvas: c, viewport: vp, background: '#ffffff' }).promise;
+  const tc = await page.getTextContent();
+  const lines = [];
+  for (const it of tc.items) {
+    if (!it.str || !it.str.trim()) continue;
+    const y = it.transform[5], f = Math.hypot(it.transform[2], it.transform[3]) || 10;
+    let l = lines.find(L => Math.abs(L.y - y) < 1.5);
+    if (!l) { l = { y, f, items: [] }; lines.push(l); }
+    l.f = Math.max(l.f, f); l.items.push(it);
+  }
+  for (const l of lines) {
+    l.items.sort((a, b) => a.transform[4] - b.transform[4]);
+    l.text = l.items.map(it => it.str).join(' ');
+    const x0 = l.items[0].transform[4], last = l.items[l.items.length - 1], x1 = last.transform[4] + last.width;
+    l.box = { x: x0 * scale, y: (vp1.height - l.y - l.f * 0.85) * scale, w: (x1 - x0) * scale, h: l.f * 1.15 * scale };
+  }
+  lines.sort((a, b) => b.y - a.y);
+  page.cleanup();
+  return { canvas: c, lines, height: vp1.height * scale };
+}

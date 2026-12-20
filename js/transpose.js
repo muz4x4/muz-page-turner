@@ -251,7 +251,8 @@ export function drawTransposed(ctx, song, i, s, offsetY = 0) {
 // ---------- PDF text -> plain chord text (for "Make standard sheet", v1.45.0) ----------
 // Each chord on a chord line is put into the words below it at the letter under it, as [C],
 // using the real letter positions (Pints sheets use proportional fonts, so columns don't line up).
-export async function pdfToChordText(song) {
+// notes (optional array): things for the check view to show (v1.51.0): chords that sat over a gap.
+export async function pdfToChordText(song, notes = null) {
   const doc = await openDoc(song.id);
   const out = [];
   for (let p = 1; p <= doc.numPages; p++) {
@@ -302,7 +303,9 @@ export async function pdfToChordText(song) {
           const x = L.xs[m.index];
           let k = N.xs.findIndex(v => v >= x - N.fs * 0.2);
           if (k < 0 || k > N.s.length) k = N.s.length;
+          const k0 = k;
           while (k < N.s.length && N.s[k] === ' ') k++;            // over a space: the next word
+          if (notes && k - k0 >= 2 && k < N.s.length) { let we2 = k; while (we2 < N.s.length && N.s[we2] !== ' ') we2++; notes.push({ kind: 'gap', chord: m[0], word: N.s.slice(k, we2), line: N.s.trim(), page: p }); }
           let ws = k; while (ws > 0 && N.s[ws - 1] !== ' ') ws--;
           let we = k; while (we < N.s.length && N.s[we] !== ' ') we++;
           const into = x - N.xs[ws], wordW = (N.xs[we] || N.xs[N.xs.length - 1]) - N.xs[ws];

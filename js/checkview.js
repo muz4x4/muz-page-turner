@@ -1,0 +1,138 @@
+// Check view (v1.51.0, Muz's design): the original PDF and the standard sheet side by side, one
+// page at a time, with numbered highlights on things worth checking. Amber = please check,
+// blue = just so you know. Tap a highlight (or Edit) to open the song text at that line; Save
+// brings you back here on the same page.
+import { h } from './ui.js';
+import { openDoc, openBytes, drawPage } from './pdfrender.js';
+
+const norm = t => (t || '').toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
+
+// issues: [{ kind, tone:'amber'|'blue', text, find (line of words to highlight), side:'both'|'orig'|'std', done }]
+export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages = 0, text = '' }) {
+  const out = [];
+  // Bar lines spread out over the words in the original are drawn close together on the standard sheet.
+  const ls = text.split('\n');
+  const spread = ls.findIndex((l, i) => /\|/.test(l) && /\S\s{4,}\S/.test(l.trim()) && ls[i + 1] && /[a-z]{3}/i.test(ls[i + 1]) && !/\|/.test(ls[i + 1]));
+  if (spread >= 0) out.push({ kind: 'bars', tone: 'blue', side: 'both', find: ls[spread + 1], text: 'Bar lines like | C#m | % | are drawn close together above the words, not spread over them as in the original. The chords and bars are all there.' });
+  for (const d of dropped) out.push({ kind: 'dropped', tone: 'amber', side: 'orig', find: d, text: `Left out: “${d.length > 50 ? d.slice(0, 50) + '…' : d}”. It looked like a title, menu or note line. Put it back in the text if it belongs in the song.` });
+  for (const n of notes) out.push({ kind: 'gap', tone: 'amber', side: 'both', find: n.line, chord: n.chord, text: `Chord ${n.chord} was over a gap between words. Check it sits on the right word (“${n.word}”).` });
+  if (origPages && stdPages && origPages !== stdPages) out.push({ kind: 'pages', tone: 'blue', side: 'none', text: stdPages < origPages ? `The standard sheet fits on ${stdPages} page${stdPages === 1 ? '' : 's'} (the original has ${origPages}). Nothing is missing, the music is just closer together.` : `The standard sheet needs ${stdPages} pages (the original has ${origPages}), because the text is bigger and blocks are kept together.` });
+  return out;
+}
+
+// opts: { song, getStdBytes: async () => bytes, issues, page, onEdit(issue), onUse(), onCancel() }
+export function openCheck(opts) {
+  const { song, issues } = opts;
+  let pg = opts.page || 0, nOrig = 0, nStd = 0, origDoc = null, stdDoc = null, alive = true, job = 0;
+  const wrap = h('div', { class: 'ck-overlay', role: 'dialog', 'aria-label': 'Check standard sheet' });
+  const lbl = h('b', { class: 'ck-pglbl' });
+  const prevB = h('button', { class: 'btn', onclick: () => go(pg - 1) }, '‹ Page');
+  const nextB = h('button', { class: 'btn', onclick: () => go(pg + 1) }, 'Page ›');
+  const colO = h('div', { class: 'ck-page' }), colS = h('div', { class: 'ck-page' });
+  const list = h('div', { class: 'ck-list' });
+  const close = () => { alive = false; wrap.remove(); stdDoc && stdDoc.loadingTask.destroy().catch(() => {}); };
+  wrap.append(
+    h('div', { class: 'ck-head' },
+      h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
+      h('div', { class: 'ck-nav' }, prevB, lbl, nextB),
+      h('div', { class: 'ck-btns' },
+        h('button', { class: 'btn', onclick: () => { close(); opts.onEdit(null, pg); } }, 'Edit text'),
+        h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
+        h('button', { class: 'btn primary', onclick: () => { close(); opts.onUse(); } }, 'Use standard sheet'))),
+    h('div', { class: 'ck-body' },
+      h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL'), colO),
+      h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, 'STANDARD SHEET'), colS),
+      list));
+  document.body.append(wrap);
+
+  // Find each issue's page and box on each side (once per side, the first match).
+  const where = { o: new Map(), s: new Map() };
+  async function locate(doc, n, side) {
+    const m = where[side]; m.clear();
+    const want = issues.filter(x => x.find && (x.side === 'both' || x.side === (side === 'o' ? 'orig' : 'std')));
+    if (!want.length) return;
+    for (let i = 1; i <= n && m.size < want.length; i++) {
+      const pgTxt = await (await doc.getPage(i)).getTextContent();
+      const lines = groupLines(pgTxt.items);
+      for (const x of want) {
+        if (m.has(x)) continue;
+        const k = norm(x.find).slice(0, 40);
+        if (k.length < 3) continue;
+        if (lines.some(t => norm(t).includes(k) || (k.length > 12 && norm(t).includes(k.slice(0, 12))))) m.set(x, i);
+      }
+    }
+  }
+  function groupLines(items) {
+    const ls = [];
+    for (const it of items) { if (!it.str || !it.str.trim()) continue; const y = it.transform[5]; let l = ls.find(L => Math.abs(L.y - y) < 1.5); if (!l) { l = { y, s: [] }; ls.push(l); } l.s.push([it.transform[4], it.str]); }
+    return ls.map(l => l.s.sort((a, b) => a[0] - b[0]).map(v => v[1]).join(' '));
+  }
+
+  function numOf(x) { return issues.indexOf(x) + 1; }
+  function renderList() {
+    const open = issues.filter(x => !x.done);
+    list.replaceChildren(
+      h('div', { class: 'ck-colhead' }, open.length ? `${open.length} THING${open.length === 1 ? '' : 'S'} TO CHECK` : 'NOTHING TO CHECK'),
+      ...(issues.length ? [] : [h('p', { class: 'hint' }, 'The app found nothing unusual. Still look through each page against the original.')]),
+      ...issues.map(x => h('div', { class: `ck-item ${x.tone}${x.done ? ' done' : ''}`, onclick: () => jump(x) },
+        h('div', null, h('b', { class: 'ck-n' }, String(numOf(x))), ' ', x.done ? (x.done === 'edited' ? '✓ Edited. ' : '✓ OK. ') : '', x.text),
+        x.done ? '' : h('div', { class: 'ck-ibtns' },
+          h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); x.done = 'ok'; renderList(); paintBoxes(); } }, 'OK'),
+          x.find && x.kind !== 'pages' ? h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); close(); opts.onEdit(x, pg); } }, 'Edit') : ''))),
+      h('p', { class: 'hint ck-key' }, 'Amber = please check. Blue = just so you know.'),
+      h('p', { class: 'hint' }, h('b', null, 'Tap a highlight (or Edit)'), ' to open the song text at that line. Save brings you straight back here, on the same page.'));
+  }
+  function jump(x) {
+    const p = where.s.get(x) || where.o.get(x);
+    if (p && p - 1 !== pg) go(p - 1);
+  }
+
+  let cur = { o: null, s: null };
+  function paintBoxes() {
+    for (const [side, col] of [['o', colO], ['s', colS]]) {
+      const r = cur[side]; if (!r) continue;
+      col.querySelectorAll('.ck-box').forEach(b => b.remove());
+      for (const x of issues) {
+        if (x.done || where[side].get(x) !== pg + 1) continue;
+        const k = norm(x.find).slice(0, 40);
+        const l = r.lines.find(L => norm(L.text).includes(k)) || r.lines.find(L => k.length > 12 && norm(L.text).includes(k.slice(0, 12)));
+        if (!l) continue;
+        const b = l.box;
+        col.append(h('button', { class: `ck-box ${x.tone}`, style: `left:${b.x - 4}px;top:${b.y - 3}px;width:${b.w + 8}px;height:${b.h + 6}px`, 'aria-label': 'Fix this', onclick: () => { close(); opts.onEdit(x, pg); } }, h('span', { class: 'ck-num' }, String(numOf(x)))));
+      }
+    }
+  }
+
+  async function go(i) {
+    const n = Math.max(nOrig, nStd, 1);
+    pg = Math.max(0, Math.min(n - 1, i));
+    lbl.textContent = `Page ${pg + 1} of ${n}`;
+    prevB.disabled = pg <= 0; nextB.disabled = pg >= n - 1;
+    const my = ++job;
+    const w = Math.floor(Math.min(620, colWidth()));
+    const [o, s] = await Promise.all([
+      pg < nOrig ? drawPage(origDoc, pg + 1, w) : null,
+      pg < nStd ? drawPage(stdDoc, pg + 1, w) : null]);
+    if (!alive || my !== job) return;
+    cur = { o, s };
+    colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (pg + 1) + '.'));
+    colS.replaceChildren(s ? s.canvas : h('p', { class: 'hint ck-none' }, 'The standard sheet has no page ' + (pg + 1) + '.'));
+    paintBoxes();
+  }
+  function colWidth() { return Math.max(200, colO.clientWidth || 300); }
+
+  (async () => {
+    try {
+      lbl.textContent = 'Loading…';
+      origDoc = await openDoc(song.id);
+      stdDoc = await openBytes(await opts.getStdBytes());
+      if (!alive) return;
+      nOrig = origDoc.numPages; nStd = stdDoc.numPages;
+      if (!issues.some(x => x.kind === 'pages')) issues.push(...makeIssues({ origPages: nOrig, stdPages: nStd }));
+      await locate(origDoc, nOrig, 'o'); await locate(stdDoc, nStd, 's');
+      renderList();
+      await go(pg);
+    } catch (e) { colS.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the pages: ' + e.message)); }
+  })();
+  return { close };
+}

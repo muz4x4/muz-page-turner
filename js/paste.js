@@ -6,6 +6,7 @@ import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from 
 import { applyStandard } from './standard.js';
 import { keyName } from './transpose.js';
 import { previewPdf, resetPreviewWorker } from './pdfrender.js';
+import { openCheck, makeIssues } from './checkview.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
 const loadOpts = () => { try { return { size: 'fit', cols: 1, inline: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { size: 'fit', cols: 1, inline: false }; } };
@@ -33,6 +34,41 @@ export function pasteChords(onDone, song = null, conv = null) {
     const prev = h('div', { class: 'pc-prev' });
     const prevHead = h('div', { class: 'pc-prev-head' }, 'PREVIEW');
     const addBtn = h('button', { class: 'btn primary', disabled: true, onclick: save }, conv ? 'Use standard sheet' : song ? 'Save changes' : 'Add to Library');
+    // Check view (v1.51.0): compare with the original, page by page (Make standard sheet only).
+    let issues = null, ckPage = 0, editing = null, editFrom = '', autoChecked = false;
+    const checkBtn = h('button', { class: 'btn ck-open', hidden: !conv, onclick: () => showCheck() }, 'Compare ›');
+    // Cancel on Make standard sheet goes back to Edit Song for the song (Muz, v1.51.0)
+    function cancel() { close(); conv && conv.onCancel && conv.onCancel(); }
+    function showCheck() {
+      if (!issues) return;
+      if (editing && ta.value !== editFrom) editing.done = 'edited';
+      editing = null; checkBtn.textContent = 'Compare ›'; checkBtn.classList.remove('primary');
+      openCheck({ song: cs, issues, page: ckPage,
+        getStdBytes: async () => (await sheetOut()).bytes,
+        onEdit: (x, page) => {
+          ckPage = page; editing = x; editFrom = ta.value;
+          checkBtn.textContent = 'Save & back to compare'; checkBtn.classList.add('primary');
+          if (x && x.find) selectLine(x.find);
+        },
+        onUse: () => save(),
+        onCancel: () => cancel() });
+    }
+    function selectLine(find) {
+      const n = t => t.toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
+      const k = n(find).slice(0, 40);
+      const lines = ta.value.split('\n'); let at = 0;
+      for (const l of lines) {
+        if (k && n(l).includes(k)) {
+          ta.focus(); ta.setSelectionRange(at, at + l.length);
+          // scroll the box so the line is in view
+          const lh = parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;
+          ta.scrollTop = Math.max(0, ta.value.slice(0, at).split('\n').length - 3) * lh;
+          return;
+        }
+        at += l.length + 1;
+      }
+      ta.focus();
+    }
     const seg = (label, items, cur, set) => h('div', { class: 'pc-seg' }, h('span', { class: 'lbl' }, label),
       ...items.map(([v, t]) => h('button', { class: 'btn small' + (cur() === v ? ' on' : ''), onclick: e => { set(v); [...e.target.parentNode.querySelectorAll('.btn')].forEach(b => b.classList.toggle('on', b === e.target)); if (!song) localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); later(0); } }, t)));
     const optRow = h('div', { class: 'pc-opts' },
@@ -51,8 +87,8 @@ export function pasteChords(onDone, song = null, conv = null) {
     setT(0);
     // The preview shows one page at a time, with buttons to go left and right (Muz, v1.50.0)
     let pgi = 0, pgs = [];
-    const pgPrev = h('button', { class: 'btn small', onclick: () => showPg(pgi - 1) }, '‹ Page');
-    const pgNext = h('button', { class: 'btn small', onclick: () => showPg(pgi + 1) }, 'Page ›');
+    const pgPrev = h('button', { class: 'btn pc-pgbtn', onclick: () => showPg(pgi - 1) }, '‹ Page');
+    const pgNext = h('button', { class: 'btn pc-pgbtn', onclick: () => showPg(pgi + 1) }, 'Page ›');
     const pgLbl = h('b', { class: 'pc-pglbl' });
     const pgNav = h('div', { class: 'pc-pgnav', hidden: true }, pgPrev, pgLbl, pgNext);
     function showPg(i) {
@@ -62,11 +98,27 @@ export function pasteChords(onDone, song = null, conv = null) {
       pgLbl.textContent = `Page ${pgi + 1} of ${pgs.length}`;
       pgPrev.disabled = pgi <= 0; pgNext.disabled = pgi >= pgs.length - 1;
     }
+    // Splitter between the words and the sheet: drag to share the width, remembered (Muz, v1.51.0)
+    const SPLIT_KEY = 'mpt.pcSplit';
+    let frac = Math.min(.75, Math.max(.25, +localStorage.getItem(SPLIT_KEY) || .5));
+    const splitter = h('div', { class: 'pc-splitter', role: 'separator', 'aria-label': 'Drag to change the widths' }, h('span'));
+    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, ta, pills, optRow), splitter, h('div', { class: 'pc-prev-wrap' }, prevHead, pgNav, prev));
+    const setFrac = f => { frac = Math.min(.75, Math.max(.25, f)); splitEl.style.setProperty('--pcl', frac + 'fr'); splitEl.style.setProperty('--pcr', (1 - frac) + 'fr'); };
+    setFrac(frac);
+    splitter.addEventListener('pointerdown', e => {
+      e.preventDefault(); splitter.setPointerCapture(e.pointerId); splitter.classList.add('drag');
+      const r = splitEl.getBoundingClientRect();
+      const move = ev => setFrac((ev.clientX - r.left) / r.width);
+      const up = () => { splitter.removeEventListener('pointermove', move); splitter.classList.remove('drag'); localStorage.setItem(SPLIT_KEY, String(frac)); later(0); };
+      splitter.addEventListener('pointermove', move);
+      splitter.addEventListener('pointerup', up, { once: true }); splitter.addEventListener('pointercancel', up, { once: true });
+    });
     box.append(
-      h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, h('button', { class: 'btn', onclick: close }, 'Cancel'), addBtn)),
+      h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, checkBtn, h('button', { class: 'btn', onclick: cancel }, 'Cancel'), addBtn)),
       conv ? h('p', { class: 'hint pc-conv' }, 'Read from the song’s PDF. Check the preview: fix any word or chord in the box, or move a [chord] to the right letter. Your original PDF stays on this device, and you can switch back any time (Library › ⋯).') : '',
       conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), name), h('label', null, h('span', { class: 'lbl' }, 'Artist'), artist)),
-      sizeRow, ta, pills, optRow, h('div', { class: 'pc-prev-wrap' }, prevHead, pgNav, prev),
+      // iPad: words on the left, the sheet on the right (Muz, v1.51.0)
+      splitEl,
       h('div', { class: 'pc-foot' }, h('span', { class: 'hint' }, conv ? 'Drawings and text boxes on the original stay with the original.' : 'Saved as a PDF in your Library, offline like every other song. Nothing is fetched from the website.'),
         ''));
     if (song || conv) { fileBtn.hidden = true; }
@@ -98,23 +150,31 @@ export function pasteChords(onDone, song = null, conv = null) {
         prevHead.textContent = 'PREVIEW';
       }, 15000);
       try {
-        const x = song || cs;
-        const keyInfo = k ? { orig: k.key, to: x && x.key && x.key.orig && x.key.to != null ? x.key.to : null } : null;
-        const out = await makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : conv ? 'standard sheet' : today() });
+        const out = await sheetOut(info, k);
         if (my !== job) return;
+        if (conv && !issues) issues = makeIssues({ notes: conv.notes || [], dropped: info.dropped, text: conv.text });
         // The sheet itself is made: saving works even if the picture below is slow.
         cur = { info, k, n, opts: { ...opts } };
         addBtn.disabled = !name.value.trim() && !info.name;
         step = 'drawing the pages';
-        const w = Math.max(260, Math.min(prev.clientWidth - 24, 620));
+        let w = Math.max(260, Math.min(prev.clientWidth - 24, 620));
+        // side by side on iPad: the whole page fits the height (no scrolling to see the bottom)
+        if (getComputedStyle(splitEl).display === 'grid') { const ph = prev.parentNode.clientHeight - prevHead.offsetHeight - 68 - 24; if (ph > 300) w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
         prev.replaceChildren(...pages);
         pgs = pages; showPg(pgi);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
+        if (conv && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison
       } catch (e) {
         if (my === job) { prevHead.textContent = 'PREVIEW'; prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the sheet: ' + e.message + ' ', h('button', { class: 'btn small', onclick: () => { resetPreviewWorker(); update(); } }, 'Try again'))); }
       } finally { clearTimeout(stall); }
+    }
+    function sheetOut(info = null, k = null) {
+      if (!info) { info = toChordPro(ta.value, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) }); k = keyFor(info); }
+      const x = song || cs;
+      const keyInfo = k ? { orig: k.key, to: x && x.key && x.key.orig && x.key.to != null ? x.key.to : null } : null;
+      return makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : conv ? 'standard sheet' : today() });
     }
     // The song's own key wins when it has one (you set it, or the app read it from the PDF).
     function keyFor(info) {

@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.50.2';
+export const APP_VERSION = '1.51.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -423,9 +423,10 @@ function songMenu(s, rename) {
 async function makeStandard(s, after) {
   try {
     toast('Reading the song…');
-    const text = await pdfToChordText(s);
+    const notes = [];
+    const text = await pdfToChordText(s, notes);
     if (!text.trim()) { toast('No words or chords could be read from this PDF (it may be a scan or a picture).'); return; }
-    pasteChords(() => { render(); after && after(); }, null, { song: s, text });
+    pasteChords(() => { render(); after && after(); }, null, { song: s, text, notes, onCancel: () => openSongEditor(s) });
   } catch (e) { toast('Could not read the PDF: ' + e.message); }
 }
 async function switchSheet(s, std, after) {
