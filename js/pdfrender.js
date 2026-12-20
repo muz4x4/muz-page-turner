@@ -145,8 +145,17 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
 export function clearRenderCache() { for (const k of [...cache.keys()]) evict(k); }
 
 // Draw every page of PDF bytes into canvases (Paste chords preview). Not cached.
+// Previews share one PDF.js worker instead of starting a new one for every redraw (v1.50.2:
+// on iPad the preview could stay blank). resetPreviewWorker() starts afresh after a stall.
+let pvWorker = null;
+function previewWorker() {
+  if (!pvWorker || pvWorker.destroyed) pvWorker = new pdfjsLib.PDFWorker({ name: 'mpt-preview' });
+  return pvWorker;
+}
+export function resetPreviewWorker() { try { pvWorker && pvWorker.destroy(); } catch {} pvWorker = null; }
+
 export async function previewPdf(bytes, cssWidth) {
-  const doc = await pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)) }).promise;
+  const doc = await pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)), worker: previewWorker() }).promise;
   const out = [];
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   for (let i = 1; i <= doc.numPages; i++) {
@@ -157,8 +166,10 @@ export async function previewPdf(bytes, cssWidth) {
     c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     c.style.width = cssWidth + 'px';
     const ctx = c.getContext('2d');
+    if (!ctx) throw new Error('the iPad is short of memory for the picture. Close and open the app, then try again');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: ctx, canvas: c, viewport: vp, background: '#ffffff' }).promise;
+    page.cleanup();
     out.push(c);
   }
   await doc.loadingTask.destroy();

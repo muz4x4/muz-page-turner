@@ -5,7 +5,7 @@ import { addSongFromPdf, saveSong } from './store.js';
 import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
 import { applyStandard } from './standard.js';
 import { keyName } from './transpose.js';
-import { previewPdf } from './pdfrender.js';
+import { previewPdf, resetPreviewWorker } from './pdfrender.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
 const loadOpts = () => { try { return { size: 'fit', cols: 1, inline: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { size: 'fit', cols: 1, inline: false }; } };
@@ -87,20 +87,34 @@ export function pasteChords(onDone, song = null, conv = null) {
         k ? h('span', { class: 'pc-pill' }, 'Key ', h('b', null, keyName(k.key)), k.set ? ' (from the sheet)' : ' (guessed, change in Edit Song)') : h('span', { class: 'pc-pill warn' }, 'No chords found yet'),
         ...(info.dropped.length ? [h('span', { class: 'pc-pill ok', title: info.dropped.join('\n') }, `✓ ${info.dropped.length} title, menu or rating line${info.dropped.length === 1 ? '' : 's'} left out`)] : []));
       const my = ++job;
+      // Show that work is going on, and never leave the box blank: after 15 s offer Try again (v1.50.2).
+      prevHead.textContent = 'PREVIEW · making…';
+      let step = 'making the sheet';
+      const stall = setTimeout(() => {
+        if (my !== job) return;
+        resetPreviewWorker();
+        prev.replaceChildren(h('p', { class: 'hint warn' }, `The preview is stuck (${step}). `,
+          h('button', { class: 'btn small', onclick: () => { prev.replaceChildren(); update(); } }, 'Try again')));
+        prevHead.textContent = 'PREVIEW';
+      }, 15000);
       try {
         const x = song || cs;
         const keyInfo = k ? { orig: k.key, to: x && x.key && x.key.orig && x.key.to != null ? x.key.to : null } : null;
         const out = await makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : conv ? 'standard sheet' : today() });
         if (my !== job) return;
+        // The sheet itself is made: saving works even if the picture below is slow.
+        cur = { info, k, n, opts: { ...opts } };
+        addBtn.disabled = !name.value.trim() && !info.name;
+        step = 'drawing the pages';
         const w = Math.max(260, Math.min(prev.clientWidth - 24, 620));
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
         prev.replaceChildren(...pages);
         pgs = pages; showPg(pgi);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
-        cur = { info, k, n, opts: { ...opts } };
-        addBtn.disabled = !name.value.trim() && !info.name;
-      } catch (e) { if (my === job) prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not make the sheet: ' + e.message)); }
+      } catch (e) {
+        if (my === job) { prevHead.textContent = 'PREVIEW'; prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the sheet: ' + e.message + ' ', h('button', { class: 'btn small', onclick: () => { resetPreviewWorker(); update(); } }, 'Try again'))); }
+      } finally { clearTimeout(stall); }
     }
     // The song's own key wins when it has one (you set it, or the app read it from the PDF).
     function keyFor(info) {
