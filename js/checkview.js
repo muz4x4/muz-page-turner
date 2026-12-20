@@ -38,7 +38,7 @@ export function openCheck(opts) {
       h('div', { class: 'ck-btns' },
         h('button', { class: 'btn', onclick: () => { close(); opts.onEdit(null, pg); } }, 'Edit text'),
         h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
-        h('button', { class: 'btn primary', onclick: () => { close(); opts.onUse(); } }, 'Use standard sheet'))),
+        h('button', { class: 'btn primary', onclick: () => { close(); opts.onUse(); } }, opts.useLabel || 'Use standard sheet'))),
     h('div', { class: 'ck-body' },
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL'), colO),
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, 'STANDARD SHEET'), colS),
@@ -124,7 +124,7 @@ export function openCheck(opts) {
   (async () => {
     try {
       lbl.textContent = 'Loading…';
-      origDoc = await openDoc(song.id);
+      origDoc = opts.getOrigDoc ? await opts.getOrigDoc() : await openDoc(song.id);
       stdDoc = await openBytes(await opts.getStdBytes());
       if (!alive) return;
       nOrig = origDoc.numPages; nStd = stdDoc.numPages;

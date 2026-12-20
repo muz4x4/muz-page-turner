@@ -3,7 +3,9 @@
 import { h, toast, modal, pickFiles } from './ui.js';
 import { addSongFromPdf, saveSong } from './store.js';
 import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
-import { applyStandard } from './standard.js';
+import { applyStandard, isStandard, ORIG } from './standard.js';
+import { db } from './db.js';
+import { openBytes } from './pdfrender.js';
 import { keyName } from './transpose.js';
 import { previewPdf, resetPreviewWorker } from './pdfrender.js';
 import { openCheck, makeIssues } from './checkview.js';
@@ -36,14 +38,19 @@ export function pasteChords(onDone, song = null, conv = null) {
     const addBtn = h('button', { class: 'btn primary', disabled: true, onclick: save }, conv ? 'Use standard sheet' : song ? 'Save changes' : 'Add to Library');
     // Check view (v1.51.0): compare with the original, page by page (Make standard sheet only).
     let issues = null, ckPage = 0, editing = null, editFrom = '', autoChecked = false;
-    const checkBtn = h('button', { class: 'btn ck-open', hidden: !conv, onclick: () => showCheck() }, 'Compare ›');
+    // A song that is already standard compares with its kept original (v1.51.1, Muz).
+    const stdSong = song && isStandard(song) ? song : null;
+    const ckSong = cs || stdSong;
+    const checkBtn = h('button', { class: 'btn ck-open', hidden: !ckSong, onclick: () => showCheck() }, 'Compare ›');
     // Cancel on Make standard sheet goes back to Edit Song for the song (Muz, v1.51.0)
     function cancel() { close(); conv && conv.onCancel && conv.onCancel(); }
     function showCheck() {
       if (!issues) return;
       if (editing && ta.value !== editFrom) editing.done = 'edited';
       editing = null; checkBtn.textContent = 'Compare ›'; checkBtn.classList.remove('primary');
-      openCheck({ song: cs, issues, page: ckPage,
+      openCheck({ song: ckSong, issues, page: ckPage,
+        useLabel: stdSong ? 'Save changes' : null,
+        getOrigDoc: stdSong ? async () => { const r = await db.get('pdfs', ORIG(stdSong.id)); if (!r) throw new Error('the original PDF is not on this device'); return openBytes(r.data); } : null,
         getStdBytes: async () => (await sheetOut()).bytes,
         onEdit: (x, page) => {
           ckPage = page; editing = x; editFrom = ta.value;
@@ -153,6 +160,7 @@ export function pasteChords(onDone, song = null, conv = null) {
         const out = await sheetOut(info, k);
         if (my !== job) return;
         if (conv && !issues) issues = makeIssues({ notes: conv.notes || [], dropped: info.dropped, text: conv.text });
+        if (stdSong && !issues) issues = makeIssues({ text: stdSong.chordpro.text });
         // The sheet itself is made: saving works even if the picture below is slow.
         cur = { info, k, n, opts: { ...opts } };
         addBtn.disabled = !name.value.trim() && !info.name;
