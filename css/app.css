@@ -1179,3 +1179,12 @@ body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !im
 /* Simple mode Library: every title box the same width, up to the YouTube button; no notes text (Muz chose B, v1.52.3) */
 body.simple .song-row .song-details { display: none !important; }
 body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
+/* Help: menu of sections, floating Menu / Top buttons (v1.53.1, Muz) */
+.help-jump { scroll-margin-top: 12px; }
+.help-menu-title { flex-basis: 100%; font-weight: 800; font-size: 18px; margin-bottom: 2px; }
+.help-jump .btn { min-height: 44px; }
+.help-sechead { display: flex; align-items: center; gap: 10px; }
+.help-sechead h2 { flex: 1; }
+.help-float { position: fixed; right: 18px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; gap: 10px; }
+.help-float .btn { min-height: 52px; padding: 0 18px; font-size: 17px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
+[id^="help-"] { scroll-margin-top: 12px; }

@@ -14,6 +14,9 @@ export const HELP_SHOTS = {
     { src: 'help/youtube.jpg', alt: "YouTube player buttons", notes: ["Song: place in the set, and the title", "Big Play / Pause, and jump 10 s forward or back", "Time: where you are in the video", "Previous / Next song (grey when there is none)", "Auto-next on or off", "Small steps back: 1, 2, 3 or 5 seconds", "Start mark: Start, Set start, 0:00, and Fine-tune with its ✕", "Speed: − and + steps, or tap a speed", "Drag the bar to make the buttons bigger or smaller", "⚙ Arrange the panels"] },
     { src: 'help/arrange.jpg', alt: "Arranging the YouTube buttons", notes: ["Drag a blue border to resize panels", "Grow / Spread: how the buttons fill the panel", "✕ hides a panel", "Arrange window: show hidden panels, Reset, Cancel or Save"] },
   ],
+  "Standard sheet for your Pints songs": [
+    { src: 'help/check.jpg', alt: "Check screen: original and standard sheet side by side", notes: ["Your original PDF", "The new standard sheet", "A highlight: tap it to fix that line", "Things to check, numbered like the highlights", "OK clears it, Edit opens the words at that line", "Go through the pages", "Edit text: the words and sheet side by side", "Use standard sheet: save it (your original is kept)"] },
+  ],
   "Edit Song": [
     { src: 'help/editsong.jpg', alt: "Edit Song tools", notes: ["Done: save and close", "Draw (Apple Pencil or finger)", "Text: tap the page to add a text box", "Erase drawings", "Finger draw on or off (Pencil always draws)", "Banner: the stage note above page 1", "Key: set the key and transpose chords", "Hide the tools"] },
   ],

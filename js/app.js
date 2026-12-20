@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.53.0';
+export const APP_VERSION = '1.53.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1017,10 +1017,11 @@ function renderSettings() {
 function renderHelp() {
   const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Help'),
     h('span', { class: 'sub' }, `Muz Page Turner ${APP_VERSION}`)));
-  const jump = h('div', { class: 'help-jump' });
+  // Menu of sections, plus Top and Menu buttons that always float over Help (Muz, v1.53.1)
+  const jump = h('div', { class: 'help-jump', id: 'help-menu' }, h('div', { class: 'help-menu-title' }, 'Menu'));
   HELP.forEach((sec, k) => {
     const id = 'help-' + k;
-    jump.append(h('button', { class: 'btn small', onclick: () => document.getElementById(id).scrollIntoView({ block: 'start' }) }, sec.title));
+    jump.append(h('button', { class: 'btn', onclick: () => document.getElementById(id).scrollIntoView({ block: 'start' }) }, sec.title));
   });
   const I = HELP_INTRO, secId = t => 'help-' + HELP.findIndex(x => x.title === t);
   v.append(h('div', { class: 'card help-intro' },
@@ -1031,11 +1032,14 @@ function renderHelp() {
     h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t))),
     h('h2', null, 'Main features'),
     h('ol', { class: 'help-list hi-feat' }, ...I.features.map(t => h('li', null, t)))), jump);
-  HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('h2', null, sec.title),
+  HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('div', { class: 'help-sechead' }, h('h2', null, sec.title), h('button', { class: 'btn small', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu')),
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
       h('ol', { class: 'help-keys' }, ...sh.notes.map(t => h('li', null, t))))),
     h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))))));
+  v.append(h('div', { class: 'help-float' },
+    h('button', { class: 'btn', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu'),
+    h('button', { class: 'btn primary', onclick: () => v.firstChild.scrollIntoView({ block: 'start' }) }, '↑ Top')));
   main.replaceChildren(v);
 }
 

@@ -204,6 +204,17 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Standard sheet for your Pints songs
 
+![Check screen: original and standard sheet side by side](help/check.jpg)
+
+1. Your original PDF
+2. The new standard sheet
+3. A highlight: tap it to fix that line
+4. Things to check, numbered like the highlights
+5. OK clears it, Edit opens the words at that line
+6. Go through the pages
+7. Edit text: the words and sheet side by side
+8. Use standard sheet: save it (your original is kept)
+
 1. The standard sheet is the app’s own clean layout, the same on every song: the title with a line under it, artist, key and date (with the year) below, “1 / 2” on every page, each section (Intro, Verse, Chorus…) in a grey band lined up with the words, and big bold black chords. A row of chords at the very top becomes the Intro and one at the very end the Ending. Blocks are never split across pages. Pints bar lines (| C#m | % | & |), x2 and strum lines are kept.
 2. Make one from any PDF song: Edit Song › “Make standard” (or Library › ⋯ › Make standard sheet…). The app reads the words and chords from the PDF.
 3. It opens on the Check screen: your original on the left, the standard sheet on the right, one page at a time. Numbered highlights: amber = please check (a chord that sat over a gap between words, a line left out), blue = just so you know (bar lines drawn closer together, a different number of pages). Tap a highlight or Edit to open the words at that line; fix it, then “Save & back to compare” returns to the same page. OK clears an item. “Use standard sheet” saves it; Cancel goes back to Edit Song.
