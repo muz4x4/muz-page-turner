@@ -160,6 +160,7 @@ export const HELP = [
   { title: 'Edit Song', items: [
     'Library › Edit Song opens the song full screen. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.',
     'One finger moves the page, two fingers zoom, the Apple Pencil draws. “Finger draw” lets a finger draw too.',
+    'Big ‹ and › buttons on the left and right edges of the page go to the previous and next page (each shows only when there is a page that way). The small Page buttons in the tools still work.',
     'Draw, Text (tap the page to add a box; tap to select, drag to move, tap again to type, 🗑 deletes), Erase and Undo. Everything saves by itself.',
     'Banner: your stage note in its own strip above the music, any colour and size, first page or every page.',
     'Key: change the key (see Song key). Key is just for the key.',

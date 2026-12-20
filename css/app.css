@@ -1202,3 +1202,11 @@ body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
 .pc-sites > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pc-sites .lbl { font-size: 13px; color: var(--muted, #aaa); margin-right: 2px; }
 .pc-site { text-decoration: none; }
+
+/* Edit Song: big page buttons on the page edges (v1.55.0, Muz) */
+.ed-bigpg { position: absolute; z-index: 3; top: 50%; transform: translateY(-50%); width: 64px; height: 140px; border: 0; border-radius: 14px; background: rgba(20,20,22,.55); color: #fff; font: 700 64px/1 system-ui, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0 0 8px; cursor: pointer; touch-action: manipulation; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.ed-bigpg:active { background: rgba(240,165,28,.75); color: #111; }
+.ed-bigpg.left { left: 8px; }
+.ed-bigpg.right { right: 8px; }
+.ed-bigpg[hidden] { display: none; }
+@media (max-width: 700px), (max-height: 500px) { .ed-bigpg { width: 46px; height: 100px; font-size: 46px; } }

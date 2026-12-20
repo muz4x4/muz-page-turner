@@ -73,7 +73,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
   const panelEl = h('div', { class: 'ed-panel', hidden: true });
   const hintEl = h('div', { class: 'ed-hint-pop', hidden: true });
   const showTab = h('button', { class: 'rail-tab', 'aria-label': 'Show tools', onclick: () => setRailHidden(false) }, 'Tools');
-  stage.append(wrap, panelEl, hintEl, showTab);
+  // Big ‹ › page buttons on the left and right edges of the page area (v1.55.0, Muz); the small
+  // ones in the tool strip stay. Each is hidden when there is no page that way.
+  const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, '‹');
+  const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
+  stage.append(wrap, bigPrev, bigNext, panelEl, hintEl, showTab);
 
   const railBtn = (name, label, onclick, extra = {}) => h('button', { class: 'rail-btn', 'aria-label': extra.aria || label, onclick, ...extra }, svg(name), h('span', null, label));
   const doneBtn = h('button', { class: 'rail-btn done', onclick: done, 'aria-label': 'Done' }, svg('done'), h('span', null, 'Done'));
@@ -119,6 +123,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
     undoBtn.disabled = !undo.length;
     prevBtn.disabled = pi === 0;
     nextBtn.disabled = pi >= song.pageCount - 1;
+    bigPrev.hidden = pi === 0; bigNext.hidden = pi >= song.pageCount - 1;
     pageLbl.textContent = `${pi + 1}/${song.pageCount}`;
     const w = prefs.fit[o] === 'width';
     fitBtn.replaceChildren(svg(w ? 'fitp' : 'fitw'), h('span', null, w ? 'Whole page' : 'Fit width'));
@@ -354,7 +359,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
   const onPage = p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ed-panel, .rail-tab, .ed-hint-pop')) return;
+    if (e.target.closest('.ed-panel, .rail-tab, .ed-hint-pop, .ed-bigpg')) return;   // no drawing starts on the page buttons
     if (e.target.closest('.tbox .del')) return;
     const tbEl = e.target.closest('.tbox');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it

@@ -266,11 +266,12 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. Library › Edit Song opens the song full screen. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.
 2. One finger moves the page, two fingers zoom, the Apple Pencil draws. “Finger draw” lets a finger draw too.
-3. Draw, Text (tap the page to add a box; tap to select, drag to move, tap again to type, 🗑 deletes), Erase and Undo. Everything saves by itself.
-4. Banner: your stage note in its own strip above the music, any colour and size, first page or every page.
-5. Key: change the key (see Song key). Key is just for the key.
-6. Make standard / Edit standard / Use standard: its own button. See “Standard sheet for your Pints songs”.
-7. “Fit width” or “Whole page” (remembered for each orientation). The pedal turns the pages you are editing. Tap Done when finished.
+3. Big ‹ and › buttons on the left and right edges of the page go to the previous and next page (each shows only when there is a page that way). The small Page buttons in the tools still work.
+4. Draw, Text (tap the page to add a box; tap to select, drag to move, tap again to type, 🗑 deletes), Erase and Undo. Everything saves by itself.
+5. Banner: your stage note in its own strip above the music, any colour and size, first page or every page.
+6. Key: change the key (see Song key). Key is just for the key.
+7. Make standard / Edit standard / Use standard: its own button. See “Standard sheet for your Pints songs”.
+8. “Fit width” or “Whole page” (remembered for each orientation). The pedal turns the pages you are editing. Tap Done when finished.
 
 ## Pedal (BlueTurn)
 
