@@ -238,13 +238,15 @@ const glued = text => /\[[^\[\]]{1,12}\][A-Za-z'’]|[A-Za-z'’]\[[^\[\]]{1,12}
 
 // Rows of monospace runs. tr(chord) gives the chord in the key to show.
 // A row: { kind, runs:[{col, s, st}], tag? } st: chord | sym | text | strum | note | x
-function layoutRows(song, tr, inline) {
+// cwid(chord) = how many letter columns a chord takes (chords are bigger than the words).
+function layoutRows(song, tr, inline, cwid = c => c.length) {
+  const cc = c => Math.ceil(cwid(c));
   const rows = [];
   const runLine = (text, rowKind) => {
     // chord-only / mixed text line: keep spacing, chords coloured, bar symbols coloured
     const segs = segments(text), runs = []; let col = 0;
     for (const sg of segs) {
-      if (sg.t === 'chord') { const c = tr(sg.s); runs.push({ col, s: c, st: 'chord' }); col += c.length; continue; }
+      if (sg.t === 'chord') { const c = tr(sg.s); runs.push({ col, s: c, st: 'chord' }); col += cc(c); continue; }
       const re = /\s+|[^\s]+/g; let m;
       while ((m = re.exec(sg.s))) {
         const w = m[0];
@@ -279,7 +281,7 @@ function layoutRows(song, tr, inline) {
     if (!glued(text)) return [runLine(text, 'chords')];   // "| [C#m] | % |", "ring on [C#m]": chords stay in the line
     if (inline) {
       const runs = []; let col = 0;
-      for (const sg of segs) { const s = sg.t === 'chord' ? `[${tr(sg.s)}]` : sg.s; runs.push({ col, s, st: sg.t === 'chord' ? 'chord' : 'text' }); col += s.length; }
+      for (const sg of segs) { const s = sg.t === 'chord' ? `[${tr(sg.s)}]` : sg.s; runs.push({ col, s, st: sg.t === 'chord' ? 'chord' : 'text' }); col += sg.t === 'chord' ? cc(s) : s.length; }
       return [{ kind: 'lyric', runs, w: col }];
     }
     // chords above the words: pad the words when two chords would touch
@@ -289,7 +291,7 @@ function layoutRows(song, tr, inline) {
       const c = tr(sg.s);
       if (lyric.length < cEnd + (cr.length ? 1 : 0)) lyric = lyric.padEnd(cEnd + 1, lyric.length && /\S$/.test(lyric) ? '-' : ' ');
       cr.push({ col: lyric.length, s: c, st: 'chord' });
-      cEnd = lyric.length + c.length;
+      cEnd = lyric.length + cc(c);
     }
     return [{ kind: 'chords', runs: cr, w: cEnd, pair: true }, { kind: 'lyric', runs: [{ col: 0, s: lyric, st: 'text' }], w: lyric.length }];
   }
@@ -299,7 +301,9 @@ function layoutRows(song, tr, inline) {
 // ---------- drawing the PDF ----------
 const A4 = [595.28, 841.89];
 const M = { x: 42, top: 40, bottom: 36 };
-const COL = { chord: rgb(0.78, 0.29, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.91, 0.91, 0.92) };
+// Chords: plain black Helvetica Bold, 1.2x the words (Muz, v1.47.1: bigger, black and clear)
+const CH = 1.2;
+const COL = { chord: rgb(0, 0, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.91, 0.91, 0.92) };
 export const SIZES = { s: 10, m: 12, l: 14 };
 
 function safe(font, s) {
@@ -336,23 +340,30 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const shift = keyInfo ? (((keyInfo.to == null ? 0 : keyInfo.to - keyInfo.orig.pc) % 12) + 12) % 12 : 0;
   const tk = keyInfo && keyInfo.orig ? { pc: keyInfo.to == null ? keyInfo.orig.pc : keyInfo.to, minor: keyInfo.orig.minor } : null;
   const flats = tk ? useFlats(tk.pc, tk.minor) : false;
-  const rows = layoutRows(song, trFor(shift, flats), !!opts.inline);
-  // Widest row over every key, so a key change never changes the font size or the page breaks.
-  let maxW = 1;
-  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline)) maxW = Math.max(maxW, (r.w || 0) + (r.tag ? r.tag.length * 1.05 + 2.5 : 0));
   const doc = await PDFDocument.create();
   const F = { m: await doc.embedFont(StandardFonts.Courier), mb: await doc.embedFont(StandardFonts.CourierBold), h: await doc.embedFont(StandardFonts.Helvetica), hb: await doc.embedFont(StandardFonts.HelveticaBold), hi: await doc.embedFont(StandardFonts.HelveticaOblique) };
+  const cwid = c => F.hb.widthOfTextAtSize(safe(F.hb, c), CH) / 0.6 + 0.15;
+  const rows = layoutRows(song, trFor(shift, flats), !!opts.inline, cwid);
+  // Widest row over every key, so a key change never changes the font size or the page breaks.
+  let maxW = 1;
+  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline, cwid)) maxW = Math.max(maxW, (r.w || 0) + (r.tag ? r.tag.length * 1.05 + 2.5 : 0));
   const [W, H] = A4;
   const cols = opts.cols === 2 ? 2 : 1, gap = 22;
   const colW = (W - M.x * 2 - gap * (cols - 1)) / cols;
   const title = extra.name || song.title || 'Untitled';
   const artist = extra.name ? (extra.artist || '') : (song.artist || extra.artist || '');
-  const headH = 22 + 8 + (artist || tk || song.capo ? 18 : 0) + 10;
+  // Header style (design options for Muz, v1.47.1): 'A' plain, 'B' page pill, 'C' dark band. Title + page number on every page.
+  const hdr = extra.hdr || 'A';
+  const bandH = 34;
+  const headH = (hdr === 'C' ? bandH + 6 : 22 + 8) + (artist || tk || song.capo ? 18 : 0) + 10;
+  // Later pages: music starts at the same height as on page 1 (Muz, v1.47.1)
+  const head2H = headH;
 
   const plan = fs => {
     // groups that must stay together: a chord row + its words; a tag + the next group
     const lh = fs * 1.22;
-    const hOf = r => r.kind === 'blank' ? fs * 1.5 : r.kind === 'tag' ? fs * 1.55 : r.tag ? Math.max(fs * 1.55, lh) : lh;
+    const big = r => r.runs && r.runs.some(x => x.st === 'chord');
+    const hOf = r => r.kind === 'blank' ? fs * 1.5 : r.kind === 'tag' ? fs * 1.55 : Math.max(r.tag ? fs * 1.55 : 0, big(r) ? fs * 1.42 : lh);
     const groups = [];
     for (let i = 0; i < rows.length; i++) {
       const g = [rows[i]];
@@ -361,7 +372,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
       groups.push({ rows: g, h: g.reduce((a, r) => a + hOf(r), 0) });
     }
     const pages = [[[]]]; let c = 0;
-    const room = p => H - M.top - M.bottom - (p === 0 ? headH : 0);
+    const room = p => H - M.top - M.bottom - (p === 0 ? headH : head2H);
     const isBlank = g => g.rows.length === 1 && g.rows[0].kind === 'blank';
     // Blocks (a verse, a chorus…) run from one blank line to the next. A block is never split
     // between columns or pages unless it is taller than a whole page (Muz).
@@ -405,13 +416,34 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   pages.forEach((pcols, pi) => {
     const page = doc.addPage(A4);
     let top = H - M.top;
-    if (pi === 0) {
-      let ts = 22; while (ts > 12 && F.hb.widthOfTextAtSize(safe(F.hb, title), ts) > W - M.x * 2) ts -= 1;
-      page.drawText(safe(F.hb, title), { x: M.x, y: top - ts, size: ts, font: F.hb, color: COL.text });
-      if (subText) page.drawText(safe(F.h, subText), { x: M.x, y: top - 22 - 8 - 12, size: 12, font: F.h, color: COL.grey });
-      top -= headH;
+    const many = pages.length > 1, n = pages.length;
+    const pgTxt = hdr === 'B' ? `Page ${pi + 1} of ${n}` : `${pi + 1} / ${n}`;
+    const pgSize = hdr === 'B' ? 14 : 20;
+    const pgFont = F.hb;
+    const pgW = many ? pgFont.widthOfTextAtSize(pgTxt, pgSize) + (hdr === 'B' ? 20 : 0) : 0;
+    const tMax = 22;
+    let ts = tMax; while (ts > 12 && F.hb.widthOfTextAtSize(safe(F.hb, title), ts) > W - M.x * 2 - pgW - 16) ts -= 1;
+    if (hdr === 'C') {
+      page.drawRectangle({ x: M.x - 10, y: top - bandH, width: W - (M.x - 10) * 2, height: bandH, color: rgb(0.1, 0.1, 0.11) });
+      page.drawText(safe(F.hb, title), { x: M.x, y: top - bandH + (bandH - ts * 0.72) / 2, size: ts, font: F.hb, color: rgb(1, 1, 1) });
+      if (many) page.drawText(pgTxt, { x: W - M.x - pgW, y: top - bandH + (bandH - pgSize * 0.72) / 2, size: pgSize, font: pgFont, color: rgb(1, 0.78, 0.3) });
+      if (pi === 0 && subText) page.drawText(safe(F.h, subText), { x: M.x, y: top - bandH - 6 - 13, size: 12, font: F.h, color: COL.grey });
+      top -= pi === 0 ? headH : head2H;
     } else {
-      page.drawText(safe(F.h, `${title}  (page ${pi + 1})`), { x: M.x, y: H - 24, size: 9, font: F.h, color: COL.grey });
+      page.drawText(safe(F.hb, title), { x: M.x, y: top - ts, size: ts, font: F.hb, color: COL.text });
+      if (many) {
+        if (hdr === 'B') {
+          page.drawRectangle({ x: W - M.x - pgW, y: top - 22 - 3, width: pgW, height: 26, color: rgb(0.15, 0.15, 0.17) });
+          page.drawText(pgTxt, { x: W - M.x - pgW + 10, y: top - 22 + 4, size: pgSize, font: pgFont, color: rgb(1, 1, 1) });
+        } else page.drawText(pgTxt, { x: W - M.x - pgW, y: top - 20, size: pgSize, font: pgFont, color: COL.text });
+      }
+      if (pi === 0) {
+        if (subText) page.drawText(safe(F.h, subText), { x: M.x, y: top - 22 - 8 - 12, size: 12, font: F.h, color: COL.grey });
+        top -= headH;
+      } else {
+        page.drawLine({ start: { x: M.x, y: top - 28 }, end: { x: W - M.x, y: top - 28 }, thickness: 0.8, color: COL.grey });
+        top -= head2H;
+      }
     }
     pcols.forEach((groups, ci) => {
       const x0 = M.x + ci * (colW + gap);
@@ -428,11 +460,9 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         }
         for (const run of r.runs || []) {
           const st = run.st;
-          const font = st === 'chord' || st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
+          const font = st === 'chord' ? F.hb : st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
           const color = st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' ? COL.strum : st === 'note' ? COL.grey : COL.text;
-          page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : fs, font, color });
-          // chords stand out (Muz): drawn twice, a hair apart, so they are heavier than plain bold
-          if (st === 'chord' || st === 'sym' || st === 'strum') page.drawText(safe(font, run.s), { x: x + run.col * cw + fs * 0.035, y: base, size: fs, font, color });
+          page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : st === 'chord' ? fs * CH : fs, font, color });
         }
         y -= rh;
       }

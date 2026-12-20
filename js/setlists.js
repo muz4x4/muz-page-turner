@@ -87,7 +87,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       toast(`Took ${n} song${n === 1 ? '' : 's'} out of “${sl.name}”`, { label: 'Undo', ms: 20000, fn: async () => { sl.songIds = before; await saveSetlist(sl); rerender(); toast('Undone'); } });
     } }, 'Remove from set'),
     h('button', { class: 'btn primary small', onclick: () => { pickSet = null; pickFor = null; rerender(); } }, 'Done')) : null;
-  const selBtn = h('button', { class: 'btn small outline sl-select', hidden: selecting || !sl.songIds.length, onclick: () => { pickSet = new Set(); pickFor = sl.id; rerender(); } }, 'Select…');
+  const selBtn = h('button', { class: 'btn outline sel-icon sl-select', hidden: selecting || !sl.songIds.length, title: 'Select songs', 'aria-label': 'Select songs', onclick: () => { pickSet = new Set(); pickFor = sl.id; rerender(); } }, icon('select'));
 
 
   const nVid = sl.songIds.map(songById).filter(x => x && x.youtube).length;
@@ -96,7 +96,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist')),
     hasPlayChoice() ? h('div', { class: 'pm-row' }, playModeSwitch(rerender),
       ytMode ? h('span', { class: 'pm-note' }, `${nVid} of ${sl.songIds.length} have a video`) : null) : null,
-    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`), selBtn),
+    h('div', { class: 'sl-hintrow' }, selBtn, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
     selBar, setList,
     h('div', { class: 'sl-actions' },
       h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube'),

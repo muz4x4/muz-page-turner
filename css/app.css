@@ -1054,5 +1054,14 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 .dev-row .hint { flex-basis: 100%; margin: 0; }
 @media (max-width: 700px), (max-height: 500px) { .sync-bar { top: calc(58px + var(--sat, 0px)); flex-wrap: wrap; } .sync-bar .sync-t { flex-basis: calc(100% - 40px); } }
 /* Clear flag ⚑ in the Start panel (v1.46.0): two short lines so it fits a narrow column */
-.btn.yt-clear { flex-direction: column; gap: 2px; color: #ff9a9a; border-color: rgba(240,106,106,.65); background: rgba(240,106,106,.12); line-height: 1.1; }
+.btn.yt-clear { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 6px; padding-left: 2px !important; padding-right: 2px !important; color: var(--amber); border: 1.5px solid rgba(245,166,35,.55); background: rgba(245,166,35,.08); line-height: 1.1; }
 .btn.yt-clear .yc-t { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+
+.btn.yt-clear .yt-mark-t { white-space: nowrap; }
+.btn.yt-clear .yt-mark-t { font-size: 1.15em; }
+.btn.yt-clear .yt-g-flagoff { width: 1.3em; height: 1.3em; }
+.btn.sel-icon { width: 44px; min-width: 44px; height: 44px; padding: 0 !important; display: grid; place-items: center; flex: none; border-radius: 12px; }
+.btn.sel-icon svg { width: 24px; height: 24px; }
+.sl-hintrow .btn.sel-icon { width: 40px; min-width: 40px; height: 40px; border-radius: 11px; }
+.btn.sel-icon[hidden] { display: none; }
+body.simple .search-row .sel-icon { display: none !important; }

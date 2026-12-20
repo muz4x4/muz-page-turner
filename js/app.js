@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.47.0';
+export const APP_VERSION = '1.47.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -212,7 +212,9 @@ function renderLibrary() {
     h('button', { class: 'btn small', onclick: () => { selected.clear(); fill(); } }, 'Select none'),
     delBtn,
     h('button', { class: 'btn primary', onclick: () => { selMode = false; selected.clear(); render(); } }, 'Done'));
-  const selBtn = h('button', { class: 'btn outline', hidden: selMode, onclick: () => { selMode = true; selected.clear(); render(); } }, 'Select…');
+  // Select = small ticked-square icon left of the search box (Muz, v1.47.1)
+  const selBtn = h('button', { class: 'btn outline sel-icon', hidden: selMode, title: 'Select songs', 'aria-label': 'Select songs', onclick: () => { selMode = true; selected.clear(); render(); } }, icon('select'));
+  sr.el.prepend(selBtn);
   let shown = [];
   const updSel = () => {
     for (const id of [...selected]) if (!state.songs.some(x => x.id === id)) selected.delete(id);
@@ -260,8 +262,7 @@ function renderLibrary() {
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ From The Pints'),
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
-      h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs'),
-      selBtn),
+      h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
     selBar,
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
     h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
