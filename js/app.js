@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.51.3';
+export const APP_VERSION = '1.52.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -382,6 +382,7 @@ function openSongEditor(s) {
     // Key panel's standard-sheet buttons: the editor closes, the change is made, then it opens again
     onSheet: what => { editor = null; render();
       if (what === 'make') makeStandard(s, () => openSongEditor(s));
+      else if (what === 'edit') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s));
       else switchSheet(s, what === 'standard', () => openSongEditor(s)); } });
 }
 

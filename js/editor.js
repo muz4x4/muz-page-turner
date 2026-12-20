@@ -34,6 +34,7 @@ const SVG = {
   fitw: '<path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   fitp: '<rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   hide: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  std: '<rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>',
   trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
 };
 const svg = name => { const s = icon('x'); s.innerHTML = SVG[name]; s.setAttribute('width', '22'); s.setAttribute('height', '22'); return s; };
@@ -81,6 +82,10 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => secTap('banner'));
   const keyBtn = noBanner ? null : railBtn('key', 'Key', () => secTap('key'));
   const hideBtn = railBtn('hide', 'Hide', () => setRailHidden(true), { aria: 'Hide tools' });
+  // Standard sheet has its own button, separate from Key (Muz, v1.51.3): Make / Edit / Use standard.
+  const stdWhat = !onSheet || noBanner || song.kind === 'runsheet' ? null
+    : (song.std && song.std.on) || song.chordpro ? 'edit' : song.std && song.std.cp ? 'standard' : 'make';
+  const stdBtn = stdWhat ? railBtn('std', { edit: 'Edit standard', standard: 'Use standard', make: 'Make standard' }[stdWhat], () => { endEdit(); flush().then(() => { cleanup(); onSheet(stdWhat); }); }) : null;
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
@@ -89,6 +94,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
     noBanner ? null : h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn),
+    stdBtn ? h('div', { class: 'rail-grp rail-std' }, stdBtn) : null,
     secEls.banner, secEls.key,
     h('div', { class: 'rail-grp rail-two' }, fitBtn, hideBtn));
   root.append(stage, rail);
@@ -228,7 +234,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
     if (!body.isConnected) return;
     const k = song.key;
     if (!song.chordMap.count || !k || !k.orig) {
-      if (onSheet && song.std && !song.std.on) { body.replaceChildren(sheetRow()); return; } body.replaceChildren(h('p', { class: 'hint' }, 'No chord lines found in this song, so it can’t be transposed.')); return; }
+      body.replaceChildren(h('p', { class: 'hint' }, 'No chord lines found in this song, so it can’t be transposed.')); return; }
     const kv = o => o.pc + (o.minor ? 'm' : '');
     const origSel = h('select', { class: 'text-input key-sel', 'aria-label': 'Song key' }, ...allKeyOptions().map(o => h('option', { value: kv(o) }, o.name)));
     origSel.value = kv(k.orig);
@@ -246,8 +252,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
       song.chordpro ? h('p', { class: 'hint' }, 'Standard sheet: a key change writes the new chords into the sheet itself.') : '',
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Play in'), toSel),
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
-      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '',
-      sheetRow());
+      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
   }
   // Standard sheet (v1.45.0): make one from this PDF, or switch between it and the original.
   function sheetRow() {

@@ -16,7 +16,7 @@ const today = () => 'added ' + new Date().toLocaleDateString('en-AU', { day: 'nu
 
 // song given = change the chord text of a pasted song.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
-export function pasteChords(onDone, song = null, conv = null) {
+export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
   const cs = conv && conv.song;
   modal((box, close) => {
     box.classList.add('pc-modal');
@@ -43,7 +43,7 @@ export function pasteChords(onDone, song = null, conv = null) {
     const ckSong = cs || stdSong;
     const checkBtn = h('button', { class: 'btn ck-open', hidden: !ckSong, onclick: () => showCheck() }, 'Compare ›');
     // Cancel on Make standard sheet goes back to Edit Song for the song (Muz, v1.51.0)
-    function cancel() { close(); conv && conv.onCancel && conv.onCancel(); }
+    function cancel() { close(); const f = (conv && conv.onCancel) || onCancel; f && f(); }
     function showCheck() {
       if (!issues) return;
       if (editing && ta.value !== editFrom) editing.done = 'edited';
