@@ -95,6 +95,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
   const stdWhat = !onSheet || noBanner || song.kind === 'runsheet' ? null
     : (song.std && song.std.on) || song.chordpro ? 'edit' : song.std && song.std.cp ? 'standard' : 'make';
   const stdBtn = stdWhat ? railBtn('std', { edit: 'Edit standard', standard: 'Use standard', make: 'Make standard' }[stdWhat], () => { endEdit(); flush().then(() => { cleanup(); onSheet(stdWhat); }); }) : null;
+  // Back to the original PDF right here (v1.59.0, Muz): the standard sheet is kept, "Use standard" switches again.
+  const origBtn = stdWhat === 'edit' && song.std && song.std.on ? railBtn('std', 'Use original', () => { endEdit(); flush().then(() => { cleanup(); onSheet('original'); }); }, { aria: 'Use the original sheet' }) : null;
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
@@ -103,7 +105,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false 
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
     noBanner ? null : h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn),
-    stdBtn ? h('div', { class: 'rail-grp rail-std' }, stdBtn) : null,
+    stdBtn ? h('div', { class: 'rail-grp rail-std' }, stdBtn, origBtn) : null,
     secEls.banner, secEls.key,
     h('div', { class: 'rail-grp rail-two' }, fitBtn, hideBtn));
   root.append(stage, rail);
