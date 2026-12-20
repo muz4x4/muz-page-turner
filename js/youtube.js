@@ -204,11 +204,19 @@ export function loadApi() {
 // video drawn half off the side, black on the other). Nudging the frame's width by one pixel makes
 // the player lay itself out again. Done when the video area changes size, when the app comes back
 // to the front, and twice after a video loads (v1.58.0, Muz).
-function nudgeFrame(video) {
+function nudgeFrame(video, hard) {
   const f = video.querySelector('iframe');
   if (!f || !video.isConnected) return;
   const w = video.clientWidth;
   if (!w) return;
+  // v1.65.1 "hard" refit: Muz still saw a cut-off black picture on opening Play that only turning the
+  // iPad fixed. A 1 px nudge is too small for YouTube to notice, so shrink the frame a lot for a moment
+  // (like a rotation does), then put it back.
+  if (hard) {
+    f.style.width = Math.round(w * 0.6) + 'px'; f.style.height = '60%'; f.style.transform = 'translateZ(0)';
+    setTimeout(() => { f.style.width = ''; f.style.height = ''; f.style.transform = ''; requestAnimationFrame(() => nudgeFrame(video)); }, 180);
+    return;
+  }
   // v1.60.0: also make iPadOS throw away and rebuild the frame's drawing layer, which is what
   // switching to another app and back does (Muz found that fixes it): hide it for two frames and
   // give it a new layer, then put everything back. The video keeps playing.
@@ -219,7 +227,7 @@ function nudgeFrame(video) {
 }
 // A small button on the video to re-fit the picture by hand, if it is ever still cut off.
 function refitButton(video) {
-  const b = h('button', { class: 'yt-refit', 'aria-label': 'Re-fit the video picture', title: 'Re-fit picture', onclick: e => { e.stopPropagation(); nudgeFrame(video); setTimeout(() => nudgeFrame(video), 400); } }, '⤢');
+  const b = h('button', { class: 'yt-refit', 'aria-label': 'Re-fit the video picture', title: 'Re-fit picture', onclick: e => { e.stopPropagation(); nudgeFrame(video, true); setTimeout(() => nudgeFrame(video), 600); } }, '⤢');
   // the player replaces the video area's contents, so put the button back each time
   new MutationObserver(() => { if (!b.isConnected && video.querySelector('iframe')) video.append(b); }).observe(video, { childList: true });
   return b;
@@ -237,9 +245,13 @@ function keepFitted(video) {
   const gone = () => { if (video.isConnected) { seen = true; return false; } if (!seen) return false; ro.disconnect(); document.removeEventListener('visibilitychange', vis); window.removeEventListener('orientationchange', rot); return true; };
   const vis = () => { if (!gone() && document.visibilityState === 'visible') later(400); };
   const rot = () => { if (!gone()) later(600); };
+  let hardDone = false;
   document.addEventListener('visibilitychange', vis);
   window.addEventListener('orientationchange', rot);
-  return { loaded: () => { later(300); setTimeout(() => nudgeFrame(video), 1500); } };
+  // playing(): the first time each video starts playing, refit hard (picture laid out only now on iPad), and once more a second later
+  return { loaded: () => { hardDone = false; later(300); setTimeout(() => nudgeFrame(video), 1500); },
+    newVideo: () => { hardDone = false; },
+    playing: () => { if (hardDone) return; hardDone = true; setTimeout(() => nudgeFrame(video, true), 250); setTimeout(() => nudgeFrame(video, true), 1300); } };
 }
 
 // ---------- the player window ----------
@@ -514,6 +526,7 @@ export function openVideo(song, list) {
     win.setTitle(sg.name);
     if (cur.player && cur.ready) {
       const o = { videoId: sg.youtube, startSeconds: startOf(sg) };
+      fitted.newVideo();
       autoplay ? cur.player.loadVideoById(o) : cur.player.cueVideoById(o);
       applyRate();
     }
@@ -573,6 +586,7 @@ export function openVideo(song, list) {
         },
         onStateChange: e => {
           tick();
+          if (e.data === 1) fitted.playing();
           if (e.data === 0 && cur) setPos(cur.song.youtube, 0);
           if (e.data === 0 && cur && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { setPos(cur.song.youtube, 0); go(cur.list[i + 1], true); } }
         },
@@ -909,6 +923,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     const start = startOf(song);
     if (V.ready) {
       const o = { videoId: song.youtube, startSeconds: start };
+      fitted.newVideo();
       autoplay ? V.player.loadVideoById(o) : V.player.cueVideoById(o);
       V.player.setPlaybackRate(song.ytRate || 1);
       return;
@@ -924,7 +939,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
         playerVars: { start: Math.floor(startOf(V.song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
           onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
-          onStateChange: e => { tick(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
+          onStateChange: e => { tick(); if (e.data === 1) fitted.playing(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
           onPlaybackRateChange: () => showRate(),
           onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),
         },
