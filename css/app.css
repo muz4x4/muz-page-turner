@@ -1210,3 +1210,7 @@ body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
 .ed-bigpg.right { right: 8px; }
 .ed-bigpg[hidden] { display: none; }
 @media (max-width: 700px), (max-height: 500px) { .ed-bigpg { width: 46px; height: 100px; font-size: 46px; } }
+/* Check screen: the same big page buttons, kept in view while the pages scroll (v1.56.0) */
+.ck-bigpg { position: absolute; z-index: 5; }
+.ck-bigpg.right { right: auto; }
+@media (max-width: 700px) { .ck-bigpg { width: 46px; height: 100px; font-size: 46px; } }

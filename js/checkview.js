@@ -36,8 +36,19 @@ export function openCheck(opts) {
   const prevB = h('button', { class: 'btn', onclick: () => go(pg - 1) }, '‹ Page');
   const nextB = h('button', { class: 'btn', onclick: () => go(pg + 1) }, 'Page ›');
   const colO = h('div', { class: 'ck-page' }), colS = h('div', { class: 'ck-page' });
+  // Big ‹ › on the pages (v1.56.0, Muz): ‹ on the left edge of the original, › on the right edge of
+  // the standard sheet; both sheets turn together. Hidden when there is no page that way.
+  const bigPrev = h('button', { class: 'ed-bigpg ck-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pg - 1) }, '‹');
+  const bigNext = h('button', { class: 'ed-bigpg ck-bigpg right', 'aria-label': 'Next page', onclick: () => go(pg + 1) }, '›');
+  function placeBig() {
+    const W = wrap.getBoundingClientRect(), a = colO.getBoundingClientRect(), b = colS.getBoundingClientRect();
+    const top = Math.max(a.top, W.top + 60), bottom = Math.min(Math.max(a.bottom, b.bottom), W.bottom - 10);
+    const y = (top + bottom) / 2 - W.top;
+    bigPrev.style.left = (a.left - W.left + 6) + 'px'; bigPrev.style.top = y + 'px';
+    bigNext.style.left = (b.right - W.left - 6 - (bigNext.offsetWidth || 64)) + 'px'; bigNext.style.right = 'auto'; bigNext.style.top = y + 'px';
+  }
   const list = h('div', { class: 'ck-list' });
-  const close = () => { alive = false; wrap.remove(); stdDoc && stdDoc.loadingTask.destroy().catch(() => {}); };
+  const close = () => { alive = false; ro && ro.disconnect(); wrap.remove(); stdDoc && stdDoc.loadingTask.destroy().catch(() => {}); };
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
@@ -50,7 +61,10 @@ export function openCheck(opts) {
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL'), colO),
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, 'STANDARD SHEET'), colS),
       list));
+  wrap.append(bigPrev, bigNext);
   document.body.append(wrap);
+  const ro = new ResizeObserver(() => placeBig()); ro.observe(wrap);
+  wrap.querySelector('.ck-body').addEventListener('scroll', placeBig, { passive: true });
 
   // Find each issue's page and box on each side (once per side, the first match).
   const where = { o: new Map(), s: new Map() };
@@ -137,6 +151,7 @@ export function openCheck(opts) {
     const po = each && each.o != null ? each.o : pg, ps = each && each.s != null ? each.s : pg;
     lbl.textContent = po === ps ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
     prevB.disabled = pg <= 0; nextB.disabled = pg >= n - 1;
+    bigPrev.hidden = pg <= 0; bigNext.hidden = pg >= n - 1;
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));
     const [o, s] = await Promise.all([
@@ -147,6 +162,7 @@ export function openCheck(opts) {
     colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (po + 1) + '.'));
     colS.replaceChildren(s ? s.canvas : h('p', { class: 'hint ck-none' }, 'The standard sheet has no page ' + (ps + 1) + '.'));
     paintBoxes();
+    placeBig();
     if (sel) scrollToSel();
   }
   function colWidth() { return Math.max(200, colO.clientWidth || 300); }
