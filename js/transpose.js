@@ -13,6 +13,20 @@ const FLAT_MAJORS = new Set([1, 3, 5, 8, 10]); // Db Eb F Ab Bb
 
 const CHORD_RE = /^([(\[]?)([A-G])([#b♯♭]?)((?:maj|min|m|M|dim|aug|sus|add|\+|°|ø|-)?(?:[0-9]+|maj[0-9]*|sus[0-9]*|add[0-9]+|[b#+\-][0-9]+|M[0-9]*|\([^)]*\))*)(?:\/([A-G])([#b♯♭]?))?([)\]]?)([,.:;*]?)$/;
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
+// A line of chords (v1.60.0, Muz: "you should notice chords because they have A-G in them"):
+// most of its words are chord names; bar marks, slashes, dashes, x2 and anything in brackets
+// ("(x16)", "(3)", "(hold)") don't count against it. A few other words are allowed when there are
+// plenty of chords ("STOP", "N.C."). toks = the line's words.
+export const NOTE_RE = /^[(\[][^()\[\]]{1,20}[)\]][,.;:]?$/;
+export function looksLikeChords(toks) {
+  let c = 0, o = 0;
+  for (const t of toks) {
+    if (parseChord(t)) c++;
+    else if (SYMBOL_RE.test(t) || NOTE_RE.test(t)) continue;
+    else o++;
+  }
+  return c > 0 && (o === 0 || (c >= 2 && o <= Math.floor(c / 3)));
+}
 const acc = a => (a === '♯' ? '#' : a === '♭' ? 'b' : a);
 
 export function parseChord(tok) {
@@ -117,7 +131,7 @@ export async function analyseSong(song) {
       }
       if (!toks.length) continue;
       const chords = toks.filter(t => parseChord(t.t));
-      const isChordLine = chords.length && toks.every(t => parseChord(t.t) || SYMBOL_RE.test(t.t));
+      const isChordLine = chords.length && looksLikeChords(toks.map(t => t.t));
       if (!isChordLine) {
         for (const t of toks) fontUse[t.it.fontName] = (fontUse[t.it.fontName] || 0) + t.t.length;
         // Inline chords in a lyric line: "[A]Friday night", "ot[A]her"
@@ -352,7 +366,7 @@ export async function pdfToChordText(song, notes = null) {
     // the usual distance from one line to the next on this page (sheets differ in line spacing)
     const steps = lines.slice(1).map((l, k) => lines[k].y - l.y).filter(d => d > 0).sort((x, y) => x - y);
     const gapStep = steps.length ? steps[Math.floor(steps.length / 2)] : 14;
-    const isChordLn = s => { const ts = s.match(/\|+|[^\s|]+/g) || []; return ts.some(t => parseChord(t)) && ts.every(t => parseChord(t) || SYMBOL_RE.test(t)); };
+    const isChordLn = s => looksLikeChords(s.match(/\|+|[^\s|]+/g) || []);
     // A chord line with a word or two of instructions in it: "STOP   A E   D", "N.C.  Asus4  A", "D  (slide)"
     const noteTok = t => /^[A-Z][A-Z.!']{1,11}$/.test(t) || /^\([^()]{1,14}\)$/.test(t) || SYMBOL_RE.test(t);
     const isChordLnNotes = s => {
@@ -375,7 +389,7 @@ export async function pdfToChordText(song, notes = null) {
           if (k < 0 || k > N.s.length) k = N.s.length;
           const k0 = k;
           while (k < N.s.length && N.s[k] === ' ') k++;            // over a space: the next word
-          if (notes && k - k0 >= 2 && k < N.s.length && parseChord(m[0])) { let we2 = k; while (we2 < N.s.length && N.s[we2] !== ' ') we2++; notes.push({ kind: 'gap', chord: m[0], word: N.s.slice(k, we2), line: N.s.trim(), page: p }); }
+          if (notes && k - k0 >= 2 && k < N.s.length && parseChord(m[0])) { let we2 = k; while (we2 < N.s.length && N.s[we2] !== ' ') we2++; notes.push({ kind: 'gap', chord: m[0], word: N.s.slice(k, we2), line: N.s.trim(), page: p, at: i }); }
           let ws = k; while (ws > 0 && N.s[ws - 1] !== ' ') ws--;
           let we = k; while (we < N.s.length && N.s[we] !== ' ') we++;
           const into = x - N.xs[ws], wordW = (N.xs[we] || N.xs[N.xs.length - 1]) - N.xs[ws];

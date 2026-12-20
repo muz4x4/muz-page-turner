@@ -209,8 +209,20 @@ function nudgeFrame(video) {
   if (!f || !video.isConnected) return;
   const w = video.clientWidth;
   if (!w) return;
+  // v1.60.0: also make iPadOS throw away and rebuild the frame's drawing layer, which is what
+  // switching to another app and back does (Muz found that fixes it): hide it for two frames and
+  // give it a new layer, then put everything back. The video keeps playing.
   f.style.width = (w - 1) + 'px';
-  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.width = ''; }));
+  f.style.visibility = 'hidden';
+  f.style.transform = 'translateZ(0)';
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.width = ''; f.style.visibility = ''; f.style.transform = ''; }));
+}
+// A small button on the video to re-fit the picture by hand, if it is ever still cut off.
+function refitButton(video) {
+  const b = h('button', { class: 'yt-refit', 'aria-label': 'Re-fit the video picture', title: 'Re-fit picture', onclick: e => { e.stopPropagation(); nudgeFrame(video); setTimeout(() => nudgeFrame(video), 400); } }, '⤢');
+  // the player replaces the video area's contents, so put the button back each time
+  new MutationObserver(() => { if (!b.isConnected && video.querySelector('iframe')) video.append(b); }).observe(video, { childList: true });
+  return b;
 }
 function keepFitted(video) {
   let t = null, lastW = 0, lastH = 0;
@@ -401,6 +413,7 @@ export function openVideo(song, list) {
   });
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
   const fitted = keepFitted(video);
+  const refit = refitButton(video);
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
     if (!cur.ready) return;
     const st = cur.player.getPlayerState();
@@ -814,6 +827,7 @@ export const autoNextOn = () => localStorage.getItem(AUTO_KEY) !== '0';
 export function videoPanel({ onEnded, onPrev, onNext }) {
   const video = h('div', { class: 'yt-video' }, h('div', { class: 'yt-msg' }, 'Loading YouTube…'));
   const fitted = keepFitted(video);
+  const refit = refitButton(video);
   const banner = h('div', { class: 'pv-banner', hidden: true });
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
   const rateEl = h('span', { class: 'yt-rate' }, '1.0×');

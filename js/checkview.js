@@ -17,12 +17,16 @@ export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages =
   for (const d of dropped) out.push({ kind: 'dropped', tone: 'amber', side: 'orig', find: d, text: `Left out: “${d.length > 50 ? d.slice(0, 50) + '…' : d}”. It looked like a title, menu or note line. Put it back in the text if it belongs in the song.` });
   // chords over gaps: one item per line, however many chords (v1.54.0: three items on one line hid each other)
   const byLine = new Map();
-  for (const n of notes) { const k = (n.page || 0) + '|' + n.line; if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(n); }
+  // the same words on 3 lines = 3 items (v1.60.0)
+  for (const n of notes) { const k = (n.page || 0) + '|' + (n.at != null ? n.at : n.line); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(n); }
   for (const ns of byLine.values()) {
     const list = ns.map(n => `${n.chord} (on “${n.word}”)`);
     const one = ns.length === 1;
     out.push({ kind: 'gap', tone: 'amber', side: 'both', find: ns[0].line, chord: ns[0].chord, text: one ? `Chord ${ns[0].chord} was over a gap between words. Check it sits on the right word (“${ns[0].word}”).` : `Chords ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]} were over gaps between words. Check each sits on the right word.` });
   }
+  // the same words more than once: item 2 is the 2nd copy, and so on
+  const seen = new Map();
+  for (const x of out) if (x.find) { const k = norm(x.find); x.occ = seen.get(k) || 0; seen.set(k, x.occ + 1); }
   if (origPages && stdPages && origPages !== stdPages) out.push({ kind: 'pages', tone: 'blue', side: 'none', text: stdPages < origPages ? `The standard sheet fits on ${stdPages} page${stdPages === 1 ? '' : 's'} (the original has ${origPages}). Nothing is missing, the music is just closer together.` : `The standard sheet needs ${stdPages} pages (the original has ${origPages}), because the text is bigger and blocks are kept together.` });
   return out;
 }
@@ -67,9 +71,10 @@ export function openCheck(opts) {
   wrap.querySelector('.ck-body').addEventListener('scroll', placeBig, { passive: true });
 
   // Find each issue's page and box on each side (once per side, the first match).
-  const where = { o: new Map(), s: new Map() };
+  const where = { o: new Map(), s: new Map() }, nth = { o: new Map(), s: new Map() };
   async function locate(doc, n, side) {
-    const m = where[side]; m.clear();
+    const m = where[side]; m.clear(); nth[side].clear();
+    const hits = new Map();
     const want = issues.filter(x => x.find && (x.side === 'both' || x.side === (side === 'o' ? 'orig' : 'std')));
     if (!want.length) return;
     for (let i = 1; i <= n && m.size < want.length; i++) {
@@ -79,7 +84,9 @@ export function openCheck(opts) {
         if (m.has(x)) continue;
         const k = norm(x.find).slice(0, 40);
         if (k.length < 3) continue;
-        if (lines.some(t => norm(t).includes(k) || (k.length > 12 && norm(t).includes(k.slice(0, 12))))) m.set(x, i);
+        const c = lines.filter(t => norm(t).includes(k)).length || (k.length > 12 && lines.some(t => norm(t).includes(k.slice(0, 12))) ? 1 : 0);
+        const before = hits.get(x) || 0, occ = x.occ || 0;
+        if (before + c > occ) { m.set(x, i); nth[side].set(x, occ - before); } else hits.set(x, before + c);
       }
     }
   }
@@ -130,7 +137,8 @@ export function openCheck(opts) {
       const list = issues.filter(x => !x.done && where[side].get(x) === shown[side] + 1).sort((a, b) => (a === sel) - (b === sel) || numOf(b) - numOf(a));
       for (const x of list) {
         const k = norm(x.find).slice(0, 40);
-        const l = r.lines.find(L => norm(L.text).includes(k)) || r.lines.find(L => k.length > 12 && norm(L.text).includes(k.slice(0, 12)));
+        const same = r.lines.filter(L => norm(L.text).includes(k));
+        const l = same[nth[side].get(x) || 0] || same[0] || r.lines.find(L => k.length > 12 && norm(L.text).includes(k.slice(0, 12)));
         if (!l) continue;
         const b = l.box, on = x === sel;
         const tone = `${x.tone}${on ? ' sel' : sel ? ' dim' : ''}`;

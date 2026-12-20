@@ -68,17 +68,17 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
         onEdit: (x, page) => {
           ckPage = page; editing = x; editFrom = ta.value;
           checkBtn.textContent = 'Save & back to compare'; checkBtn.classList.add('primary');
-          if (x && x.find) selectLine(x.find);
+          if (x && x.find) selectLine(x.find, x.occ || 0);
         },
         onUse: () => save(),
         onCancel: () => cancel() });
     }
-    function selectLine(find) {
+    function selectLine(find, occ = 0) {
       const n = t => t.toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
       const k = n(find).slice(0, 40);
       const lines = ta.value.split('\n'); let at = 0;
       for (const l of lines) {
-        if (k && n(l).includes(k)) {
+        if (k && n(l).includes(k) && occ-- <= 0) {
           ta.focus(); ta.setSelectionRange(at, at + l.length);
           // scroll the box so the line is in view
           const lh = parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;

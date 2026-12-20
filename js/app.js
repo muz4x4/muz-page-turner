@@ -23,12 +23,13 @@ import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, dropStandard } from './standard.js';
 import { pdfToChordText } from './transpose.js';
+import { rebuildSheet } from './chordpro.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.59.0';
+export const APP_VERSION = '1.60.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1150,6 +1151,21 @@ async function findKeys() {
   if (changed && view === 'library' && !editor && !isPlaying() && !(document.activeElement && document.activeElement.matches('input, textarea'))) render();
 }
 
+// Standard sheets are saved as PDFs, so a better layout only shows once they are drawn again.
+// Bump REDRAW_V when the layout changes: every standard sheet is then redrawn once from its text
+// (same key, notes and drawings; v1.60.0, Muz: strum chords and chord-only lines were still small).
+const REDRAW_V = 1, REDRAW_KEY = 'mpt.stdRedraw';
+async function redrawStandards() {
+  if ((+localStorage.getItem(REDRAW_KEY) || 0) >= REDRAW_V) return;
+  const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));
+  let done = 0;
+  for (const x of list) {
+    try { await rebuildSheet(x); await saveSong(x); forgetDoc(x.id); done++; } catch (e) { console.warn('redraw', x.name, e); }
+  }
+  localStorage.setItem(REDRAW_KEY, String(REDRAW_V));
+  if (done) { clearRenderCache(); if (view === 'library' && !editor && !isPlaying()) render(); toast(`${done} standard sheet${done === 1 ? '' : 's'} redrawn with the new layout`); }
+}
+
 // ---------------- start-up ----------------
 async function start() {
   const r = drive.handleRedirect();
@@ -1167,6 +1183,7 @@ async function start() {
   if (r && !r.error && r.pending !== 'backup') toast('Google Drive connected');
   setTimeout(findKeys, 1500);
   setTimeout(() => checkSync(true), 2500);
+  setTimeout(redrawStandards, 4000);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {

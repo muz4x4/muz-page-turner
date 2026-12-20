@@ -4,7 +4,7 @@
 // A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
 // Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
 import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import { parseChord, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
+import { parseChord, looksLikeChords, NOTE_RE, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
 
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
 const SECTION_RE = /^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|solo|guitar solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?/i;
@@ -16,10 +16,11 @@ const toks = line => { const out = []; const re = /\|+|[^\s|]+/g; let m; while (
 const isChordTok = t => !!parseChord(t);
 function chordOnly(line) {
   const ts = toks(line);
-  return ts.length > 0 && ts.some(x => isChordTok(x.t)) && ts.every(x => isChordTok(x.t) || SYMBOL_RE.test(x.t));
+  return ts.length > 0 && looksLikeChords(ts.map(x => x.t));
 }
-const isStrum = line => chordOnly(line) && toks(line).some(x => /^(x+|[-–—]+)$/i.test(x.t));
-const hasBar = line => /\|/.test(line) || /(^|\s)[%&](\s|$)/.test(line);
+// a strum line has x's, or dashes without slash beats ("/ G - - - / C - - -" is a chord line, v1.60.0)
+const isStrum = line => chordOnly(line) && (toks(line).some(x => /^x+$/i.test(x.t)) || (toks(line).some(x => /^[-–—]+$/.test(x.t)) && !toks(line).some(x => /^\/+$/.test(x.t))));
+const hasBar = line => /\|/.test(line) || /(^|\s)[%&/](\s|$)/.test(line);   // "/ G - - - / C" counts too
 const hasInline = line => /\[([^\[\]\s]{1,10})\]/.test(line) && [...line.matchAll(/\[([^\[\]\s]{1,10})\]/g)].some(m => isChordTok(m[1]));
 const isChordPro = text => /^\s*\{\s*(title|t|start_of_[a-z]+|soc|sov|artist|subtitle|st|key)\s*(:[^}]*)?\}/im.test(text);
 
@@ -53,10 +54,11 @@ function strumText(text) { return toks(text).map(x => x.t).join(' '); }
 
 // Put chords from a chord line (by column) into the lyric line as [C] marks.
 function mergeLine(chordLine, lyric) {
-  const cs = toks(chordLine).filter(x => isChordTok(x.t));
+  // other words in the chord line ("(3)", "STOP", "(hold)") go above the words too, as notes [*(3)] (v1.60.0)
+  const cs = toks(chordLine).filter(x => !/^[-–—−.\/]+$/.test(x.t));
   let out = lyric;
   if (out.length < cs[cs.length - 1].i) out = out.padEnd(cs[cs.length - 1].i, ' ');
-  for (let k = cs.length - 1; k >= 0; k--) out = out.slice(0, cs[k].i) + `[${cs[k].t}]` + out.slice(cs[k].i);
+  for (let k = cs.length - 1; k >= 0; k--) out = out.slice(0, cs[k].i) + (isChordTok(cs[k].t) ? `[${cs[k].t}]` : `[*${cs[k].t}]`) + out.slice(cs[k].i);
   return out.replace(/\s+$/, '');
 }
 
@@ -261,7 +263,7 @@ function segments(text) {
 // A line of only chords and bar marks: "[G]  [D]  [Em]  [C]", "| [C#m] | % | x2"
 function chordRow(text) {
   const segs = segments(text);
-  return segs.some(s => s.t === 'chord') && segs.every(s => s.t === 'chord' || !s.s.trim() || s.s.trim().split(/\s+/).every(w => SYMBOL_RE.test(w)));
+  return segs.some(s => s.t === 'chord') && segs.every(s => s.t === 'chord' || !s.s.trim() || s.s.trim().split(/\s+/).every(w => SYMBOL_RE.test(w) || NOTE_RE.test(w)));
 }
 // A chord stuck to a word ("[A]Lights", "a[C#m]way") means chords go above the words.
 const glued = text => GLUED_RE.test(stripColours(text));
@@ -282,7 +284,7 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
       while ((m = re.exec(sg.s))) {
         const w = m[0];
         if (!/\S/.test(w)) { col += w.length; continue; }
-        const st = /^(\|+:?|:?\|+|%+|&+|\/+)$/.test(w) ? 'sym' : /^(x\d+|\d+x)$/i.test(w) ? 'x' : 'text';
+        const st = /^(\|+:?|:?\|+|%+|&+|\/+)$/.test(w) ? 'sym' : /^\(?(x\d+|\d+x|\d+)\)?$/i.test(w) ? 'x' : 'text';
         runs.push({ col, s: w, st, c: sg.c }); col += w.length;
       }
     }
@@ -336,7 +338,7 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
         continue;
       }
       if (lyric.length < cEnd + (cr.length ? 1 : 0)) {
-        const pad = ''.padEnd(cEnd + 1 - lyric.length, lyric.length && /\S$/.test(lyric) ? '-' : ' ');
+        const pad = ''.padEnd(cEnd + 1 - lyric.length, lyric.length && /\S$/.test(lyric) && /^\S/.test(nextText) ? '-' : ' ');   // '-' only inside a word
         lr.push({ col: lyric.length, s: pad, st: 'text', c: null }); lyric += pad;
       }
       cr.push({ col: lyric.length, s: c, st: 'chord', c: sg.c });
