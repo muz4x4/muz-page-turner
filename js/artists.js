@@ -54,6 +54,10 @@ const KNOWN = {
   'rubbleseat': ['Rumbleseat'], 'its still rock nroll to me': ['It’s Still Rock and Roll to Me'],
   'under the milkyway': ['Under the Milky Way'], 'come as you are': ['Come As You Are'],
 };
+// Well-known artists, so "Cold Chisel - Khe Sanh" (artist first) can be spotted and turned round (Muz, v1.62.0).
+const ARTISTS = `ABBA|AC/DC|Adele|Aerosmith|a-ha|Air Supply|Alanis Morissette|Alice Cooper|America|Australian Crawl|Avril Lavigne|Bachman-Turner Overdrive|Bad Company|Barry Manilow|Bee Gees|Ben E. King|Bernard Fanning|Bill Withers|Billy Idol|Billy Joel|Billy Ray Cyrus|Billy Swan|Billy Thorpe|Bob Dylan|Bob Marley|Bob Seger|Bon Jovi|Bobby Darin|Bon Iver|Boney M|Boston|Boz Scaggs|Brooks & Dunn|Bruce Springsteen|Bruno Mars|Bryan Adams|Buddy Holly|Cat Stevens|Chicago|Choirboys|Chuck Berry|Classics IV|Coldplay|Cold Chisel|Creedence Clearwater Revival|Crowded House|Daddy Cool|Daryl Braithwite|Daryl Braithwaite|Dave Dudley|David Bowie|Deep Purple|Def Leppard|Diesel|Dire Straits|Divinyls|Dolly Parton|Doobie Brothers|The Doobie Brothers|Dragon|Duran Duran|Eagles|Ed Sheeran|Eddie Rabbitt|Electric Light Orchestra|ELO|Elton John|Elvis|Elvis Presley|Elvis Costello|Eric Clapton|Eurythmics|Farnham|John Farnham|Fastball|Fleetwood Mac|Foo Fighters|Frank Sinatra|Frankie Valli|Garth Brooks|Genesis|George Harrison|George Michael|Glen Campbell|Goanna|Green Day|Guns N' Roses|Hall & Oates|Hank Williams|Hoodoo Gurus|Hunters & Collectors|Icehouse|INXS|James Blundell|James Reyne|James Taylor|Jet|Jimmy Barnes|Jimmy Buffett|Jimmy Cliff|Jo Jo Zep & The Falcons|Joe Cocker|John Denver|John Legend|John Lennon|John Mellencamp|John Paul Young|John Williamson|Johnny Cash|Johnny O'Keefe|Journey|Juice Newton|Kasey Chambers|Keith Urban|Kenny Loggins|Kenny Rogers|Kings of Leon|Kiss|Led Zeppelin|Leonard Cohen|Linda Ronstadt|Little River Band|Lionel Richie|Lynyrd Skynyrd|Mark Seymour|Marvin Gaye|Meat Loaf|Men at Work|Mental As Anything|Midnight Oil|Mondo Rock|Neil Diamond|Neil Young|Nick Lowe|Nirvana|Noiseworks|Oasis|Olivia Newton-John|Old Crow Medicine Show|Otis Redding|Paul Kelly|Paul McCartney|Paul Simon|Pearl Jam|Pink Floyd|Phil Collins|Powderfinger|Prince|Queen|R.E.M.|Racey|REO Speedwagon|Richard Clapton|Rick Springfield|Roachford|Rob Thomas|Rod Stewart|Roy Orbison|Ross Wilson|Russell Morris|Santana|Semisonic|Shakin' Stevens|Shania Twain|Sheryl Crow|Shocking Blue|Simon & Garfunkel|Skyhooks|Slim Dusty|Steely Dan|Stealers Wheel|Steve Earle|Steve Miller Band|Stevie Wonder|Sting|Stone Temple Pilots|Stray Cats|Sunnyboys|Sunnyboy|Supertramp|Suzi Quatro|Taylor Swift|Ted Mulry Gang|Thin Lizzy|Tina Turner|Toto|Tom Petty|Tom Petty and the Heartbreakers|U2|Unit 4 + 2|Van Halen|Van Morrison|Vanessa Amorosi|Weezer|Willie Nelson|Wings|Yothu Yindi|You Am I|ZZ Top|The Angels|The Animals|The Badloves|The Beach Boys|The Beatles|The Black Crowes|The Black Sorrows|The Blues Brothers|The Cars|The Church|The Clash|The Cranberries|The Easybeats|The Everly Brothers|The Go-Betweens|The Hollies|The Killers|The Kinks|The Living End|The Mamas & the Papas|The Monkees|The Police|The Pretenders|The Proclaimers|The Rolling Stones|The Saints|The Seekers|The Shadows|The Superjesus|The Temptations|The Wallflowers|The Who|The Whitlams|The Zombies|Thirsty Merc|Toni Childs|Uncle Kracker|Kylie Minogue|Men Without Hats|Bachman Turner Overdrive|BTO|Status Quo|Dr Hook|Dr. Hook|Smokie|Chris Norman|Suzi Quatro & Chris Norman|Wheatus|Wham!|Johnny Rivers|Hootie & the Blowfish|Counting Crows|Matchbox Twenty|Third Eye Blind|Gin Blossoms|Tom Jones|Engelbert Humperdinck|Bobby McFerrin|Chris Isaak|Dean Martin|Louis Armstrong|Nat King Cole|Michael Bublé|Daryl Hall & John Oates|Jackson Browne|Gordon Lightfoot|Kris Kristofferson|Merle Haggard|Waylon Jennings|Charlie Daniels Band|Alan Jackson|George Strait|Luke Combs|Chris Stapleton|Lee Kernaghan|Troy Cassar-Daley|Missy Higgins|Ben Lee|Pete Murray|John Butler Trio|The Cat Empire|Spiderbait|Silverchair|Grinspoon|Killing Heidi|Shannon Noll|Guy Sebastian|Delta Goodrem|Jessica Mauboy|Ian Moss|Sherbet|Hush|Mi-Sex|Models|Split Enz|Real Life|Pseudo Echo|1927|Dragon|Moving Pictures|Matt Finish|The Radiators|Rose Tattoo|The Screaming Jets|The Choirboys|Jon English|Dave Warner|Angry Anderson|Rolling Stones|Beatles|CCR`;
+const ARTIST_SET = new Set(ARTISTS.split('|').map(a => normA(a)));
+function normA(t) { return (t || '').toLowerCase().replace(/[’'`.,!?()]/g, '').replace(/&/g, ' and ').replace(/\band\b/g, ' ').replace(/^the /, '').replace(/\s+/g, ' ').trim(); }
 // Bits after the title that are not an artist: a key, capo, "NEW", "chords", version numbers...
 const KEYISH = /^(?:[A-G][#b]?m?(?:\s*capo.*)?|capo.*|no capo|new|chords?|the pints|\d+(?:st|nd|rd|th)?)$/i;
 
@@ -69,6 +73,23 @@ const KNOWN_ARTISTS = () => {
 export const cleanArtist = a => { const t = (a || '').replace(/\s+/g, ' ').trim(); if (!t) return ''; return ALIAS[norm(t)] || KNOWN_ARTISTS().get(norm(t)) || t; };
 // Song-title style for every title: capitals on the main words, small words lower case (Fly Me to the Moon).
 const SMALL = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'but', 'as']);
+// How sure we are that a bit of a name is an artist (2 = well known, 1 = already an artist on 2+ other songs) or a song title.
+function artistScore(p, song) {
+  const n = normA(p); if (!n) return 0;
+  if (ARTIST_SET.has(n) || ALIAS[norm(p)] || Object.values(KNOWN).some(v => v[1] && normA(v[1]) === n)) return 2;
+  // already the artist on 2+ other songs, or the song name of 2+ other songs that have an artist (an earlier swap)
+  const others = state.songs.filter(o => o !== song);
+  return others.filter(o => o.artist && normA(o.artist) === n).length >= 2 || others.filter(o => o.artist && normA(o.name) === n).length >= 2 ? 1 : 0;
+}
+const titleScore = p => KNOWN[norm(p)] ? 2 : 0;
+// True when the first part looks like the artist and the second like the song title.
+function looksSwapped(first, second, song) {
+  if (!first || !second) return 0;
+  const a1 = artistScore(first, song), a2 = artistScore(second, song), t1 = titleScore(first), t2 = titleScore(second);
+  if (t1 || a2 >= a1 && !t2) return 0;
+  if (a1 > a2) return a1 === 2 || t2 ? 2 : 1;
+  return t2 && !a2 ? 2 : 0;
+}
 const titleCase = t => t.split(' ').map((w, i, all) => {
   if (/[A-Z].*[A-Z]/.test(w.slice(1)) && w !== w.toUpperCase()) return w;                 // McDonald, iPod-style words stay
   const l = w.toLowerCase();
@@ -78,10 +99,18 @@ const titleCase = t => t.split(' ').map((w, i, all) => {
 
 // A suggestion for one song: { title, artist, extra, check, why } or null when nothing would change.
 export function suggest(song) {
-  const raw = song.name.replace(/\s+/g, ' ').trim();
-  let parts = raw.split(/\s+[-–—]\s+/), title = parts.shift();
+  // YouTube and chord-site names: "Cold Chisel - Khe Sanh (Official Video)", "Khe Sanh Chords by Cold Chisel"
+  const raw = song.name.replace(/\s*[([][^)\]]*\b(?:official|lyrics?|audio|video|hd|hq|remaster(?:ed)?|visuali[sz]er)\b[^)\]]*[)\]]/gi, '')
+    .replace(/^(.+?)\s+(?:chords?|tabs?|lyrics|ukulele chords)\s+by\s+(.+)$/i, '$1 - $2').replace(/\s+/g, ' ').trim();
+  let parts = raw.split(/\s+[-–—|]\s+/), title = parts.shift();
   let artist = '', extra = [];
   for (const p of parts) { if (!artist && !KEYISH.test(p.trim())) artist = p.trim(); else extra.push(p.trim()); }
+  // Artist and song the wrong way round (Muz, v1.62.0): in the name ("Cold Chisel - Khe Sanh"),
+  // or after an earlier tidy (name "Cold Chisel", artist "Khe Sanh"). Shown as a suggestion only.
+  let swapped = 0;
+  if (song.artist && !artist && (swapped = looksSwapped(title, song.artist, song))) { artist = title; title = song.artist; }
+  else if (song.artist && artist && normA(title) === normA(song.artist)) { title = artist; artist = song.artist; swapped = 2; }
+  else if (artist && (swapped = looksSwapped(title, artist, song))) [title, artist] = [artist, title];
   // "Already Gone chords INTRO E B A A X2", "Dream Lover chords", "Dreams 3", "Jet Airliner - Steve Miller Band E"
   const m = title.match(/^(.*?)\s+chords\b(.*)$/i); if (m) { title = m[1]; if (m[2].trim()) extra.push(m[2].trim()); }
   const v = title.match(/^(.*\D)\s+(\d)$/); if (v && !/^\d+$/.test(v[1])) title = v[1];
@@ -90,11 +119,12 @@ export function suggest(song) {
   const k = KNOWN[norm(title)];
   let check = false;
   if (k) { title = k[0]; if (!artist && k[1]) { artist = k[1]; check = !!k[2]; } }
-  artist = cleanArtist(song.artist || artist);
+  artist = cleanArtist(swapped ? artist : song.artist || artist);
+  if (swapped === 1) check = true;
   const keep = extra.filter(x => !/^(new|chords?|the pints|\d)$/i.test(x));
   if (keep.length && state.songs.some(o => o !== song && suggestTitleOnly(o) === norm(title))) title += ` (${keep.join(', ')})`;   // two versions: keep what tells them apart
   if (title === song.name && artist === (song.artist || '')) return null;
-  return { title, artist, check };
+  return { title, artist, check, swapped: !!swapped };
 }
 const suggestTitleOnly = s => { const t = s.name.split(/\s+[-–—]\s+/)[0].replace(/\s+chords\b.*$/i, '').replace(/^(.*\D)\s+\d$/, '$1'); const k = KNOWN[norm(t)]; return norm(k ? k[0] : t); };
 
@@ -148,6 +178,7 @@ export function editSongName(song, onDone) {
     for (const el of [nameIn, ai.input]) el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) save(); });
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Song name and artist'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
       h('label', { class: 'ar-lab' }, 'Song name'), nameIn,
+      h('button', { class: 'btn small ar-swap', onclick: () => { const n = nameIn.value; nameIn.value = ai.input.value; ai.input.value = n; artist = n; ai.input.dispatchEvent(new Event('input')); } }, '⇄ Swap song and artist'),
       h('label', { class: 'ar-lab' }, 'Artist'), h('p', { class: 'hint' }, 'Start typing: tap an artist you already have so the spelling matches, or add a new one.'),
       ai.el, allRow,
       h('div', { class: 'view-head' }, h('button', { class: 'btn', onclick: () => { close(); manageArtists(onDone); } }, 'Manage artists…'), h('button', { class: 'btn primary', onclick: save }, 'Save')));
@@ -200,7 +231,7 @@ export function artistSearch(where, onChange) {
   const pick = a => { setArtistFilter(where, a); sync(); inp.blur(); onChange(); };
   const draw = () => {
     const t = norm(inp.value), all = allArtists(), none = state.songs.filter(x => !x.artist).length;
-    const hits = all.filter(a => !t || norm(a.name).includes(t)).slice(0, 12);
+    const hits = all.filter(a => !t || norm(a.name).includes(t));   // every artist, scrolls (was the first 12 only, v1.62.0)
     pop.replaceChildren(...[...hits.map(a => h('button', { class: 'ar-row', onmousedown: e => e.preventDefault(), onclick: () => pick(a.name) }, h('b', null, a.name), h('span', { class: 'chip' }, String(a.n)))),
       !t && none ? h('button', { class: 'ar-row', onmousedown: e => e.preventDefault(), onclick: () => pick('\u0000none') }, h('b', null, 'No artist yet'), h('span', { class: 'chip' }, String(none))) : null,
       hits.length ? null : h('div', { class: 'ar-row ar-empty' }, 'No artist matches'),
@@ -224,17 +255,19 @@ export function tidyArtists(onDone) {
       const tick = h('input', { type: 'checkbox', checked: !r.g.check, 'aria-label': 'Apply to ' + r.s.name });
       const t = h('input', { class: 'name-input', value: r.g.title, 'aria-label': 'Title' });
       const a = h('input', { class: 'name-input', value: r.g.artist, 'aria-label': 'Artist', placeholder: 'Artist' });
-      const row = h('label', { class: 'tidy-row' + (r.g.check ? ' check' : '') }, tick,
-        h('span', { class: 'tidy-old' }, r.s.name), h('span', { class: 'tidy-arrow' }, '→'), t, a,
-        r.g.check ? h('span', { class: 'chip tidy-flag' }, 'check artist') : null);
+      const swap = h('button', { class: 'btn small tidy-swap', 'aria-label': 'Swap song and artist', title: 'Swap song and artist',
+        onclick: e => { e.preventDefault(); [t.value, a.value] = [a.value, t.value]; tick.checked = true; upd(); } }, '⇄');
+      const row = h('label', { class: 'tidy-row' + (r.g.check ? ' check' : '') + (r.g.swapped ? ' swapped' : '') }, tick,
+        h('span', { class: 'tidy-old' }, r.s.name + (r.s.artist ? ' · ' + r.s.artist : '')), swap, t, a,
+        r.g.check || r.g.swapped ? h('span', { class: 'chip tidy-flag' }, [r.g.swapped ? '⇄ song and artist swapped' : '', r.g.check ? 'check' + (r.g.swapped ? '' : ' artist') : ''].filter(Boolean).join(' · ')) : null);
       return { r, tick, t, a, row };
     });
     const count = h('b');
-    const upd = () => { count.textContent = `${items.filter(i => i.tick.checked).length} of ${items.length} ticked`; };
+    function upd() { count.textContent = `${items.filter(i => i.tick.checked).length} of ${items.length} ticked`; }
     items.forEach(i => i.tick.addEventListener('change', upd)); upd();
     box.classList.add('tidy-modal');
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Tidy names & artists'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
-      h('p', { class: 'hint' }, 'Suggested titles (artist taken out) and artists. Fix anything by typing. Untick any you don’t want. Rows marked “check artist” have more than one well-known version, so they start unticked. Nothing changes until you tap Apply.'),
+      h('p', { class: 'hint' }, 'Suggested titles (artist taken out) and artists. Fix anything by typing. Untick any you don’t want. ⇄ swaps the song and artist on a row. Rows marked “⇄ song and artist swapped” were the wrong way round. Rows marked “check” start unticked: more than one well-known version, or a less certain swap. Nothing changes until you tap Apply.'),
       h('div', { class: 'tidy-list' }, ...items.map(i => i.row)),
       h('div', { class: 'view-head' }, count,
         h('button', { class: 'btn', onclick: () => { items.forEach(i => { i.tick.checked = true; }); upd(); } }, 'Tick all'),

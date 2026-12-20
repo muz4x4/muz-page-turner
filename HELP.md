@@ -81,12 +81,12 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 15. A–Z: jump down the list
 
 1. Songs show as “Song name - Artist”, always A–Z. Tap a song to play it.
-2. Two search boxes sit above the list: the left finds songs by title or artist; “👤 Artist” lists artists (with song counts) — tap one to show only their songs, ✕ to show everyone. ✕ in any search box clears it.
+2. Two search boxes sit above the list: the left finds songs by title or artist; “👤 Artist” lists every artist (with song counts; scroll for more) — tap one to show only their songs, ✕ to show everyone. ✕ in any search box clears it.
 3. Filter chips: All, YouTube only, Sheets, Sheets + YouTube, Sheets no YouTube, with counts. They work with search and are remembered (Library and the Setlists library separately).
 4. A–Z strip on the right: tap or slide to jump. Dimmed letters have no songs showing.
 5. Each row: video songs show no tag; songs with a sheet show a grey page mark and page count, the key, then “Original” (grey outline: still the original PDF) or “Standard” (amber: the app’s standard sheet), then (amber like “G → A” when transposed) and your notes (banner text or “2 drawings · 1 text”). Then YouTube, Edit Song and ⋯.
-6. Rename: tap the pencil (or ⋯ › Song name and artist). In the Artist box, artists you already have show as you type: tap one so the spelling matches, or “+ New artist”. Changing an artist can change it on all their songs. Manage artists renames or merges an artist everywhere (Undo for 15 s).
-7. “Tidy names…” (right of the Artist box) suggests clean titles and artists for every song, with a tick list you can edit. Nothing changes until Apply; Undo puts it all back.
+6. Rename: tap the pencil (or ⋯ › Song name and artist). In the Artist box, artists you already have show as you type: tap one so the spelling matches, or “+ New artist”. “⇄ Swap song and artist” turns the two boxes round. Changing an artist can change it on all their songs. Manage artists renames or merges an artist everywhere (Undo for 15 s).
+7. “Tidy names…” (right of the Artist box) suggests clean titles and artists for every song, with a tick list you can edit. It also spots songs with the artist and song the wrong way round (“Cold Chisel - Khe Sanh”) and turns them round: those rows say “⇄ song and artist swapped”. The ⇄ button on any row swaps its song and artist by hand. Nothing changes until Apply; Undo puts it all back.
 8. Name column: drag the thin amber bar at the right of the names to make them wider (remembered for portrait and landscape; double tap to reset).
 9. Delete several songs: tap the Select icon (ticked square, left of the search box). The Select bar opens above the list. Tick songs or “Select all shown”, then “Delete selected” and confirm. They are also taken out of any sets. Done finishes.
 10. ⋯ on a song: Play, Edit Song, YouTube link, Change chord text or layout, Make standard sheet / Switch back to the original sheet, Save PDF with my notes, Replace PDF, Delete.
