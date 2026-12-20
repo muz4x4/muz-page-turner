@@ -177,7 +177,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
       try {
         const out = await sheetOut(info, k);
         if (my !== job) return;
-        if (conv && !issues) issues = makeIssues({ notes: conv.notes || [], dropped: info.dropped, text: conv.text });
+        if (conv && !issues) issues = makeIssues({ notes: conv.notes || [], dropped: info.dropped, text: conv.text, cp: info.text });
         if (stdSong && !issues) issues = makeIssues({ text: stdSong.chordpro.text });
         // The sheet itself is made: saving works even if the picture below is slow.
         cur = { info, k, n, opts: { ...opts } };

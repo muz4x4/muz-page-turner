@@ -49,7 +49,11 @@ function bracketChords(text, all) {
   return out + text.slice(last);
 }
 // Bar lines from The Pints "|C#m |% |&  |A B | x2" -> "| [C#m] | % | & | [A] [B] | x2" (evenly spaced).
-function barLine(text) { return toks(text).map(x => isChordTok(x.t) ? `[${x.t}]` : x.t).join(' '); }
+function barLine(text) {
+  // a wide gap between groups ("G Em Am D    G Em Am D") stays a gap (v1.61.3, Muz)
+  const ts = toks(text);
+  return ts.map((x, k) => (k && x.i - (ts[k - 1].i + ts[k - 1].t.length) >= 3 ? '   ' : k ? ' ' : '') + (isChordTok(x.t) ? `[${x.t}]` : x.t)).join('');
+}
 function strumText(text) { return toks(text).map(x => x.t).join(' '); }
 // Accents typed under a strum line, moved to the same letters of the tidied strum text (v1.61.0)
 function alignAccent(raw, acc) {
@@ -192,6 +196,10 @@ function fromChordPro(text, info) {
 
 // ---------- ChordPro -> rows ----------
 const DIR_RE = /\{\s*([a-z_]+)\s*(?::\s*([^}]*))?\}/gi;
+// The words a sheet shows, with their colour tags, for the Check list (v1.61.3)
+export function shownText(cp) {
+  return parseSong(cp).items.map(it => it.type === 'tag' ? it.label + ' ' + (it.rest || '') : it.type === 'line' ? it.text : it.type === 'note' || it.type === 'strum' ? stripColours(it.text) + ' ' + (it.accent ? stripColours(it.accent) : '') : '').join('\n');
+}
 export function parseSong(text) {
   const song = { title: '', artist: '', key: '', capo: '', items: [] };
   for (const raw of text.split('\n')) {
@@ -223,7 +231,12 @@ export function parseSong(text) {
     // "> > .   > >" straight under a strum line belongs to it, letter for letter (v1.61.0)
     const lastIt = song.items[song.items.length - 1];
     if (lastIt && lastIt.type === 'strum' && lastIt.accent == null && ACCENT_RE.test(line)) { lastIt.accent = line; continue; }
-    const sec = !hasInline(line) && sectionLabel(line.trim());
+    let sec = !hasInline(line) && sectionLabel(line.trim());
+    if (!sec && hasColour(line) && !hasInline(stripColours(line))) {
+      // "<blue>[Verse</blue>]": the section name keeps its colour (v1.61.3)
+      const cm = colourMap(line.trim()), s2 = sectionLabel(cm.plain), c = cm.cols.find(Boolean);
+      if (s2) { sec = s2; if (c) sec = { ...s2, label: `<${c}>${s2.label}</${c}>` }; }
+    }
     if (sec && sec.rest.length < 50) { song.items.push({ type: 'tag', label: sec.label, rest: chordOnly(sec.rest) ? barLine(sec.rest) : sec.rest }); continue; }
     // "LEAD AS INTRO   E B A A X2", "chords INTRO  E B A A X2": a few words naming a part, then chords ->
     // a section band with the chords under it (v1.61.1, Muz)
@@ -363,8 +376,10 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
     if (it.type === 'tag') {
       if (rows.length && rows[rows.length - 1].kind !== 'blank') rows.push({ kind: 'blank' });   // a little space before each section
       const r = it.rest ? (glued(it.rest) ? null : runLine(it.rest, 'tagline')) : null;
-      if (r) { r.tag = it.label; rows.push(r); }
-      else { rows.push({ kind: 'tag', tag: it.label, runs: [], w: 0 }); if (it.rest) rows.push(...lyricRows(it.rest)); }
+      // a coloured section name keeps its colour (blue [Verse], v1.61.3)
+      const lm = colourMap(it.label), tagC = lm.cols.find(Boolean) || null;
+      if (r) { r.tag = lm.plain; r.tagC = tagC; rows.push(r); }
+      else { rows.push({ kind: 'tag', tag: lm.plain, tagC, runs: [], w: 0 }); if (it.rest) rows.push(...lyricRows(it.rest)); }
       continue;
     }
     rows.push(...lyricRows(it.text));
@@ -576,7 +591,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
           // grey band right across the column; the word lines up with the left edge of the words and chords
           const bh = fs * 1.35, by = y - fs * 0.15 - bh;
           page.drawRectangle({ x: x0 - 6, y: by, width: colW + 12, height: bh, color: COL.tag });
-          page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: COL.text });
+          page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
           if (r.kind === 'tag') { y -= rh; continue; }
         }
         for (const run of r.runs || []) {

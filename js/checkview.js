@@ -4,12 +4,50 @@
 // brings you back here on the same page.
 import { h } from './ui.js';
 import { openDoc, openBytes, drawPage } from './pdfrender.js';
+import { shownText, stripColours } from './chordpro.js';
+import { parseChord } from './transpose.js';
+
+// Words of a text (no chords, no colour tags) and its coloured words, for comparing original and sheet (v1.61.3)
+const CT_RE = /<(\/?)(red|blue|green|orange|purple|pink)>/gi;
+function wordsOf(t) {
+  const out = [];
+  for (const raw of stripColours(t).replace(/\|/g, ' ').replace(/\{[a-z_]+:?/gi, ' ').replace(/[{}]/g, ' ').replace(/\[\*?([^\]]*)\]/g, ' $1 ').split(/\s+/)) {
+    const w = raw.toLowerCase().replace(/^[^a-z0-9#]+|[^a-z0-9#]+$/g, '');
+    if (!w || /^[|%&x\d\-–.\/>^]+$/i.test(w) || parseChord(raw.replace(/^[(\[]+|[)\],.]+$/g, ''))) continue;
+    out.push(w);
+  }
+  return out;
+}
+function colourWords(t) {
+  const out = []; let cur = null, last = 0, m; CT_RE.lastIndex = 0;
+  const take = part => { if (cur) for (const w of wordsOf(part)) out.push(cur + ':' + w); };
+  while ((m = CT_RE.exec(t))) { take(t.slice(last, m.index)); cur = m[1] ? null : m[2].toLowerCase(); last = m.index + m[0].length; }
+  take(t.slice(last));
+  return out;
+}
+function missing(a, b) {
+  const left = new Map(); for (const w of b) left.set(w, (left.get(w) || 0) + 1);
+  const out = []; for (const w of a) { const n = left.get(w) || 0; if (n) left.set(w, n - 1); else out.push(w); }
+  return out;
+}
 
 const norm = t => (t || '').toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
 
 // issues: [{ kind, tone:'amber'|'blue', text, find (line of words to highlight), side:'both'|'orig'|'std', done }]
-export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages = 0, text = '' }) {
+export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages = 0, text = '', cp = '' }) {
   const out = [];
+  // Every word and every coloured word of the original must be on the sheet (Muz, v1.61.3)
+  if (cp && text) {
+    const shown = shownText(cp);
+    const droppedW = new Set(dropped.flatMap(wordsOf));
+    const lineOf = w => text.split('\n').find(l => wordsOf(l).includes(w)) || '';
+    const lost = missing(wordsOf(text), wordsOf(shown)).filter(w => !droppedW.has(w));
+    const byL = new Map(); for (const w of lost) { const l = lineOf(w); if (!byL.has(l)) byL.set(l, []); byL.get(l).push(w); }
+    for (const [l, ws] of byL) out.push({ kind: 'lost', tone: 'amber', side: 'orig', find: stripColours(l), text: `Not on the standard sheet: “${ws.slice(0, 6).join(' ')}${ws.length > 6 ? '…' : ''}”. Put it back in the text (Edit).` });
+    const lostC = missing(colourWords(text), colourWords(shown));
+    const byC = new Map(); for (const cw of lostC) { const [c, w] = cw.split(':'); const l = lineOf(w); const k = l + '|' + c; if (!byC.has(k)) byC.set(k, { l, c, ws: [] }); byC.get(k).ws.push(w); }
+    for (const { l, c, ws } of byC.values()) out.push({ kind: 'colour', tone: 'amber', side: 'both', find: stripColours(l), text: `Colour lost: “${ws.slice(0, 6).join(' ')}” is ${c} in the original but not on the standard sheet. Edit the text to colour it.` });
+  }
   // Bar lines spread out over the words in the original are drawn close together on the standard sheet.
   const ls = text.split('\n');
   const spread = ls.findIndex((l, i) => /\|/.test(l) && /\S\s{4,}\S/.test(l.trim()) && ls[i + 1] && /[a-z]{3}/i.test(ls[i + 1]) && !/\|/.test(ls[i + 1]));
