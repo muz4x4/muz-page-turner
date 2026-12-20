@@ -303,7 +303,7 @@ const A4 = [595.28, 841.89];
 const M = { x: 42, top: 40, bottom: 36 };
 // Chords: plain black Helvetica Bold, 1.2x the words (Muz, v1.47.1: bigger, black and clear)
 const CH = 1.2;
-const COL = { chord: rgb(0, 0, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.91, 0.91, 0.92) };
+const COL = { chord: rgb(0, 0, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.86, 0.86, 0.88) };
 export const SIZES = { s: 10, m: 12, l: 14 };
 
 function safe(font, s) {
@@ -346,7 +346,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const rows = layoutRows(song, trFor(shift, flats), !!opts.inline, cwid);
   // Widest row over every key, so a key change never changes the font size or the page breaks.
   let maxW = 1;
-  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline, cwid)) maxW = Math.max(maxW, (r.w || 0) + (r.tag ? r.tag.length * 1.05 + 2.5 : 0));
+  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline, cwid)) maxW = Math.max(maxW, r.w || 0);
   const [W, H] = A4;
   const cols = opts.cols === 2 ? 2 : 1, gap = 22;
   const colW = (W - M.x * 2 - gap * (cols - 1)) / cols;
@@ -355,7 +355,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   // Header style (design options for Muz, v1.47.1): 'A' plain, 'B' page pill, 'C' dark band. Title + page number on every page.
   const hdr = extra.hdr || 'A';
   const bandH = 34;
-  const headH = (hdr === 'C' ? bandH + 6 : 22 + 8) + (artist || tk || song.capo ? 18 : 0) + 10;
+  const headH = (hdr === 'C' ? bandH + 6 : 22 + 14) + (artist || tk || song.capo ? 18 : 0) + 10;
   // Later pages: music starts at the same height as on page 1 (Muz, v1.47.1)
   const head2H = headH;
 
@@ -363,7 +363,8 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
     // groups that must stay together: a chord row + its words; a tag + the next group
     const lh = fs * 1.22;
     const big = r => r.runs && r.runs.some(x => x.st === 'chord');
-    const hOf = r => r.kind === 'blank' ? fs * 1.5 : r.kind === 'tag' ? fs * 1.55 : Math.max(r.tag ? fs * 1.55 : 0, big(r) ? fs * 1.42 : lh);
+    // a section name gets its own grey band across the column; its music starts on the next line (Muz, v1.50.0)
+    const hOf = r => r.kind === 'blank' ? fs * 1.5 : r.kind === 'tag' ? fs * 1.6 : r.tag ? fs * 1.6 + (big(r) ? fs * 1.42 : lh) : big(r) ? fs * 1.42 : lh;
     const groups = [];
     for (let i = 0; i < rows.length; i++) {
       const g = [rows[i]];
@@ -438,7 +439,9 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         } else page.drawText(pgTxt, { x: W - M.x - pgW, y: top - 20, size: pgSize, font: pgFont, color: COL.text });
       }
       if (pi === 0) {
-        if (subText) page.drawText(safe(F.h, subText), { x: M.x, y: top - 22 - 8 - 12, size: 12, font: F.h, color: COL.grey });
+        // a line under the title, artist / key / date just under it (Muz, v1.50.0)
+        page.drawLine({ start: { x: M.x, y: top - 30 }, end: { x: W - M.x, y: top - 30 }, thickness: 0.8, color: COL.grey });
+        if (subText) page.drawText(safe(F.h, subText), { x: M.x, y: top - 22 - 8 - 18, size: 12, font: F.h, color: COL.grey });
         top -= headH;
       } else {
         page.drawLine({ start: { x: M.x, y: top - 28 }, end: { x: W - M.x, y: top - 28 }, thickness: 0.8, color: COL.grey });
@@ -453,10 +456,11 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         const base = y - rh + fs * 0.32;
         let x = x0;
         if (r.tag) {
-          const tsz = fs * 0.95, tw = F.hb.widthOfTextAtSize(safe(F.hb, r.tag), tsz);
-          page.drawRectangle({ x: x0, y: base - fs * 0.32, width: tw + 10, height: fs * 1.3, color: COL.tag });
-          page.drawText(safe(F.hb, r.tag), { x: x0 + 5, y: base, size: tsz, font: F.hb, color: COL.text });
-          x = x0 + tw + 10 + cw * 1.2;
+          // grey band right across the column; the word lines up with the left edge of the words and chords
+          const bh = fs * 1.35, by = y - fs * 0.15 - bh;
+          page.drawRectangle({ x: x0 - 6, y: by, width: colW + 12, height: bh, color: COL.tag });
+          page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: COL.text });
+          if (r.kind === 'tag') { y -= rh; continue; }
         }
         for (const run of r.runs || []) {
           const st = run.st;

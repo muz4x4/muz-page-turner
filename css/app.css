@@ -1086,3 +1086,11 @@ body.simple .search-row .sel-icon { display: none !important; }
 @media (max-width: 700px), (max-height: 500px) { .play-bar .view-sw .btn:not(.on) { display: none; } }
 .play-bar .btn svg { width: 18px; height: 18px; flex: none; }
 .play-bar .zones-btn, .play-bar > .btn { gap: 6px; }
+/* Paste window (v1.50.0): text size, page-by-page preview */
+.pc-size { display: flex; align-items: center; gap: 8px; margin-bottom: -4px; }
+.pc-size .lbl { color: var(--muted); font-size: 13px; font-weight: 600; }
+.pc-tsz { min-width: 28px; text-align: center; }
+.pc-pgnav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 8px; }
+.pc-pgnav[hidden] { display: none; }
+.pc-prev canvas[hidden] { display: none; }
+.pc-headbtns { flex-wrap: wrap; justify-content: flex-end; }

@@ -40,13 +40,35 @@ export function pasteChords(onDone, song = null, conv = null) {
       seg('Columns', [[1, '1'], [2, '2']], () => opts.cols, v => { opts.cols = v; }),
       seg('Chords', [[false, 'Above lyrics'], [true, '[Inline]']], () => opts.inline, v => { opts.inline = v; }));
     const fileBtn = h('button', { class: 'btn', onclick: openFile }, 'ChordPro file…');
+    // Text size of the box, remembered on this device (Muz, v1.50.0)
+    const FONT_KEY = 'mpt.pasteFont';
+    let tsz = Math.min(24, Math.max(11, +localStorage.getItem(FONT_KEY) || 15));
+    const tszEl = h('b', { class: 'pc-tsz' });
+    const setT = d => { tsz = Math.min(24, Math.max(11, tsz + d)); localStorage.setItem(FONT_KEY, String(tsz)); ta.style.fontSize = tsz + 'px'; tszEl.textContent = String(tsz); };
+    const sizeRow = h('div', { class: 'pc-size' }, h('span', { class: 'lbl' }, 'Text size'),
+      h('button', { class: 'btn small', 'aria-label': 'Smaller text', onclick: () => setT(-1) }, 'A−'), tszEl,
+      h('button', { class: 'btn small', 'aria-label': 'Bigger text', onclick: () => setT(1) }, 'A+'));
+    setT(0);
+    // The preview shows one page at a time, with buttons to go left and right (Muz, v1.50.0)
+    let pgi = 0, pgs = [];
+    const pgPrev = h('button', { class: 'btn small', onclick: () => showPg(pgi - 1) }, '‹ Page');
+    const pgNext = h('button', { class: 'btn small', onclick: () => showPg(pgi + 1) }, 'Page ›');
+    const pgLbl = h('b', { class: 'pc-pglbl' });
+    const pgNav = h('div', { class: 'pc-pgnav', hidden: true }, pgPrev, pgLbl, pgNext);
+    function showPg(i) {
+      pgi = Math.max(0, Math.min(pgs.length - 1, i));
+      pgs.forEach((c, k) => { c.hidden = k !== pgi; });
+      pgNav.hidden = pgs.length < 2;
+      pgLbl.textContent = `Page ${pgi + 1} of ${pgs.length}`;
+      pgPrev.disabled = pgi <= 0; pgNext.disabled = pgi >= pgs.length - 1;
+    }
     box.append(
-      h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, h('button', { class: 'btn', onclick: close }, 'Cancel'))),
+      h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, h('button', { class: 'btn', onclick: close }, 'Cancel'), addBtn)),
       conv ? h('p', { class: 'hint pc-conv' }, 'Read from the song’s PDF. Check the preview: fix any word or chord in the box, or move a [chord] to the right letter. Your original PDF stays on this device, and you can switch back any time (Library › ⋯).') : '',
       conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), name), h('label', null, h('span', { class: 'lbl' }, 'Artist'), artist)),
-      ta, pills, optRow, h('div', { class: 'pc-prev-wrap' }, prevHead, prev),
+      sizeRow, ta, pills, optRow, h('div', { class: 'pc-prev-wrap' }, prevHead, pgNav, prev),
       h('div', { class: 'pc-foot' }, h('span', { class: 'hint' }, conv ? 'Drawings and text boxes on the original stay with the original.' : 'Saved as a PDF in your Library, offline like every other song. Nothing is fetched from the website.'),
-        h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), addBtn)));
+        ''));
     if (song || conv) { fileBtn.hidden = true; }
     setTimeout(() => (song || conv ? null : ta.focus()), 50);
 
@@ -54,7 +76,7 @@ export function pasteChords(onDone, song = null, conv = null) {
     function later(ms = 450) { clearTimeout(timer); timer = setTimeout(update, ms); }
     async function update() {
       const raw = ta.value;
-      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
+      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; pgNav.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
       const info = toChordPro(raw, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) });
       if (!nameTyped && info.name) name.value = info.name;
       if (!artistTyped && info.artist) artist.value = info.artist;
@@ -74,6 +96,7 @@ export function pasteChords(onDone, song = null, conv = null) {
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
         prev.replaceChildren(...pages);
+        pgs = pages; showPg(pgi);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
         cur = { info, k, n, opts: { ...opts } };
         addBtn.disabled = !name.value.trim() && !info.name;

@@ -211,16 +211,17 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 ## Paste chords
 
 1. For songs that aren’t in The Pints. In Safari open the song on a chord website, select the chords and words, tap Copy. In the app: Library › “+ Paste chords” (iPhone: “+ Add songs” › Paste chords, or Import › Paste chords), tap the big box and Paste.
-2. The app makes a tidy standard sheet: title, artist and key at the top, grey section tags (Intro, Verse 1, Chorus…), big bold black chords above the words, the same on every song. The preview under the box shows exactly what you’ll get.
-3. It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.
-4. Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.
-5. Standard layout: a row of chords at the very top is labelled Intro, and one at the very end Ending. Verses, choruses and other blocks have a clear gap between them, a block is never split between two pages or columns (unless it is longer than a whole page), and chords are bigger than the words, in plain bold black so they are easy to read. Songs made before v1.47.1 get this layout the next time their sheet is redrawn (a key change, or ⋯ › Change chord text or layout).
-6. Options: Text S, M, L or Fit page (as big as fits on one page). Columns 1 or 2 (2 fits long songs on one page). Chords Above lyrics, or [Inline] to keep chords inside the words.
-7. ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.
-8. Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.
-9. Key change: Edit Song › Key. For pasted songs the new chords are written into the sheet itself (nothing is painted over), and the top says e.g. “Key A (transposed from G)”.
-10. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style. “Fit page” makes the text as big as fits on one page (never smaller than a readable size); a long song goes over two pages instead.
-11. Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.
+2. The app makes a tidy standard sheet: the title at the top with a line under it and the artist and key just below, each section name (Intro, Verse 1, Chorus…) in a grey band across the page lined up with the words, and big bold black chords above the words, the same on every song. The preview under the box shows exactly what you’ll get, one page at a time: use ‹ Page and Page › to look through it. It updates as you type and stays on the page you are looking at.
+3. In this window Cancel and Add to Library (or Use standard sheet / Save changes) are at the top. “Text size” A− / A+ makes the words in the box smaller or bigger; the size is remembered on this device.
+4. It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.
+5. Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.
+6. Standard layout: a row of chords at the very top is labelled Intro, and one at the very end Ending. Verses, choruses and other blocks have a clear gap between them, a block is never split between two pages or columns (unless it is longer than a whole page), and chords are bigger than the words, in plain bold black so they are easy to read. Songs made before v1.50.0 get this layout the next time their sheet is redrawn (a key change, or ⋯ › Change chord text or layout).
+7. Options: Text S, M, L or Fit page (as big as fits on one page). Columns 1 or 2 (2 fits long songs on one page). Chords Above lyrics, or [Inline] to keep chords inside the words.
+8. ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.
+9. Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.
+10. Key change: Edit Song › Key. For pasted songs the new chords are written into the sheet itself (nothing is painted over), and the top says e.g. “Key A (transposed from G)”.
+11. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style. “Fit page” makes the text as big as fits on one page (never smaller than a readable size); a long song goes over two pages instead.
+12. Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.
 
 ## Standard sheet for your Pints songs
 
