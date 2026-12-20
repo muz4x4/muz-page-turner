@@ -1065,3 +1065,17 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 .sl-hintrow .btn.sel-icon { width: 40px; min-width: 40px; height: 40px; border-radius: 11px; }
 .btn.sel-icon[hidden] { display: none; }
 body.simple .search-row .sel-icon { display: none !important; }
+/* YouTube Mini (v1.48.0): small video tile in a corner over the sheet music */
+.yt-mini-bar { display: none; }
+.yt-win.yt-mini .ytl-bar, .yt-win.yt-mini .ytl-area, .yt-win.yt-mini .yt-linkb, .yt-win.yt-mini .yt-tip { display: none !important; }
+.yt-win.yt-mini .yt-mini-bar { display: flex; align-items: center; gap: 6px; padding: 6px 30px 6px 6px; flex: none; }
+.yt-win.yt-mini .rs-head { padding: 4px 6px; min-height: 0; }
+.yt-win.yt-mini .rs-title { font-size: 13px; }
+.yt-win.yt-mini .rs-head .btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.yt-win.yt-mini .yt-video { min-height: 60px; }
+.yt-mini-bar .btn { min-height: 38px; padding: 0 8px; font-size: 13px; flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.yt-mini-bar .yt-mplay .yt-play-w { display: none; }
+.yt-mini-bar .yt-mplay .yt-g { width: 20px; height: 20px; }
+.yt-mtime { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted, #aaa); min-width: 38px; text-align: center; }
+.yt-minib .yt-mini-g { font-size: 1.15em; line-height: 1; margin-right: 4px; }
+@media (max-width: 700px), (max-height: 500px) { .yt-win.yt-mini .yt-mtime { display: none; } .yt-win.yt-mini .rs-title { display: none; } }

@@ -46,6 +46,8 @@ function autoButton(onclick) {
 }
 // Where videos open (Muz, v1.42.0): "Start ⚑" = the song's start flag (or 0:00); "⟲ Resume" = where it was left.
 const FROM_KEY = 'mpt.ytFrom';
+const MINI_KEY = 'mpt.ytMini';
+const isMini = () => localStorage.getItem(MINI_KEY) === '1';
 const fromStart = () => localStorage.getItem(FROM_KEY) !== 'resume';
 let fromBtns = [];
 function fromButton(getSong) {
@@ -354,9 +356,16 @@ export function openVideo(song, list) {
     return;
   }
   const linkBtn = h('button', { class: 'btn rs-b yt-linkb', 'aria-label': 'YouTube link for this song', title: 'Change or remove the YouTube link', onclick: () => editLink(cur.song) }, ytIcon(), 'Link');
+  // Mini: a small video tile in a corner, so you can listen and watch while reading the sheet music (Muz, v1.48.0).
+  // YouTube must stay visible to play, so it is a small picture, not sound only.
+  const miniBtn = h('button', { class: 'btn rs-b yt-minib', 'aria-label': 'Make the video small', title: 'Small video in a corner', onclick: () => setMini(!isMini()) });
+  const FULL_GEO = { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } };
+  // default: bottom right, above the Back/Next buttons; wider on a phone
+  const PH = Math.min(innerWidth, innerHeight) < 500;
+  const MINI_GEO = { portrait: PH ? { x: 0.38, y: 0.6, w: 0.6, h: 0.24 } : { x: 0.56, y: 0.62, w: 0.42, h: 0.22 }, landscape: { x: 0.7, y: 0.46, w: 0.28, h: 0.36 } };
   const win = createFloatWin({
-    key: 'youtube', title: song.name, className: 'yt-win', buttons: [linkBtn],
-    defaults: { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } },
+    key: isMini() ? 'youtube-mini' : 'youtube', title: song.name, className: 'yt-win', buttons: [miniBtn, linkBtn],
+    defaults: isMini() ? MINI_GEO : FULL_GEO,
     keepOnClose: true,
     onClose: () => { MK.closeFine(); remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
   });
@@ -404,8 +413,29 @@ export function openVideo(song, list) {
     faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), rateBtns, ads: adsBtn }) });
   LY.area.classList.add('yt-area');
   LY.area.append(adsTip);
-  win.body.append(video, LY.bar, LY.area);
+  const miniPlay = h('button', { class: 'btn primary yt-mplay', 'aria-label': 'Play or pause', onclick: () => playBtn.click() });
+  const miniTime = h('span', { class: 'yt-mtime' }, '0:00');
+  setPlayLabel(miniPlay, false);
+  const miniBar = h('div', { class: 'yt-mini-bar' },
+    h('button', { class: 'btn yt-mb', 'aria-label': 'Back 5 seconds', onclick: jump(-5) }, ...gl('back', '5s')),
+    miniPlay, miniTime,
+    h('button', { class: 'btn yt-mb', 'aria-label': 'Forward 10 seconds', onclick: jump(10) }, ...gl('fwd', '10s', true)));
+  win.body.append(video, LY.bar, LY.area, miniBar);
   win.body.classList.add('yt-body');
+  function showMini() {
+    const m = isMini();
+    win.el.classList.toggle('yt-mini', m);
+    miniBtn.replaceChildren(h('span', { class: 'yt-mini-g', 'aria-hidden': 'true' }, m ? '⤢' : '▭'), m ? 'Big' : 'Mini');
+    miniBtn.setAttribute('aria-label', m ? 'Make the video big again' : 'Make the video small');
+    if (m) MK.closeFine();
+  }
+  function setMini(m) {
+    localStorage.setItem(MINI_KEY, m ? '1' : '0');
+    win.useGeo(m ? 'youtube-mini' : 'youtube', m ? MINI_GEO : FULL_GEO, m ? 200 : 300, m ? 150 : 220);
+    showMini();
+  }
+  if (isMini()) win.useGeo('youtube-mini', MINI_GEO, 200, 150);
+  showMini();
   cur = { win, song, player: null, ready: false, timer: null, list: songs.length > 1 ? songs : [] };
   const idx = () => cur.list.findIndex(x => x.id === cur.song.id);
   function showNav() {
@@ -458,8 +488,10 @@ export function openVideo(song, list) {
     const t = cur.player.getCurrentTime();
     if (Math.abs(t - (cur.lastSaved || 0)) >= 2) { savePos(cur.song.youtube, cur.player); cur.lastSaved = t; }
     timeEl.textContent = fmt(t) + ' / ' + fmt(cur.player.getDuration());
+    miniTime.textContent = fmt(t);
     const st = cur.player.getPlayerState();
     setPlayLabel(playBtn, st === 1 || st === 3);
+    setPlayLabel(miniPlay, st === 1 || st === 3);
   }
   showRate();
 
