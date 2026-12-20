@@ -530,6 +530,10 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .play-vid.pv-closed .pv-tog { left: auto; right: 2px; transform: translateY(-50%); height: 48px; }
 }
 .yt-set { border-color: rgba(245,166,35,.7); color: var(--amber); font-weight: 800; }
+/* Start padlock (Muz, v1.65.0) */
+.btn.yt-set.yt-locked { background: #3a2f17; border: 2px solid var(--amber); color: #ffd27a; }
+.btn.yt-set.yt-unlocked { background: #16301c; border: 2px solid #4cd964; color: #b8f5c4; box-shadow: 0 0 0 3px rgba(76,217,100,.3); }
+.btn.yt-lk-dim { opacity: .35; filter: grayscale(1); }
 .yt-mark { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-radius: 999px; background: rgba(245,166,35,.16); border: 1px solid rgba(245,166,35,.5); font-weight: 700; }
 .yt-mark[hidden] { display: none; }
 .yt-mark-x { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; }
@@ -1271,3 +1275,14 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 .clr-x { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: var(--text); font-size: 14px; line-height: 32px; text-align: center; }
 .clr-x[hidden] { display: none; }
 .pc-names .clr-wrap { flex: 1; width: auto; }
+/* Amber drag bars: bigger invisible finger area, same look (Muz, v1.65.0: "press but hard to detect") */
+.lch-grip { width: 56px; }
+.lch-grip::after, .sl-split::after, .pc-splitter::after, .pv-split::after, .ytl-bar::after { content: ''; position: absolute; }
+.sl-split, .pc-splitter { position: relative; z-index: 3; }
+.sl-split::after, .pc-splitter::after { top: 0; bottom: 0; left: -18px; right: -18px; }
+.pv-split { z-index: 6; }
+.pv-split::after { left: 0; right: 0; top: -16px; bottom: -16px; }
+@media (orientation: landscape) { .pv-split::after { top: 0; bottom: 0; left: -16px; right: -16px; } }
+.ytl-bar { z-index: 6; }
+.ytl-bar::after { left: 0; right: 0; top: -18px; bottom: 0; }
+.lch-grip:active span, .sl-split:active span, .pc-splitter:active span, .pv-split:active span { opacity: 1; box-shadow: 0 0 0 4px rgba(245,166,35,.45); }

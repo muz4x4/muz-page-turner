@@ -269,12 +269,19 @@ const startOf = song => (fromStart() ? (song.ytStart || 0) : (getPos(song.youtub
 function markControls(getP, after) {
   const markLbl = h('span', { class: 'yt-mark-t' });
   // Clear flag lives in the Fine-tune popup (Muz, v1.43.1: the ✕ on the Start panel looked out of place)
+  // Padlock (Muz, v1.65.0): once a song has a start flag, Set start shows "🔒 Locked" and Fine-tune / Clear are greyed.
+  // Tap 🔒 to unlock for 15 s; it locks again after Set start, Fine-tune Save/Cancel, Clear, a song change or the 15 s.
+  let unlocked = false, lockT = null, lockSong = null;
+  const isLocked = () => { const s = getP().song; return !!(s && s.ytStart != null && !unlocked); };
+  const relock = () => { clearTimeout(lockT); lockT = null; if (!unlocked) return; unlocked = false; show(); };
+  const armLock = () => { clearTimeout(lockT); lockT = setTimeout(() => { if (fine) { armLock(); return; } relock(); }, 15000); };
+  const lockedMsg = () => toast('The start is locked. Tap 🔒 Locked first to change it.');
   const clearFlag = async song => {
-    const was = song.ytStart; delete song.ytStart; await saveSong(song); show();
+    const was = song.ytStart; delete song.ytStart; await saveSong(song); relock(); show();
     toast('Start flag cleared: videos open at 0:00', { label: 'Undo', fn: async () => { song.ytStart = was; await saveSong(song); show(); } });
   };
   const fineTxt = h('span', { class: 'yt-fine-t' }, '± Fine-tune popup');
-  const fineBtn = h('button', { class: 'btn yt-fine', 'aria-label': 'Fine-tune the start', onclick: () => fineTune() }, fineTxt);
+  const fineBtn = h('button', { class: 'btn yt-fine', 'aria-label': 'Fine-tune the start', onclick: () => { if (isLocked()) { lockedMsg(); return; } fineTune(); } }, fineTxt);
   let fine = null;
   // A vertical slider, up to 3 s either way. Each move jumps the video to the new start and plays it so you can hear it.
   function fineTune() {
@@ -311,10 +318,11 @@ function markControls(getP, after) {
       h('button', { class: 'btn small ft-step', 'aria-label': 'Earlier by 0.1 second', onclick: () => setOff(off - 0.1, true) }, '▼ −0.1'),
       h('button', { class: 'btn ft-test', onclick: test }, '▶ Test'),
       h('button', { class: 'btn primary', onclick: async () => {
-        song.ytStart = t(); await saveSong(song); close(); show(); toast(`Start set at ${fmtT(song.ytStart)} for ${song.name}`);
+        const was = song.ytStart; song.ytStart = t(); await saveSong(song); close(); relock(); show();
+        toast(`Start set at ${fmtT(song.ytStart)} for ${song.name} (locked)`, { label: 'Undo', ms: 20000, fn: async () => { song.ytStart = was; await saveSong(song); show(); } });
       } }, 'Save'),
       h('button', { class: 'btn', onclick: () => close() }, 'Cancel'));
-    const close = () => { box.remove(); fine = null; fineBtn.classList.remove('on'); fineTxt.textContent = '± Fine-tune popup'; };
+    const close = () => { box.remove(); fine = null; fineBtn.classList.remove('on'); fineTxt.textContent = '± Fine-tune popup'; relock(); };
     fine = { close, song };
     fineBtn.classList.add('on'); fineTxt.textContent = '✕ Close popup';
     document.body.append(box); draw();
@@ -323,11 +331,13 @@ function markControls(getP, after) {
   const go = t => { const P = getP(); if (!P.ready) return; P.player.seekTo(Math.max(0, t), true); setPos(P.song.youtube, t); after(); };
   const startBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the marked start', onclick: () => go(getP().song.ytStart || 0) }, ...gl('start', 'Start'), glyph('flag'));
   // Clear flag sits in the Start panel under Set start, Fine-tune to the right, only while a flag is set (Muz, v1.46.0; swapped v1.47.1)
-  const clearBtn = h('button', { class: 'btn yt-back yt-clear', 'aria-label': 'Clear the start flag', onclick: () => { const P = getP(); if (P.song && P.song.ytStart != null) { closeFine(); clearFlag(P.song); } } }, glyph('flagoff'), markLbl);
+  const clearBtn = h('button', { class: 'btn yt-back yt-clear', 'aria-label': 'Clear the start flag', onclick: () => { const P = getP(); if (isLocked()) { lockedMsg(); return; } if (P.song && P.song.ytStart != null) { closeFine(); clearFlag(P.song); } } }, glyph('flagoff'), markLbl);
   // Amber outline, crossed-out flag + start time, no word (Muz, v1.47.1)
   // The start time shows on Clear ⚑, not on Fine-tune (Muz, v1.47.1)
   const zeroBtn = h('button', { class: 'btn yt-back', 'aria-label': 'Back to the very beginning', onclick: () => go(0) }, ...gl('zero', '0:00'));
+  const setLbl = h('span', null, 'Set start'), setFlag = glyph('flag');
   const setBtn = h('button', { class: 'btn yt-back yt-set', onclick: async () => {
+    if (isLocked()) { unlocked = true; armLock(); show(); toast('Unlocked for 15 s: tap Set start, Fine-tune or Clear. It locks again after.'); return; }
     const P = getP(); if (!P.ready) return;
     const now = Math.max(0, Math.round(P.player.getCurrentTime() * 10) / 10);
     // At 0:00 a start flag means nothing: offer to turn the flag off instead (Muz, v1.44.0)
@@ -337,14 +347,21 @@ function markControls(getP, after) {
       if (await confirmBox('Reset the start to 0:00?', `The video is at the very beginning. This turns off the start flag for “${song.name}” (it was ${fmtT(song.ytStart)}), so the video plays from 0:00 and the flag buttons hide.`, 'Reset to 0:00', true)) clearFlag(song);
       return;
     }
-    P.song.ytStart = now; await saveSong(P.song); show();
-    toast(`Start set at ${fmtT(P.song.ytStart)} for ${P.song.name}. Tap “± Fine-tune” to nudge it.`);
-  } }, h('span', null, 'Set start'), glyph('flag'));
+    const song = P.song, was = song.ytStart;
+    song.ytStart = now; await saveSong(song); relock(); show();
+    toast(`Start set at ${fmtT(song.ytStart)} for ${song.name} (locked)`, { label: 'Undo', ms: 20000, fn: async () => { if (was == null) delete song.ytStart; else song.ytStart = was; await saveSong(song); show(); } });
+  } }, setLbl, setFlag);
   function show() {
     const { song } = getP();
     const has = song && song.ytStart != null;
     // No start flag yet: only "Set start ⚑" (and 0:00) show; the flag buttons appear once one is set (Muz, v1.42.1)
     fineBtn.hidden = startBtn.hidden = clearBtn.hidden = !has;
+    if (song !== lockSong) { lockSong = song; if (unlocked) { unlocked = false; clearTimeout(lockT); } }
+    const lk = has && !unlocked, open = has && unlocked;
+    setBtn.classList.toggle('yt-locked', lk); setBtn.classList.toggle('yt-unlocked', open);
+    setLbl.textContent = lk ? '🔒 Locked' : open ? '🔓 Set start' : 'Set start'; setFlag.style.display = lk ? 'none' : '';
+    setBtn.setAttribute('aria-label', lk ? 'Start locked: tap to unlock' : 'Set the start here');
+    fineBtn.classList.toggle('yt-lk-dim', lk); clearBtn.classList.toggle('yt-lk-dim', lk);
     if (has) markLbl.textContent = fmtT(song.ytStart);
     if (fine && fine.song !== song) fine.close();
     if (mk.onShow) mk.onShow();
