@@ -1079,3 +1079,8 @@ body.simple .search-row .sel-icon { display: none !important; }
 .yt-mtime { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted, #aaa); min-width: 38px; text-align: center; }
 .yt-minib .yt-mini-g { font-size: 1.15em; line-height: 1; margin-right: 4px; }
 @media (max-width: 700px), (max-height: 500px) { .yt-win.yt-mini .yt-mtime { display: none; } .yt-win.yt-mini .rs-title { display: none; } }
+/* Landscape page view switch in Play (v1.49.0) */
+.play-bar .view-sw { display: flex; gap: 4px; flex: none; }
+.play-bar .view-sw[hidden] { display: none; }
+.play-bar .view-sw .btn.on { background: var(--amber); color: #1a1a1a; border-color: var(--amber); }
+@media (max-width: 700px), (max-height: 500px) { .play-bar .view-sw .btn:not(.on) { display: none; } }

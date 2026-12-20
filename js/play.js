@@ -47,7 +47,14 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = '
   } }, 'Buttons');
   root.classList.toggle('no-btns', localStorage.getItem('mpt.hideButtons') === '1');
   P.ytBtn = h('button', { class: 'btn', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, 'YouTube');
-  bar.append(exitBtn, P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.ytBtn, zonesBtn, btnsBtn);
+  // Landscape page view (Muz, v1.49.0): Half page (top then bottom), Whole page, or 2 pages side by side.
+  // Tapping the lit one moves on to the next choice (on a phone only the lit one shows).
+  P.viewSw = h('div', { class: 'view-sw', role: 'group', 'aria-label': 'Landscape page view' },
+    ...VIEWS.map(([v, label]) => h('button', { class: 'btn', 'data-v': v, onclick: () => {
+      const cur = landView();
+      setLandView(v === cur ? VIEWS[(VIEWS.findIndex(x => x[0] === cur) + 1) % VIEWS.length][0] : v);
+    } }, label)));
+  bar.append(exitBtn, P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, zonesBtn, btnsBtn);
 
   // ----- on-screen buttons -----
   const backBtn = h('button', { class: 'play-btn back', 'aria-label': 'Back' }, 'Back', h('small', null, 'Left pedal'));
@@ -103,7 +110,7 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = '
     P.lastSize = size;
     dbg(`resize ${size}`);
     if (asVid(P.songs[P.si])) return;
-    if (P.canvas) place(P.canvas, layout(P.songs[P.si], P.pi), false);
+    if (P.canvas) placeAll(false);
     clearTimeout(P.resizeTimer);
     P.resizeTimer = setTimeout(() => {
       if (!P || asVid(P.songs[P.si])) return;
@@ -138,7 +145,7 @@ function exit() {
   leaveVideo();
   if (P.lock) P.lock.release().catch(() => {});
   P.root.remove();
-  if (P.canvas) releaseIfUncached(P.canvas);
+  for (const c of P.canvases || []) releaseIfUncached(c);
   P = null;
   setPedalHandler(null);
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -161,11 +168,43 @@ async function wakeLock() {
 }
 
 // Layout for one page: display size, offset, and the scroll stops ("halves").
-function layout(song, pi) {
+const VIEWS = [['half', 'Half page'], ['whole', 'Whole page'], ['two', '2 pages']];
+const VIEW_KEY = 'mpt.landView';
+const landView = () => { const v = localStorage.getItem(VIEW_KEY); return VIEWS.some(x => x[0] === v) ? v : 'half'; };
+function setLandView(v) {
+  localStorage.setItem(VIEW_KEY, v);
+  if (!P) return;
+  P.hi = 0; P.canvasKey = null;
+  show(false);
+  flash(VIEWS.find(x => x[0] === v)[1]);
+}
+const isLand = () => { const r = P.stage.getBoundingClientRect(); return r.width > r.height * 1.05; };
+const twoUp = () => isLand() && landView() === 'two';
+const GAP = 16;
+// The page shown on the right in 2-page view: the next page, or the first page of the next song with sheet music.
+function rightSlot() {
+  const s = P.songs[P.si];
+  if (P.pi + 1 < s.pageCount) return [s, P.pi + 1];
+  const n = P.songs[P.si + 1];
+  return n && !asVid(n) && n.pageCount ? [n, 0] : null;
+}
+function layout(song, pi, slot = 0) {
   const r = P.stage.getBoundingClientRect();
   const sw = r.width, sh = r.height;
   const { w: pw, h: ph } = composedSize(song, pi);
   const landscape = sw > sh * 1.05;
+  const view = landscape ? landView() : 'half';
+  if (view === 'two') {
+    const slotW = (sw - GAP) / 2, scale = Math.min(slotW / pw, sh / ph);
+    const dw = pw * scale, dh = ph * scale;
+    // the left page sits against the middle gap, the right page too
+    const left = slot === 0 ? slotW - dw : slotW + GAP;
+    return { sw, sh, dw, dh, left, top: Math.max(0, (sh - dh) / 2), stops: [0], landscape };
+  }
+  if (view === 'whole') {
+    const scale = Math.min(sw / pw, sh / ph), dw = pw * scale, dh = ph * scale;
+    return { sw, sh, dw, dh, left: (sw - dw) / 2, top: Math.max(0, (sh - dh) / 2), stops: [0], landscape };
+  }
   let scale = landscape ? sw / pw : Math.min(sw / pw, sh / ph);
   const dw = pw * scale, dh = ph * scale;
   const left = (sw - dw) / 2;
@@ -259,36 +298,43 @@ async function show(animate) {
     return;
   }
   leaveVideo();
-  if (P.canvas) P.canvas.hidden = false;
+  for (const c of P.canvases || []) c.hidden = false;
   const L = layout(song, P.pi);
   if (P.hi > L.stops.length - 1) P.hi = L.stops.length - 1;
+  const slots = [[song, P.pi]];
+  const r2 = twoUp() ? rightSlot() : null;
+  if (r2) slots.push(r2);
+  P.slots = slots;
   updateBar(L);
-  const key = `${song.id}:${P.pi}`;
+  const key = slots.map(([s, i]) => `${s.id}:${i}`).join('|');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (P.canvasKey === key && P.canvas && Math.abs(parseFloat(P.canvas.style.width) - L.dw) < 1) {
-    place(P.canvas, L, animate);
+    placeAll(animate);
   } else {
     const my = ++P.token;
     const slow = setTimeout(() => { if (P && P.token === my) P.loading.hidden = false; }, 200);
-    let canvas;
+    let canvases;
     dbg(`render p${P.pi + 1} ${Math.round(L.dw * dpr)}px`);
-    try { canvas = await renderPage(song, P.pi, L.dw * dpr); }
+    try { canvases = await Promise.all(slots.map(([s, i], k) => renderPage(s, i, layout(s, i, k).dw * dpr))); }
     catch (e) { clearTimeout(slow); if (P) { P.loading.hidden = false; P.loading.textContent = 'Could not show this page: ' + e.message; } return; }
     clearTimeout(slow);
     if (!P || P.token !== my) return;
     P.loading.hidden = true;
     P.loading.textContent = 'Loading…';
-    if (P.canvas && P.canvas !== canvas) { const old = P.canvas; old.remove(); releaseIfUncached(old); }
-    dbg(`shown ${canvas.width}x${canvas.height} · cache ${cacheInfo().pages} pages ${cacheInfo().mb} MB`);
-    canvas.classList.remove('anim');
-    P.stage.insertBefore(canvas, P.stage.firstChild);
-    P.canvas = canvas; P.canvasKey = key;
-    place(canvas, L, false);
+    for (const old of P.canvases || []) if (!canvases.includes(old)) { old.remove(); releaseIfUncached(old); }
+    dbg(`shown ${canvases[0].width}x${canvases[0].height} · cache ${cacheInfo().pages} pages ${cacheInfo().mb} MB`);
+    for (const c of canvases.slice().reverse()) { c.classList.remove('anim'); P.stage.insertBefore(c, P.stage.firstChild); }
+    P.canvases = canvases; P.canvas = canvases[0]; P.canvasKey = key;
+    placeAll(false);
   }
   prefetch(dpr);
 }
+function placeAll(animate) {
+  (P.canvases || []).forEach((c, k) => { const sl = P.slots[k]; if (sl) place(c, layout(sl[0], sl[1], k), animate && k === 0); });
+}
 
 function place(canvas, L, animate) {
+  canvas.classList.toggle('pg-right', L.left > L.sw / 2 - 1 && landView() === 'two');
   canvas.style.width = L.dw + 'px';
   canvas.style.height = L.dh + 'px';
   canvas.style.left = L.left + 'px';
@@ -305,6 +351,7 @@ function prefetch(dpr) {
   else if (P.si + 1 < P.songs.length && !asVid(P.songs[P.si + 1])) targets.push([P.songs[P.si + 1], 0]);
   if (P.pi > 0) targets.push([s, P.pi - 1]);
   if (P.pi + 2 < s.pageCount) targets.push([s, P.pi + 2]);
+  if (twoUp()) { const n = P.songs[P.si + 1]; if (n && !asVid(n) && P.pi + 2 >= s.pageCount) { if (P.pi + 1 < s.pageCount) targets.push([n, 0]); else if (n.pageCount > 1) targets.push([n, 1]); } }
   setTimeout(() => {
     for (const [song, pi] of targets) {
       if (!P) return;
@@ -319,7 +366,11 @@ function updateBar(L) {
   P.titleEl.textContent = fullName(song);
   P.ytBtn.hidden = !song.youtube;
   const nStops = L ? L.stops.length : 1;
-  let pg = L ? `p${P.pi + 1}/${song.pageCount}` : 'YouTube';
+  const sameRight = P.slots && P.slots[1] && P.slots[1][0] === song;
+  let pg = L ? (sameRight ? `p${P.pi + 1}–${P.pi + 2}/${song.pageCount}` : `p${P.pi + 1}/${song.pageCount}`) : 'YouTube';
+  P.viewSw.hidden = !L || !L.landscape;
+  const lv = landView();
+  P.viewSw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === lv));
   if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;
   P.ytBtn.hidden = !song.youtube || asVid(song);

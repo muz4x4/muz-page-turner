@@ -53,11 +53,11 @@ export const HELP = [
     'Play works the same in both. The choice is remembered on each device, so you can hand a bandmate an iPad set to Simple. There is no code: anyone can tap Full.',
   ] },
   { title: 'Add songs', items: [
-    'The add buttons are in the order you use them most: YouTube first, then The Pints, then PDFs from Files, then Paste chords (same order in the Library, the iPhone “+ Add songs” tiles and the Import tab). In the Library they read “+ From YouTube”, “+ From The Pints”, “+ PDFs from Files” and “+ Paste chords” so they fit on one line.',
+    'The add buttons are in the order you use them most: YouTube first, then The Pints, then Paste chords, then PDFs from Files (same order in the Library, the iPhone “+ Add songs” tiles and the Import tab). In the Library they read “+ From YouTube”, “+ From The Pints”, “+ PDFs from Files” and “+ Paste chords” so they fit on one line.',
     'From YouTube (practice songs with no chord sheet): Library › “+ From YouTube”. See “Practice songs from YouTube” below.',
     'From The Pints: Import › Connect Google Drive (once), search by song name, tap “Convert and add”. The Pints is only ever read, never changed.',
-    'From Files: Library › “+ PDFs from Files” (or Import › “+ Add PDFs from Files”), then pick one or more PDFs.',
     'Paste chords: copy a song from a chord website and paste it in. See “Paste chords” below.',
+    'From Files: Library › “+ PDFs from Files” (or Import › “+ Add PDFs from Files”), then pick one or more PDFs.',
     'To swap a song’s PDF but keep its notes and setlists: Library › ⋯ › Replace PDF.',
   ] },
   { title: 'Library', items: [
@@ -92,7 +92,7 @@ export const HELP = [
   { title: 'Play', items: [
     'Pedal: right = next, left = back. At the end of a song, next goes to the next song.',
     'No pedal? Tap the right two-thirds of the screen (or swipe left) for next, the left third (or swipe right) for back, or use the Back / Next buttons.',
-    'Portrait shows the whole page. Landscape shows the top half, then the bottom half, then the next page.',
+    'Portrait shows the whole page. In landscape pick how pages show with the switch in the top bar: “Half page” shows the top half, then the bottom half, then the next page (biggest music); “Whole page” fits one whole page on the screen; “2 pages” shows two pages side by side (the pedal still moves one page, and on a song’s last page the next song’s first page shows on the right). Your choice is remembered on this device. On iPhone only the chosen one shows: tap it to move to the next choice.',
     'Blue bars on the screen edges show there is more of this song that way: right = more ahead, left = more behind. On the last page an amber “NEXT SONG” tag shows what comes next (grey “END OF SET” on the last song). The bar flashes when the page turns.',
     'Tap the song title to jump to another song in the set. On sheet music, “Tap zones” briefly shows where to tap the page (left side back, right side forward), and “Buttons” hides or shows the Back / Next buttons over the music. Both are hidden while a YouTube song plays.',
     'Exit is the big button at the top left.',

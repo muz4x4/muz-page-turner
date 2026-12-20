@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.48.0';
+export const APP_VERSION = '1.49.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
@@ -260,8 +260,8 @@ function renderLibrary() {
     h('div', { class: 'view-head lib-actions' },
       h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ From YouTube'),
       h('button', { class: 'btn outline', onclick: () => go('import') }, '+ From The Pints'),
-      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
       h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
+      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
     selBar,
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
@@ -391,8 +391,8 @@ function addMenu() {
       h('div', { class: 'set-grid add-grid' },
         tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
         tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),
-        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles),
-        tile('Paste chords', 'Copy a song from a chord website, paste it here. Also opens ChordPro files.', () => pasteChords(() => render()))));
+        tile('Paste chords', 'Copy a song from a chord website, paste it here. Also opens ChordPro files.', () => pasteChords(() => render())),
+        tile('PDFs from Files', 'PDFs saved on this device', importFromFiles)));
   });
 }
 
@@ -635,13 +635,13 @@ function renderImport() {
     if (pintsResults) fillResults(); else run();
   }
   v.append(h('div', { class: 'card' },
-    h('h2', null, 'From this iPad (Files app)'),
-    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
-  v.append(h('div', { class: 'card' },
     h('h2', null, 'Paste chords (chord websites, ChordPro files)'),
     h('p', null, 'Copy a song from a chord website in Safari and paste it in. The app makes a tidy standard sheet: same font and chord colour on every song. A key change rewrites the chords on the sheet. Also opens ChordPro (.cho / .pro) files.'),
     h('div', null, h('button', { class: 'btn primary', onclick: () => pasteChords(() => toast('Find it in the Library')) }, '+ Paste chords'))));
+  v.append(h('div', { class: 'card' },
+    h('h2', null, 'From this iPad (Files app)'),
+    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
+    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
   main.replaceChildren(v);
 }
 
