@@ -200,6 +200,24 @@ const DIR_RE = /\{\s*([a-z_]+)\s*(?::\s*([^}]*))?\}/gi;
 export function shownText(cp) {
   return parseSong(cp).items.map(it => it.type === 'tag' ? it.label + ' ' + (it.rest || '') : it.type === 'line' ? it.text : it.type === 'note' || it.type === 'strum' ? stripColours(it.text) + ' ' + (it.accent ? stripColours(it.accent) : '') : '').join('\n');
 }
+const fuzzyTitle = t => (t || '').toLowerCase().replace(/'s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' ');
+const PART_W = /^(intro|verse|chorus|pre-?chorus|bridge|outro|solo|lead|riff|instrumental|interlude|break|tag|coda|ending|end|refrain|hook|repeat)$/i;
+// A direction line: short, in capitals or starting with Repeat, first word a part name; chords at the end stay chords.
+function direction(t) {
+  if (!t || t.length > 40) return null;
+  const ts = toks(t); if (!ts.length) return null;
+  const w0 = ts[0].t.replace(/^[\[(]|[:\])]+$/g, '');
+  if (!PART_W.test(w0)) return null;
+  const caps = !/[a-z]/.test(t);
+  if (!caps && !/^repeat$/i.test(w0)) return null;
+  // where the chords start (if any): the rest from there must be chords only
+  let k = ts.findIndex((x, i) => i > 0 && isChordTok(x.t) && chordOnly(t.slice(x.i)));
+  const words = (k < 0 ? ts : ts.slice(0, k)).map(x => x.t).join(' ').replace(/^\[|\]$|:$/g, '');
+  if (k < 0 && ts.length > 5) return null;
+  const roman = w => /^(I|II|III|IV|V|VI)$/.test(w) ? w : w.toLowerCase();
+  const lw = words.split(' ').map(roman).join(' ');
+  return { label: lw.charAt(0).toUpperCase() + lw.slice(1), rest: k < 0 ? '' : barLine(t.slice(ts[k].i)) };
+}
 export function parseSong(text) {
   const song = { title: '', artist: '', key: '', capo: '', items: [] };
   for (const raw of text.split('\n')) {
@@ -231,6 +249,11 @@ export function parseSong(text) {
     // "> > .   > >" straight under a strum line belongs to it, letter for letter (v1.61.0)
     const lastIt = song.items[song.items.length - 1];
     if (lastIt && lastIt.type === 'strum' && lastIt.accent == null && ACCENT_RE.test(line)) { lastIt.accent = line; continue; }
+    // a leftover title line at the top ("Hurts so Good" under the sheet's own title) is not drawn twice (v1.61.3)
+    if (song.title && !song.items.some(x => x.type !== 'blank') && fuzzyTitle(stripColours(line)) === fuzzyTitle(song.title)) continue;
+    // directions in capitals or starting with Repeat: "VERSE II", "INTRO TO END", "Repeat Intro G X2" -> a band (Muz, v1.61.3)
+    const dir = !hasInline(line) && direction(stripColours(line).trim());
+    if (dir) { song.items.push({ type: 'tag', label: dir.label, rest: dir.rest }); continue; }
     let sec = !hasInline(line) && sectionLabel(line.trim());
     if (!sec && hasColour(line) && !hasInline(stripColours(line))) {
       // "<blue>[Verse</blue>]": the section name keeps its colour (v1.61.3)

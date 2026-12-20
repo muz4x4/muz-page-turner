@@ -428,7 +428,8 @@ export async function pdfToChordText(song, notes = null) {
       if (/^\s*page \d+( of \d+)?\s*$/i.test(L.s)) continue;
       // the title line at the top of a page ("Khe Sanh – Cold Chisel"): the app has its own, but
       // anything after it on the same line is kept ("April Sun in Cuba     intro Asus4 A x4")
-      const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      // "Hurts so Good" on a sheet called "Hurt So Good" is still the title (v1.61.3): plural s and 's ignored
+      const norm = t => t.toLowerCase().replace(/'s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' ');
       if (i === 0 && song.name && norm(L.s).includes(norm(song.name))) {
         const rest = titleRest(L.s, song);
         if (rest) out.push(rest);
