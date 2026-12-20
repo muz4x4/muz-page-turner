@@ -225,6 +225,22 @@ export function parseSong(text) {
     if (lastIt && lastIt.type === 'strum' && lastIt.accent == null && ACCENT_RE.test(line)) { lastIt.accent = line; continue; }
     const sec = !hasInline(line) && sectionLabel(line.trim());
     if (sec && sec.rest.length < 50) { song.items.push({ type: 'tag', label: sec.label, rest: chordOnly(sec.rest) ? barLine(sec.rest) : sec.rest }); continue; }
+    // "LEAD AS INTRO   E B A A X2", "chords INTRO  E B A A X2": a few words naming a part, then chords ->
+    // a section band with the chords under it (v1.61.1, Muz)
+    if (!/\[/.test(line) && !hasColour(line)) {
+      const ts = toks(line);
+      for (let k = Math.min(4, ts.length - 1); k >= 1; k--) {
+        const pre = ts.slice(0, k).map(x => x.t), rest = line.slice(ts[k].i);
+        if (pre.some(isChordTok) || !pre.every(w => /^[a-z][a-z'.:-]*$/i.test(w))) continue;
+        if (!/^(intro|verse|chorus|bridge|outro|solo|lead|riff|instrumental|ending|end|chords?|interlude|break|tag|coda)\d*$/i.test(pre[pre.length - 1].replace(/:$/, ''))) continue;
+        if (toks(rest).filter(x => isChordTok(x.t)).length >= 2 && chordOnly(rest)) {
+          const lbl = pre.join(' ').replace(/:$/, '').toLowerCase();
+          song.items.push({ type: 'tag', label: lbl.charAt(0).toUpperCase() + lbl.slice(1), rest: barLine(rest.trim()) });
+          line = null; break;
+        }
+      }
+      if (line == null) continue;
+    }
     // chords saved as plain text ("A C D E (x16)", "/ G - - - / C - - -") are drawn as chords (v1.60.1)
     if (!/\[/.test(line) && !hasColour(line) && chordOnly(line)) {
       if (isStrum(line)) song.items.push({ type: 'strum', text: strumText(line) });

@@ -74,7 +74,8 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = '
   P.prevInd = h('div', { class: 'pg-ind left', 'aria-hidden': 'true' }, h('span', null, '‹'));
   P.nextInd = h('div', { class: 'pg-ind right', 'aria-hidden': 'true' }, h('span', null, '›'));
   P.songTag = h('div', { class: 'song-tag', 'aria-hidden': 'true' });
-  stage.append(P.loading, P.prevInd, P.nextInd, P.songTag, backBtn, nextBtn, P.toastEl);
+  // the long blue edge bars are gone: the big ‹ › buttons are the only page marks (v1.61.1, Muz)
+  stage.append(P.loading, P.songTag, backBtn, nextBtn, P.toastEl);
 
   // ----- touch: tap zones + swipe -----
   let down = null;

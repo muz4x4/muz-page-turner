@@ -290,8 +290,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .play-btn { position: absolute; bottom: calc(12px + var(--sab)); min-width: 96px; min-height: 56px; border-radius: 14px; border: 0; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
 .play.no-btns .play-btn { display: none; }
 .play-btn small { font-weight: 500; font-size: 11px; }
-.play-btn.back { left: calc(32px + var(--sal)); } /* clear of the blue pages-ahead bar */
-.play-btn.next { right: calc(32px + var(--sar)); }
+.play-btn.back { left: calc(8px + var(--sal)); }
+.play-btn.next { right: calc(8px + var(--sar)); }
 .play-debug { position: absolute; left: 8px; top: 8px; z-index: 5; background: rgba(0,0,0,.8); color: #7CFC9A; font: 12px/1.35 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 8px; white-space: pre; pointer-events: none; }
 .play-toast { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); background: rgba(0,0,0,.88); color: #fff; font-weight: 700; font-size: 20px; padding: 12px 20px; border-radius: 12px; pointer-events: none; white-space: nowrap; }
 .play-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; }
