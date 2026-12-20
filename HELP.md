@@ -27,12 +27,13 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Install and open
 
-1. Pictures in this Help show the real screens. Pink numbered boxes mark the buttons, and the list under each picture says what each number does.
-2. Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.
-3. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.
-4. Once installed it works with no internet. Songs, notes and setlists live on this iPad.
-5. iPhone: install the same way. The top bar is compact there: the Update button shows just the version (for example “v1.29.0”) and Run Sheet shows as an icon. In the Library each song is one compact row: the name and its details on the left, YouTube, Edit Song and ⋯ on the right. Rename is in the ⋯ menu. “+ Add songs” opens big tiles for YouTube, The Pints, Files and Paste chords. Filter chips sit in one row; swipe it sideways. In Setlists song names wrap onto two lines and set tiles go 3 to a row. In Play for YouTube songs, ⏮ Prev, Play and Next ⏭ share one row. Turned sideways, the top bar and tab bar get slimmer and the page scrolls. The iPad layout is unchanged. In Play the bar shows Exit, the song and Buttons (Tap zones is hidden), and the YouTube controls are smaller so more of the song list shows; drag the amber bar to give the list more room. Each device keeps its own songs.
-6. Copy everything from iPad to iPhone: on the iPad, Settings › “Save backup file to this iPad”, AirDrop the file to the iPhone, then in the iPhone’s Home Screen app Settings › “Restore from backup file”. Or back up to Drive on the iPad and use “Restore from my Drive” on the iPhone. Restore replaces everything on the iPhone.
+1. Buttons work the same in every window: “Close” (grey) when you only looked or picked; “Cancel” (grey) with the main button (amber, e.g. Save or Send) together at the top right when you are changing something; “Done” (amber) where changes save as you go, like Edit Song; “✕ Exit” leaves Play.
+2. Pictures in this Help show the real screens. Pink numbered boxes mark the buttons, and the list under each picture says what each number does.
+3. Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.
+4. Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.
+5. Once installed it works with no internet. Songs, notes and setlists live on this iPad.
+6. iPhone: install the same way. The top bar is compact there: the Update button shows just the version (for example “v1.29.0”) and Run Sheet shows as an icon. In the Library each song is one compact row: the name and its details on the left, YouTube, Edit Song and ⋯ on the right. Rename is in the ⋯ menu. “+ Add songs” opens big tiles for YouTube, The Pints, Files and Paste chords. Filter chips sit in one row; swipe it sideways. In Setlists song names wrap onto two lines and set tiles go 3 to a row. In Play for YouTube songs, ⏮ Prev, Play and Next ⏭ share one row. Turned sideways, the top bar and tab bar get slimmer and the page scrolls. The iPad layout is unchanged. In Play the bar shows Exit, the song and Buttons (Tap zones is hidden), and the YouTube controls are smaller so more of the song list shows; drag the amber bar to give the list more room. Each device keeps its own songs.
+7. Copy everything from iPad to iPhone: on the iPad, Settings › “Save backup file to this iPad”, AirDrop the file to the iPhone, then in the iPhone’s Home Screen app Settings › “Restore from backup file”. Or back up to Drive on the iPad and use “Restore from my Drive” on the iPhone. Restore replaces everything on the iPhone.
 
 ## Connect your BlueTurn pedal
 
@@ -212,24 +213,25 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. For songs that aren’t in The Pints. In Safari open the song on a chord website, select the chords and words, tap Copy. In the app: Library › “+ Paste chords” (iPhone: “+ Add songs” › Paste chords, or Import › Paste chords), tap the big box and Paste.
 2. The app makes a tidy standard sheet: the title at the top with a line under it and the artist, key and date made (with the year) just below, each section name (Intro, Verse 1, Chorus…) in a grey band across the page lined up with the words, and big bold black chords above the words, the same on every song. The preview under the box shows exactly what you’ll get, one page at a time: use ‹ Page and Page › to look through it. It updates as you type and stays on the page you are looking at. While it works the heading says “making…”. If the preview ever stays empty, tap Try again; you can still save the sheet without it.
-3. In this window Cancel and Add to Library (or Use standard sheet / Save changes) are at the top. “Text size” A− / A+ makes the words in the box smaller or bigger; the size is remembered on this device.
-4. It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.
-5. Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.
-6. Standard layout: a row of chords at the very top is labelled Intro, and one at the very end Ending. Verses, choruses and other blocks have a clear gap between them, a block is never split between two pages or columns (unless it is longer than a whole page), and chords are bigger than the words, in plain bold black so they are easy to read. Songs made before v1.50.0 get this layout the next time their sheet is redrawn (a key change, or ⋯ › Change chord text or layout).
-7. Options: Text S, M, L or Fit page (as big as fits on one page). Columns 1 or 2 (2 fits long songs on one page). Chords Above lyrics, or [Inline] to keep chords inside the words.
-8. ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.
-9. Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.
-10. Key change: Edit Song › Key. For pasted songs the new chords are written into the sheet itself (nothing is painted over), and the top says e.g. “Key A (transposed from G)”.
-11. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style. “Fit page” makes the text as big as fits on one page (never smaller than a readable size); a long song goes over two pages instead.
-12. Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.
+3. On iPad the window fills the whole screen: the words on the left, the sheet on the right, with an amber bar between them you can drag to give either side more room (remembered). Big ‹ Page / Page › buttons go through the sheet; the whole page fits on screen. On iPhone the sheet sits under the words.
+4. In this window Cancel and Add to Library (or Use standard sheet / Save changes) are at the top. “Text size” A− / A+ makes the words in the box smaller or bigger; the size is remembered on this device.
+5. It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.
+6. Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.
+7. Standard layout: a row of chords at the very top is labelled Intro, and one at the very end Ending. Verses, choruses and other blocks have a clear gap between them, a block is never split between two pages or columns (unless it is longer than a whole page), and chords are bigger than the words, in plain bold black so they are easy to read. Songs made before v1.50.0 get this layout the next time their sheet is redrawn (a key change, or ⋯ › Change chord text or layout).
+8. Options: Text S, M, L or Fit page (as big as fits on one page). Columns 1 or 2 (2 fits long songs on one page). Chords Above lyrics, or [Inline] to keep chords inside the words.
+9. ChordPro file…: opens a .cho or .pro file (from Files) instead of pasting.
+10. Tap “Add to Library”. It is then a normal song: banner, drawing, setlists, YouTube link, backups and sharing all work.
+11. Key change: Edit Song › Key. For pasted songs the new chords are written into the sheet itself (nothing is painted over), and the top says e.g. “Key A (transposed from G)”.
+12. Change it later: Library › ⋯ › “Change chord text or layout” to fix a word or chord, or change size, columns or chord style. “Fit page” makes the text as big as fits on one page (never smaller than a readable size); a long song goes over two pages instead.
+13. Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.
 
 ## Standard sheet for your Pints songs
 
-1. Any song with a PDF (from The Pints or Files) can be turned into the app’s standard sheet: the same font, sizes, section tags and big black chords as a pasted song. Library › ⋯ › “Make standard sheet…”, or the “Make standard” button in Edit Song’s tools. On a song that is already standard the same button says “Edit standard” and opens the words and sheet side by side, with Compare › to check against the original. Key is just for the key.
-2. The app reads the words and chords from the PDF and opens them in the Paste chords window. Check the preview. If a chord landed on the wrong letter, move its [chord] in the box; fix any word the same way. Pick Text size, Columns and Chords style, then tap “Use standard sheet”.
+1. Any song with a PDF (from The Pints or Files) can be turned into the app’s standard sheet: the same font, sizes, section tags and big black chords as a pasted song. Library › ⋯ › “Make standard sheet…”, or the “Make standard” button in Edit Song’s tools. On a song that is already standard the same button says “Edit standard” and opens the words and sheet side by side, with Compare › to check against the original. Key is just for the key. To go back to the original PDF: Library › ⋯ on the song › “Switch back to the original sheet”. Nothing is lost.
+2. The app reads the words and chords from the PDF and opens them in the Paste chords window. Check the preview. If a chord landed on the wrong letter, move its [chord] in the box; fix any word the same way. Pick Text size, Columns and Chords style, then tap “Use standard sheet”. The date under the title includes the year.
 3. It opens on the Check screen: your original on the left and the standard sheet on the right, one page at a time (‹ Page / Page ›). Numbered highlights mark things worth a look: amber = please check (a chord that sat over a gap between words, a line that was left out), blue = just so you know (bar lines drawn closer together, a different number of pages). Tap a highlight or Edit to open the song text at that line; fix it, then tap “Save & back to compare” to return to the same page. OK clears an item. Cancel takes you back to Edit Song for that song. For a song that is already standard: Library › ⋯ › Change chord text or layout › Compare › shows it next to the original PDF the app kept. “Use standard sheet” saves it; your original is kept and Library › ⋯ switches back any time.
 4. On iPad the window fills the screen with the words on the left and the sheet on the right. Drag the amber bar between them to give either side more room (remembered). The sheet updates as you type.
-5. Your original PDF stays on this device. Switch back any time: Library › ⋯ › “Switch back to the original sheet” (or Edit Song › Key). Switch again with “Use the standard sheet”: your text and layout are kept.
+5. Your original PDF stays on this device. Switch back any time: Library › ⋯ › “Switch back to the original sheet”. Switch again with “Use the standard sheet” (Library › ⋯, or the “Use standard” button in Edit Song): your text and layout are kept.
 6. With the standard sheet, a key change writes the new chords into the sheet itself instead of painting over the page.
 7. Drawings and text boxes belong to the sheet you drew them on: the original keeps its own, and the standard sheet has its own.
 8. Backups keep both the standard sheet and the original. Sending a set to a friend sends the sheet you are using. Nothing in The Pints is ever changed.
@@ -262,9 +264,10 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 3. “Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.
 4. Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.
 5. Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.
-6. Key: change the key the song is played in (see Song key). In landscape the Key button shows it, e.g. “Key A → D”.
-7. The pedal turns the pages you are editing. Rotating the iPad keeps your place; each orientation remembers Fit width or Whole page.
-8. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
+6. Key: change the key the song is played in (see Song key). In landscape the Key button shows it, e.g. “Key A → D”. Key is only for the key.
+7. Make standard / Edit standard: its own button in the tools. On a normal sheet “Make standard” turns it into the app’s standard sheet (opens the Check screen). On a standard sheet “Edit standard” opens the words and sheet side by side with Compare › to check against the original. After switching back to the original (Library › ⋯) the button says “Use standard”. Cancel brings you back here.
+8. The pedal turns the pages you are editing. Rotating the iPad keeps your place; each orientation remembers Fit width or Whole page.
+9. Undo is always on the strip. Everything saves by itself. Tap Done when finished.
 
 ## Pedal (BlueTurn)
 

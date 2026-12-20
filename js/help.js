@@ -31,6 +31,7 @@ export const HELP_INTRO = {
 
 export const HELP = [
   { title: 'Install and open', items: [
+    'Buttons work the same in every window: “Close” (grey) when you only looked or picked; “Cancel” (grey) with the main button (amber, e.g. Save or Send) together at the top right when you are changing something; “Done” (amber) where changes save as you go, like Edit Song; “✕ Exit” leaves Play.',
     'Pictures in this Help show the real screens. Pink numbered boxes mark the buttons, and the list under each picture says what each number does.',
     'Open https://muz4x4.github.io/irig-bluetooth-pageturner/ in Safari, tap Share, then “Add to Home Screen”.',
     'Always open the app from the Home Screen icon. Songs added in a Safari tab are stored separately and won’t appear in the icon app.',
@@ -147,6 +148,7 @@ export const HELP = [
   { title: 'Paste chords', items: [
     'For songs that aren’t in The Pints. In Safari open the song on a chord website, select the chords and words, tap Copy. In the app: Library › “+ Paste chords” (iPhone: “+ Add songs” › Paste chords, or Import › Paste chords), tap the big box and Paste.',
     'The app makes a tidy standard sheet: the title at the top with a line under it and the artist, key and date made (with the year) just below, each section name (Intro, Verse 1, Chorus…) in a grey band across the page lined up with the words, and big bold black chords above the words, the same on every song. The preview under the box shows exactly what you’ll get, one page at a time: use ‹ Page and Page › to look through it. It updates as you type and stays on the page you are looking at. While it works the heading says “making…”. If the preview ever stays empty, tap Try again; you can still save the sheet without it.',
+    'On iPad the window fills the whole screen: the words on the left, the sheet on the right, with an amber bar between them you can drag to give either side more room (remembered). Big ‹ Page / Page › buttons go through the sheet; the whole page fits on screen. On iPhone the sheet sits under the words.',
     'In this window Cancel and Add to Library (or Use standard sheet / Save changes) are at the top. “Text size” A− / A+ makes the words in the box smaller or bigger; the size is remembered on this device.',
     'It keeps Pints style: bar lines like “| C#m | % | & |” and x2 stay (spaced evenly), strum lines (“Strum: G G D - | D x x x|”) stay on their own line in blue, and chords inside words like “[A]Lights” move above the words.',
     'Website menus, ratings and “Tuning” lines at the top are left out (a green note says how many). The Name and Artist boxes fill in from the paste; type over them if they’re wrong. A key or capo written on the sheet is used.',
@@ -159,11 +161,11 @@ export const HELP = [
     'Nothing is fetched from websites: you copy and paste it yourself. Drawings and text boxes stay where you put them, so check them after changing the text or layout.',
   ] },
   { title: 'Standard sheet for your Pints songs', items: [
-    'Any song with a PDF (from The Pints or Files) can be turned into the app’s standard sheet: the same font, sizes, section tags and big black chords as a pasted song. Library › ⋯ › “Make standard sheet…”, or the “Make standard” button in Edit Song’s tools. On a song that is already standard the same button says “Edit standard” and opens the words and sheet side by side, with Compare › to check against the original. Key is just for the key.',
-    'The app reads the words and chords from the PDF and opens them in the Paste chords window. Check the preview. If a chord landed on the wrong letter, move its [chord] in the box; fix any word the same way. Pick Text size, Columns and Chords style, then tap “Use standard sheet”.',
+    'Any song with a PDF (from The Pints or Files) can be turned into the app’s standard sheet: the same font, sizes, section tags and big black chords as a pasted song. Library › ⋯ › “Make standard sheet…”, or the “Make standard” button in Edit Song’s tools. On a song that is already standard the same button says “Edit standard” and opens the words and sheet side by side, with Compare › to check against the original. Key is just for the key. To go back to the original PDF: Library › ⋯ on the song › “Switch back to the original sheet”. Nothing is lost.',
+    'The app reads the words and chords from the PDF and opens them in the Paste chords window. Check the preview. If a chord landed on the wrong letter, move its [chord] in the box; fix any word the same way. Pick Text size, Columns and Chords style, then tap “Use standard sheet”. The date under the title includes the year.',
     'It opens on the Check screen: your original on the left and the standard sheet on the right, one page at a time (‹ Page / Page ›). Numbered highlights mark things worth a look: amber = please check (a chord that sat over a gap between words, a line that was left out), blue = just so you know (bar lines drawn closer together, a different number of pages). Tap a highlight or Edit to open the song text at that line; fix it, then tap “Save & back to compare” to return to the same page. OK clears an item. Cancel takes you back to Edit Song for that song. For a song that is already standard: Library › ⋯ › Change chord text or layout › Compare › shows it next to the original PDF the app kept. “Use standard sheet” saves it; your original is kept and Library › ⋯ switches back any time.',
     'On iPad the window fills the screen with the words on the left and the sheet on the right. Drag the amber bar between them to give either side more room (remembered). The sheet updates as you type.',
-    'Your original PDF stays on this device. Switch back any time: Library › ⋯ › “Switch back to the original sheet” (or Edit Song › Key). Switch again with “Use the standard sheet”: your text and layout are kept.',
+    'Your original PDF stays on this device. Switch back any time: Library › ⋯ › “Switch back to the original sheet”. Switch again with “Use the standard sheet” (Library › ⋯, or the “Use standard” button in Edit Song): your text and layout are kept.',
     'With the standard sheet, a key change writes the new chords into the sheet itself instead of painting over the page.',
     'Drawings and text boxes belong to the sheet you drew them on: the original keeps its own, and the standard sheet has its own.',
     'Backups keep both the standard sheet and the original. Sending a set to a friend sends the sheet you are using. Nothing in The Pints is ever changed.',
@@ -183,7 +185,8 @@ export const HELP = [
     '“Fit width” makes the music as big as the screen width (the default in landscape); “Whole page” shows the full page.',
     'Text: pick Text and tap the page to add a box, then type. Tap a box to select it (amber dashes), drag it to move it, tap it again to type, 🗑 deletes it. Tap empty page to finish.',
     'Banner: type it, choose colour and size, and choose first page only or every page. It sits in its own strip above the music.',
-    'Key: change the key the song is played in (see Song key). In landscape the Key button shows it, e.g. “Key A → D”.',
+    'Key: change the key the song is played in (see Song key). In landscape the Key button shows it, e.g. “Key A → D”. Key is only for the key.',
+    'Make standard / Edit standard: its own button in the tools. On a normal sheet “Make standard” turns it into the app’s standard sheet (opens the Check screen). On a standard sheet “Edit standard” opens the words and sheet side by side with Compare › to check against the original. After switching back to the original (Library › ⋯) the button says “Use standard”. Cancel brings you back here.',
     'The pedal turns the pages you are editing. Rotating the iPad keeps your place; each orientation remembers Fit width or Whole page.',
     'Undo is always on the strip. Everything saves by itself. Tap Done when finished.',
   ] },
