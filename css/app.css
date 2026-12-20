@@ -1094,3 +1094,11 @@ body.simple .search-row .sel-icon { display: none !important; }
 .pc-pgnav[hidden] { display: none; }
 .pc-prev canvas[hidden] { display: none; }
 .pc-headbtns { flex-wrap: wrap; justify-content: flex-end; }
+/* Setlists name row (v1.50.1): Select icon, set name that looks like a title (not a search box), Save / Cancel */
+.sl-namerow { display: flex; align-items: center; gap: 10px; }
+.sl-name-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; cursor: text; }
+.sl-name-lbl { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+input.sl-name { width: 100%; background: transparent; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; color: var(--text, #fff); font-weight: 800; font-size: 20px; padding: 2px 0 4px; outline: none; }
+input.sl-name:focus { border-bottom-color: var(--amber); }
+.sl-namerow .btn[hidden] { display: none; }
+body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !important; }

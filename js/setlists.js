@@ -41,9 +41,12 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   }
 
   // ----- left: the setlist -----
-  const nameInput = h('input', { class: 'text-input sl-name', value: sl.name, 'aria-label': 'Setlist name', style: { fontWeight: 700, fontSize: '18px', flex: 1 } });
-  nameInput.addEventListener('change', async () => { sl.name = nameInput.value.trim() || 'Setlist'; await saveSetlist(sl); rerender(); });
-  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameInput.blur(); });
+  const nameInput = h('input', { class: 'sl-name', value: sl.name, 'aria-label': 'Set name', autocomplete: 'off' });
+  // Renaming needs Save or Cancel, so the name box isn't mistaken for a search box (Muz, v1.50.1)
+  const nameSave = h('button', { class: 'btn primary small sl-name-save', hidden: true, onclick: async () => { sl.name = nameInput.value.trim() || 'Setlist'; await saveSetlist(sl); rerender(); toast('Set name saved'); } }, 'Save');
+  const nameCancel = h('button', { class: 'btn small sl-name-cancel', hidden: true, onclick: () => { nameInput.value = sl.name; nameInput.dispatchEvent(new Event('input')); nameInput.blur(); } }, 'Cancel');
+  nameInput.addEventListener('input', () => { const ch = nameInput.value !== sl.name; nameSave.hidden = nameCancel.hidden = !ch; playBtn.hidden = ch; });
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameSave.click(); if (e.key === 'Escape') nameCancel.click(); });
 
   if (pickFor !== sl.id) { pickSet = null; pickFor = null; }
   const selecting = !!pickSet;
@@ -81,6 +84,8 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     h('button', { class: 'btn small', onclick: () => { pickSet.clear(); rerender(); } }, 'Select none'),
     h('button', { class: 'btn small sl-selsend', disabled: !nPick, onclick: () => sendSongs(sl, [...pickSet].sort((a, b) => a - b)) }, '⇄ Move / Copy…'),
     h('button', { class: 'btn small danger sl-selrm', disabled: !nPick, onclick: async () => {
+      const n0 = pickSet.size;
+      if (!await confirmBox(`Remove ${n0} song${n0 === 1 ? '' : 's'} from “${sl.name}”?`, 'They stay in your Library and in any other sets. Undo is on the message straight after.', `Remove ${n0}`, true)) return;
       const before = sl.songIds.slice(), n = pickSet.size;
       sl.songIds = sl.songIds.filter((x, i) => !pickSet.has(i)); pickSet.clear();
       await saveSetlist(sl); rerender();
@@ -91,12 +96,12 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
 
 
   const nVid = sl.songIds.map(songById).filter(x => x && x.youtube).length;
+  const playBtn = h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist');
   const left = h('div', { class: 'sl-col' },
-    h('div', { style: { display: 'flex', gap: '10px' } }, nameInput,
-      h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist')),
+    h('div', { class: 'sl-namerow' }, selBtn, h('label', { class: 'sl-name-wrap', title: 'Set name: tap to rename' }, h('span', { class: 'sl-name-lbl' }, 'Set name'), nameInput), nameSave, nameCancel, playBtn),
     hasPlayChoice() ? h('div', { class: 'pm-row' }, playModeSwitch(rerender),
       ytMode ? h('span', { class: 'pm-note' }, `${nVid} of ${sl.songIds.length} have a video`) : null) : null,
-    h('div', { class: 'sl-hintrow' }, selBtn, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
+    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
     selBar, setList,
     h('div', { class: 'sl-actions' },
       h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube'),
