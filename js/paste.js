@@ -73,6 +73,50 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
         onUse: () => save(),
         onCancel: () => cancel() });
     }
+    function tapSheet(map, pi, e, c) {
+      if (!map) return;
+      const r = c.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width * map.W, py = (e.clientY - r.top) / r.height * map.H;
+      const rows = map.pages[pi] || [];
+      let row = rows.find(x => py >= x.top && py < x.bot);
+      if (!row) row = rows.reduce((b, x) => !b || Math.abs((x.top + x.bot) / 2 - py) < Math.abs((b.top + b.bot) / 2 - py) ? x : b, null);
+      if (!row || !row.text.trim()) return;
+      // the same words earlier on the sheet: this is the nth copy
+      const n = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
+      let occ = 0;
+      // (a chord row and its words count once)
+      let last = '', stop = false;
+      for (let p = 0; p <= pi && !stop; p++) for (const x of map.pages[p]) {
+        const t = n(x.text);
+        if (p === pi && x === row) { stop = true; break; }
+        if (t && t === n(row.text) && t !== last) occ++;
+        last = t;
+      }
+      if (n(row.text) === last && occ) occ--;
+      const col = Math.max(0, Math.round((px - row.x0) / map.cw));
+      caretAt(row.text, occ, col);
+    }
+    // Put the cursor in the line with these words, at the letter in column col (chords in [ ] don't count)
+    function caretAt(find, occ, col) {
+      const n = t => t.toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
+      const k = n(find).slice(0, 40);
+      const lines = ta.value.split('\n'); let at = 0;
+      for (const l of lines) {
+        if (k && n(l).includes(k) && occ-- <= 0) {
+          let pos = 0, seen = 0;
+          while (pos < l.length && seen < col) {
+            if (l[pos] === '[') { const e2 = l.indexOf(']', pos); if (e2 > 0) { pos = e2 + 1; continue; } }
+            if (l[pos] === '<') { const e2 = l.indexOf('>', pos); if (e2 > 0 && /^<\/?[a-z]+>$/.test(l.slice(pos, e2 + 1))) { pos = e2 + 1; continue; } }
+            pos++; seen++;
+          }
+          const lh = parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;
+          ta.focus(); ta.setSelectionRange(at + pos, at + pos);
+          ta.scrollTop = Math.max(0, ta.value.slice(0, at).split('\n').length - 3) * lh;
+          return;
+        }
+        at += l.length + 1;
+      }
+    }
     function selectLine(find, occ = 0) {
       const n = t => t.toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
       const k = n(find).slice(0, 40);
@@ -189,6 +233,8 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
         prev.replaceChildren(...pages);
+        // tap the sheet: the cursor goes to that spot in the words (v1.61.5, Muz)
+        pages.forEach((c, i) => { c.style.cursor = 'text'; c.addEventListener('click', e => tapSheet(out.map, i, e, c)); });
         pgs = pages; showPg(pgi);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
         if (conv && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison

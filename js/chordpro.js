@@ -568,8 +568,12 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const cw = fs * 0.6;
   const subText = [artist, tk ? (shift ? `Key ${keyName(tk)} (transposed from ${keyName(keyInfo.orig)})` : `Key ${keyName(tk)}`) : '', song.capo && song.capo !== '0' ? `Capo ${song.capo}` : '', withYear(extra.date || '')].filter(Boolean).join('  ·  ');
 
+  // where each row is drawn, so a tap on the preview can find its line in the text (v1.61.5, Muz)
+  const map = { W, H, cw, pages: [] };
+  const rowText = r => { let t = ''; for (const run of r.runs || []) { if (t.length < run.col) t = t.padEnd(run.col, ' '); t += run.s; } return t; };
   pages.forEach((pcols, pi) => {
     const page = doc.addPage(A4);
+    const mrows = []; map.pages.push(mrows);
     let top = H - M.top;
     const many = pages.length > 1, n = pages.length;
     const pgTxt = hdr === 'B' ? `Page ${pi + 1} of ${n}` : `${pi + 1} / ${n}`;
@@ -605,8 +609,14 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
     pcols.forEach((groups, ci) => {
       const x0 = M.x + ci * (colW + gap);
       let y = top;
-      for (const g of groups) for (const r of g.rows) {
+      for (const g of groups) for (let gi = 0; gi < g.rows.length; gi++) {
+        const r = g.rows[gi];
         const rh = hOf(r);
+        if (r.kind !== 'blank') {
+          // a chord row is found by the words under it
+          const nx = r.kind === 'chords' && r.pair ? g.rows[gi + 1] : null;
+          mrows.push({ top: H - y, bot: H - y + rh, x0, text: nx ? rowText(nx) : r.tag && !(r.runs || []).length ? r.tag : rowText(r) || r.tag || '' });
+        }
         // a chord row sits close to its own words below (Muz, v1.61.1): lower in its row, clear of the letters
         const base = y - rh + fs * (r.pair && r.kind === 'chords' ? 0.12 : 0.32);
         let x = x0;
@@ -628,7 +638,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
     });
   });
   const bytes = await doc.save();
-  return { bytes, pageCount: pages.length, fs };
+  return { bytes, pageCount: pages.length, fs, map };
 }
 
 // Draw a pasted song again in its current key (after a key change).

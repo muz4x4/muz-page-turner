@@ -133,7 +133,7 @@ export const HELP = [
   { title: 'Paste chords', items: [
     'For songs that aren’t in The Pints. In Safari select the chords and words on a chord website and Copy. In the app: “+ Paste chords”, tap the box, Paste. ChordPro file… opens a .cho or .pro file instead. Nothing is ever fetched from websites.',
     'Links at the top open well-known chord sites in Safari: Rock & pop (Ultimate Guitar, E-Chords, Chordie) and Jazz standards (Learn Jazz Standards, JazzStandards.com, iReal Pro). Find the song, copy it, come back and paste. Jazz sites often show charts as pictures, which can’t be pasted; Ultimate Guitar also has many jazz standards as text.',
-    'On iPad the window fills the screen: the words on the left, the sheet on the right, with an amber bar between them to drag (remembered). On iPhone the sheet is under the words.',
+    'On iPad the window fills the screen: the words on the left, the sheet on the right, with an amber bar between them to drag (remembered). On iPhone the sheet is under the words. Tap anywhere on the sheet and the cursor jumps to that spot in the words, ready to type.',
     'The sheet updates as you type. Big ‹ Page / Page › buttons go through it. “Text size” A− / A+ changes the words in the box (remembered). If the sheet ever stays empty, tap Try again; you can still save without it.',
     'Name and Artist fill in from the paste (type over them if wrong). Website menus and ratings are left out (a green note says how many).',
     'Options: Text S, M, L or Fit page (as big as fits; never too small to read), Columns 1 or 2, Chords above the words or [Inline].',
