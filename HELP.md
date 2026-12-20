@@ -32,7 +32,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 2. Always open the app from its Home Screen icon. Songs added in a Safari tab are kept separately and won’t show in the icon app.
 3. Once installed it works with no internet: songs, notes and sets live on the device. Only The Pints, YouTube and backups need internet.
 4. Each device keeps its own songs. To copy everything from iPad to iPhone, back up to Drive on the iPad and use “Restore from my Drive” on the iPhone (or AirDrop a backup file). Restore replaces everything on the iPhone.
-5. Buttons work the same everywhere: “Close” (grey) when you only looked or picked; “Cancel” (grey) and the main button (amber, e.g. Save, Send) together at the top right when you change something; “Done” (amber) where changes save as you go; “✕ Exit” leaves Play.
+5. Buttons work the same everywhere: “Close” (grey) when you only looked or picked; “Cancel” (grey) and the main button (amber, e.g. Save, Send) together at the top right when you change something; “Done” (amber) where changes save as you go; “✕ Exit” leaves Play. Close, Done and Exit always sit at the top right. On every screen that shows a sheet (Play, Edit Song, Check, Paste chords / Change chord text) the big blue ‹ › buttons on the page edges go back and forward.
 6. Pictures in this Help are the real screens. Pink numbered boxes mark the buttons; the list under each picture says what each number does.
 
 ## Connect your BlueTurn pedal
@@ -84,7 +84,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 2. Two search boxes sit above the list: the left finds songs by title or artist; “👤 Artist” lists artists (with song counts) — tap one to show only their songs, ✕ to show everyone. ✕ in any search box clears it.
 3. Filter chips: All, YouTube only, Sheets, Sheets + YouTube, Sheets no YouTube, with counts. They work with search and are remembered (Library and the Setlists library separately).
 4. A–Z strip on the right: tap or slide to jump. Dimmed letters have no songs showing.
-5. Each row: video songs show no tag; songs with a sheet show a grey page mark and page count, the key (amber like “G → A” when transposed) and your notes (banner text or “2 drawings · 1 text”). Then YouTube, Edit Song and ⋯.
+5. Each row: video songs show no tag; songs with a sheet show a grey page mark and page count, the key, then “Original” (grey outline: still the original PDF) or “Standard” (amber: the app’s standard sheet), then (amber like “G → A” when transposed) and your notes (banner text or “2 drawings · 1 text”). Then YouTube, Edit Song and ⋯.
 6. Rename: tap the pencil (or ⋯ › Song name and artist). In the Artist box, artists you already have show as you type: tap one so the spelling matches, or “+ New artist”. Changing an artist can change it on all their songs. Manage artists renames or merges an artist everywhere (Undo for 15 s).
 7. “Tidy names…” (right of the Artist box) suggests clean titles and artists for every song, with a tick list you can edit. Nothing changes until Apply; Undo puts it all back.
 8. Name column: drag the thin amber bar at the right of the names to make them wider (remembered for portrait and landscape; double tap to reset).
@@ -120,16 +120,17 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ![Play screen with sheet music](help/play.jpg)
 
-1. Exit Play
-2. Tap the title to jump to another song
-3. Open this song’s YouTube video
-4. Tap zones: shows where to tap the page
-5. Show or hide the Back / Next buttons
+1. Tap the title to jump to another song
+2. Open this song’s YouTube video
+3. Tap zones: shows where to tap the page
+4. Show or hide the big blue ‹ › buttons
+5. Exit Play (top right, like Close and Done everywhere)
 6. Banner: your stage note above page 1
+7. Big blue › next (‹ on the left goes back), the same as the pedal
 
 1. Pedal: right = next, left = back. At the end of a song, next goes straight into the next song.
-2. No pedal? Tap the right two-thirds of the screen (or swipe left) for next, the left third (or swipe right) for back, or use the Back / Next buttons.
-3. Top bar: ✕ Exit (top left), the song title (tap to jump to another song), YouTube (when the song has a video), Tap zones (shows where to tap) and Buttons (shows or hides Back / Next).
+2. No pedal? Tap the right two-thirds of the screen (or swipe left) for next, the left third (or swipe right) for back, or use the big blue ‹ › buttons on the page edges (the same as the pedal: back and next).
+3. Top bar: the song title (tap to jump to another song), YouTube (when the song has a video), Tap zones (shows where to tap), Buttons (shows or hides the blue ‹ ›) and ✕ Exit at the top right.
 4. Portrait shows the whole page. In landscape choose Half page (top half, then bottom half: biggest music), Whole page, or 2 pages side by side (the pedal still moves one page). Remembered on this device; on iPhone tap the one shown to change it.
 5. Blue bars at the screen edges mean there is more of this song that way. On the last page an amber “NEXT SONG” tag shows what comes next (“END OF SET” on the last song).
 6. Your banner note sits in its own strip above the music, never covering it.
@@ -233,7 +234,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 8. Save your changes and go back to the comparison
 9. Use standard sheet: save it (your original is kept)
 
-1. The standard sheet is the app’s own clean layout, the same on every song: the title with a line under it, artist, key and date (with the year) below, “1 / 2” on every page, each section (Intro, Verse, Chorus…) in a grey band lined up with the words, and big bold black chords. A row of chords at the very top becomes the Intro and one at the very end the Ending. Blocks are never split across pages. Pints bar lines (| C#m | % | & |), x2 and strum lines are kept (strum line chords are as big as the other chords, in blue). Coloured words keep their colour (a red STOP stays red), and words in a chord line such as STOP, N.C. or (3) sit above the words like chords. A line counts as chords when most of its words are chord names: slash beats “/ G - - - / C - - -”, repeat marks like (x16) or x2, and notes in brackets don’t stop it. After an update that improves the layout, the app redraws all standard sheets once by itself, from their saved text (chords saved in the wrong place before v1.54.0 stay as saved: use original, then Make standard again). Anything after the title on the first line (like “intro Asus4 A x4”) is kept.
+1. The standard sheet is the app’s own clean layout, the same on every song: the title with a line under it, artist, key and date (with the year) below, “1 / 2” on every page, each section (Intro, Verse, Chorus…) in a grey band lined up with the words, and big bold black chords. A row of chords at the very top becomes the Intro and one at the very end the Ending. Blocks are never split across pages. Pints bar lines (| C#m | % | & |), x2 and strum lines are kept (strum line chords are as big as the other chords, in blue), and accent marks under a strum line (> > .) stay under the same strum letters. Coloured words keep their colour (a red STOP stays red), and words in a chord line such as STOP, N.C. or (3) sit above the words like chords. A line counts as chords when most of its words are chord names: slash beats “/ G - - - / C - - -”, repeat marks like (x16) or x2, and notes in brackets don’t stop it. After an update that improves the layout, the app redraws all standard sheets once by itself, from their saved text (chords saved in the wrong place before v1.54.0 stay as saved: use original, then Make standard again). Anything after the title on the first line (like “intro Asus4 A x4”) is kept.
 2. In the text box, colour is written <red>STOP</red> (also blue, green, orange, purple, pink), and a note above the words is [*STOP].
 3. Make one from any PDF song: Edit Song › “Make standard” (or Library › ⋯ › Make standard sheet…). The app reads the words and chords from the PDF.
 4. It opens on the Check screen: your original on the left, the standard sheet on the right, one page at a time. Numbered highlights: amber = please check (a chord that sat over a gap between words, a line left out), blue = just so you know (bar lines drawn closer together, a different number of pages). Big ‹ › buttons on the page edges (‹ on the original, › on the standard sheet) turn both sheets together. Item 1 is lit up when it opens. Tap an item in the list to light it up on both pages (each side turns to its page); its number sits beside the line, not on the words. Tap a highlight or Edit to open the words at that line; fix it, then “Save & back to compare” returns to the same page. OK clears an item. “Use standard sheet” saves it; Cancel goes back to Edit Song.
@@ -256,18 +257,19 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ![Edit Song tools](help/editsong.jpg)
 
-1. Done: save and close
-2. Draw (Apple Pencil or finger)
-3. Text: tap the page to add a text box
-4. Erase drawings
-5. Finger draw on or off (Pencil always draws)
-6. Banner: the stage note above page 1
-7. Key: set the key and transpose chords
-8. Hide the tools
+1. Draw (Apple Pencil or finger)
+2. Text: tap the page to add a text box
+3. Erase drawings
+4. Finger draw on or off (Pencil always draws)
+5. Banner: the stage note above page 1
+6. Key: set the key and transpose chords
+7. Hide the tools
+8. Done: save and close (top right)
+9. Big blue › next page (‹ on the left goes back)
 
-1. Library › Edit Song opens the song full screen. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.
+1. Library › Edit Song opens the song full screen. Done is at the top right (the end of the tool row in portrait, top right of the panel in landscape). “Use original” (on a standard sheet) switches back to your original PDF. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.
 2. One finger moves the page, two fingers zoom, the Apple Pencil draws. “Finger draw” lets a finger draw too.
-3. Big ‹ and › buttons on the left and right edges of the page go to the previous and next page (each shows only when there is a page that way). The small Page buttons in the tools still work.
+3. Big blue ‹ and › buttons on the left and right edges of the page go to the previous and next page (each shows only when there is a page that way). The small Page buttons in the tools still work.
 4. Draw, Text (tap the page to add a box; tap to select, drag to move, tap again to type, 🗑 deletes), Erase and Undo. Everything saves by itself.
 5. Banner: your stage note in its own strip above the music, any colour and size, first page or every page.
 6. Key: change the key (see Song key). Key is just for the key.

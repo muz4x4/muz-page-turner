@@ -4,7 +4,7 @@
 // A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
 // Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
 import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import { parseChord, looksLikeChords, NOTE_RE, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
+import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
 
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
 const SECTION_RE = /^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|solo|guitar solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?/i;
@@ -51,6 +51,20 @@ function bracketChords(text, all) {
 // Bar lines from The Pints "|C#m |% |&  |A B | x2" -> "| [C#m] | % | & | [A] [B] | x2" (evenly spaced).
 function barLine(text) { return toks(text).map(x => isChordTok(x.t) ? `[${x.t}]` : x.t).join(' '); }
 function strumText(text) { return toks(text).map(x => x.t).join(' '); }
+// Accents typed under a strum line, moved to the same letters of the tidied strum text (v1.61.0)
+function alignAccent(raw, acc) {
+  const ts = toks(raw); if (!ts.length) return acc.trim();
+  let n = 0; const starts = ts.map(x => { const st = n; n += x.t.length + 1; return st; });
+  const arr = [];
+  for (let j = 0; j < acc.length; j++) {
+    if (acc[j] === ' ') continue;
+    let k = 0; while (k + 1 < ts.length && ts[k + 1].i <= j) k++;
+    const off = Math.max(0, Math.min(j - ts[k].i, ts[k].t.length));
+    let at = starts[k] + off; while (arr[at]) at++;
+    arr[at] = acc[j];
+  }
+  return Array.from(arr, ch => ch || ' ').join('');
+}
 
 // Put chords from a chord line (by column) into the lyric line as [C] marks.
 function mergeLine(chordLine, lyric) {
@@ -132,7 +146,11 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
     }
     if (chordOnly(l)) {
       info.chordLines++;
-      if (isStrum(l)) { out.push(`{strum: ${strumText(l)}}`); continue; }
+      if (isStrum(l)) {
+        out.push(`{strum: ${strumText(l)}}`);
+        if (lines[i + 1] && ACCENT_RE.test(lines[i + 1])) { out.push(alignAccent(l, lines[i + 1]) || ' '); i++; }
+        continue;
+      }
       const next = lines[i + 1];
       if (!hasBar(l) && next && next.trim() && !chordOnly(next) && !sectionLabel(next.trim()) && !hasInline(next) && !/^\s*strum/i.test(next)) {
         out.push(mergeLine(l, next)); i++; continue;
@@ -202,6 +220,9 @@ export function parseSong(text) {
     if (strum != null) { song.items.push({ type: 'strum', text: strum }); continue; }
     if (note != null) { song.items.push({ type: 'note', text: note }); continue; }
     if (!line.trim()) { song.items.push({ type: 'blank' }); continue; }
+    // "> > .   > >" straight under a strum line belongs to it, letter for letter (v1.61.0)
+    const lastIt = song.items[song.items.length - 1];
+    if (lastIt && lastIt.type === 'strum' && lastIt.accent == null && ACCENT_RE.test(line)) { lastIt.accent = line; continue; }
     const sec = !hasInline(line) && sectionLabel(line.trim());
     if (sec && sec.rest.length < 50) { song.items.push({ type: 'tag', label: sec.label, rest: chordOnly(sec.rest) ? barLine(sec.rest) : sec.rest }); continue; }
     // chords saved as plain text ("A C D E (x16)", "/ G - - - / C - - -") are drawn as chords (v1.60.1)
@@ -299,16 +320,30 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
     }
     return { kind: rowKind, runs, w: col };
   };
-  const strumRow = text => {
+  const strumRow = (text, accent) => {
     const runs = [{ col: 0, s: 'Strum', st: 'strumL' }]; let col = 7;
+    const pos = [];   // each word: where it starts in the text, its length, its column on the sheet
     // chords in a strum line are as big as the other chords (v1.57.0, Muz); still blue
-    for (const w of text.split(/\s+/).filter(Boolean)) { const ch = isChordTok(w), c = ch ? tr(w) : w; runs.push({ col, s: c, st: ch ? 'strumC' : 'strum' }); col += (ch ? cc(c) : c.length) + 1; }
-    return { kind: 'strum', runs, w: col };
+    const re = /\S+/g; let m;
+    while ((m = re.exec(text))) { const w = m[0], ch = isChordTok(w), c = ch ? tr(w) : w; pos.push({ i: m.index, n: w.length, col, dw: ch ? cc(c) : c.length }); runs.push({ col, s: c, st: ch ? 'strumC' : 'strum' }); col += (ch ? cc(c) : c.length) + 1; }
+    const row = { kind: 'strum', runs, w: col };
+    if (!accent || !pos.length) return [row];
+    // accents sit under the same strum letters (v1.61.0, Muz)
+    const ar = []; let aw = 0;
+    for (let j = 0; j < accent.length; j++) {
+      if (accent[j] === ' ') continue;
+      let k = 0; while (k + 1 < pos.length && pos[k + 1].i <= j) k++;
+      const off = Math.max(0, j - pos[k].i), p = pos[k];
+      // under a (bigger) chord letter: centred on it
+      const c = off < p.n ? p.col + (p.dw - p.n) / 2 + off : p.col + p.dw + (off - p.n);
+      ar.push({ col: c, s: accent[j], st: 'strum' }); aw = Math.max(aw, c + 1);
+    }
+    return [row, { kind: 'strum', runs: ar, w: aw }];
   };
   for (const it of song.items) {
     if (it.type === 'blank') { rows.push({ kind: 'blank' }); continue; }
     if (it.type === 'note') { const t = stripColours(it.text); rows.push({ kind: 'note', runs: [{ col: 0, s: t, st: 'note' }], w: t.length }); continue; }
-    if (it.type === 'strum') { rows.push(strumRow(stripColours(it.text))); continue; }
+    if (it.type === 'strum') { rows.push(...strumRow(stripColours(it.text), it.accent && stripColours(it.accent))); continue; }
     if (it.type === 'tag') {
       if (rows.length && rows[rows.length - 1].kind !== 'blank') rows.push({ kind: 'blank' });   // a little space before each section
       const r = it.rest ? (glued(it.rest) ? null : runLine(it.rest, 'tagline')) : null;

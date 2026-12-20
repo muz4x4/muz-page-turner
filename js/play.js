@@ -54,11 +54,12 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = '
       const cur = landView();
       setLandView(v === cur ? VIEWS[(VIEWS.findIndex(x => x[0] === cur) + 1) % VIEWS.length][0] : v);
     } }, label)));
-  bar.append(exitBtn, P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, zonesBtn, btnsBtn);
+  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, zonesBtn, btnsBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
 
   // ----- on-screen buttons -----
-  const backBtn = h('button', { class: 'play-btn back', 'aria-label': 'Back' }, 'Back', h('small', null, 'Left pedal'));
-  const nextBtn = h('button', { class: 'play-btn next', 'aria-label': 'Next' }, 'Next', h('small', null, 'Right pedal'));
+  // Same big blue ‹ › as Edit Song and Check, on the middle of each edge (v1.61.0, Muz)
+  const backBtn = h('button', { class: 'play-btn back pg-big', 'aria-label': 'Back (left pedal)' }, '‹');
+  const nextBtn = h('button', { class: 'play-btn next pg-big', 'aria-label': 'Next (right pedal)' }, '›');
   for (const [b, fn] of [[backBtn, back], [nextBtn, next]]) {
     b.addEventListener('pointerdown', e => e.stopPropagation());
     b.addEventListener('pointerup', e => { e.stopPropagation(); fn(); });

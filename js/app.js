@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.60.1';
+export const APP_VERSION = '1.61.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -346,6 +346,13 @@ function nameColumn(listEl) {
   return { head, place };
 }
 
+function sheetKind(s) {
+  if (isVideoSong(s)) return null;
+  return (s.chordpro || (s.std && s.std.on))
+    ? h('span', { class: 'sheet-kind std', title: 'Standard sheet' }, 'Standard')
+    : h('span', { class: 'sheet-kind orig', title: 'Original PDF' }, 'Original');
+}
+
 function songRow(s, i, sel, list) {
   // Tap the name to play the song (practice). The pencil renames it. In select mode a tap ticks it.
   const name = h('button', { class: 'name-input name-play', 'aria-label': (sel ? 'Select ' : 'Play ') + s.name, onclick: () => sel ? sel.toggle() : play([s.id], s.name) },
@@ -364,10 +371,14 @@ function songRow(s, i, sel, list) {
     sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
     // Video songs (most of the library) show no tag; songs with a sheet get a small grey page mark (Muz, v1.41.0).
     h('span', { class: 'song-details' + (isVideoSong(s) && !hasB && !marks ? ' sd-empty' : '') },
+    sheetKind(s),
     isVideoSong(s) ? null : h('span', { class: 'pages-chip sheet-mark', title: 'Has a chord sheet' }, icon('doc'), `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`),
     isVideoSong(s) ? null : h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
       !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
     preview),
+    // Original / Standard word so Muz sees which sheets still need a standard (v1.61.0, option A).
+    // Two copies: phone Full mode shows the one inside the details line, everything else the one beside YouTube.
+    sheetKind(s),
     ytButton(s, render, list),
     h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), 'Edit Song'),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s, startRename) }, icon('more')));
@@ -1154,7 +1165,7 @@ async function findKeys() {
 // Standard sheets are saved as PDFs, so a better layout only shows once they are drawn again.
 // Bump REDRAW_V when the layout changes: every standard sheet is then redrawn once from its text
 // (same key, notes and drawings; v1.60.0, Muz: strum chords and chord-only lines were still small).
-const REDRAW_V = 2, REDRAW_KEY = 'mpt.stdRedraw';
+const REDRAW_V = 3, REDRAW_KEY = 'mpt.stdRedraw';
 async function redrawStandards() {
   if ((+localStorage.getItem(REDRAW_KEY) || 0) >= REDRAW_V) return;
   const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));

@@ -18,6 +18,8 @@ const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|
 // ("(x16)", "(3)", "(hold)") don't count against it. A few other words are allowed when there are
 // plenty of chords ("STOP", "N.C."). toks = the line's words.
 export const NOTE_RE = /^[(\[][^()\[\]]{1,20}[)\]][,.;:]?$/;
+// An accent line under a strum line: "> > .      > >   ." (v1.61.0, Muz)
+export const ACCENT_RE = /^(?=.*[>^])[\s>.^v<*'’`-]+$/;
 export function looksLikeChords(toks) {
   let c = 0, o = 0;
   for (const t of toks) {
@@ -408,6 +410,19 @@ export async function pdfToChordText(song, notes = null) {
         if (extra.length) for (const mk of extra) units.push({ s: ' ' }, { s: mk.s, c: mk.c });
         out.push(withColours(units).replace(/\s+$/, ''));
         i++;
+        continue;
+      }
+      // accents under a strum line keep their place under the strum letters: line them up by x (v1.61.0)
+      if (prev && /\|/.test(prev.s) && ACCENT_RE.test(L.s)) {
+        const arr = [];
+        for (let k = 0; k < L.s.length; k++) {
+          if (L.s[k] === ' ') continue;
+          let j = 0, best = Infinity;
+          for (let q = 0; q < prev.s.length; q++) { const d = Math.abs(prev.xs[q] - L.xs[k]); if (d < best) { best = d; j = q; } }
+          while (arr[j]) j++;
+          arr[j] = L.s[k];
+        }
+        out.push(Array.from(arr, ch => ch || ' ').join(''));
         continue;
       }
       if (/^\s*page \d+( of \d+)?\s*$/i.test(L.s)) continue;
