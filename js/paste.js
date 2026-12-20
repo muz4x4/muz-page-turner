@@ -155,6 +155,8 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
     const pgNext = h('button', { class: 'btn pc-pgbtn', onclick: () => showPg(pgi + 1) }, 'Page ›');
     const pgLbl = h('b', { class: 'pc-pglbl' });
     const pgNav = h('div', { class: 'pc-pgnav', hidden: true }, pgPrev, pgLbl, pgNext);
+    // tell people the sheet can be tapped (Muz, v1.61.6)
+    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, '👆 Tap the sheet to put the cursor at that spot in the words');
     // Big blue ‹ › on the preview's edges, the same as every other PDF screen (v1.61.0, Muz)
     const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', hidden: true, onclick: () => showPg(pgi - 1) }, '‹');
     const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', hidden: true, onclick: () => showPg(pgi + 1) }, '›');
@@ -170,7 +172,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
     const SPLIT_KEY = 'mpt.pcSplit';
     let frac = Math.min(.75, Math.max(.25, +localStorage.getItem(SPLIT_KEY) || .5));
     const splitter = h('div', { class: 'pc-splitter', role: 'separator', 'aria-label': 'Drag to change the widths' }, h('span'));
-    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, ta, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, pgNav, prev), bigPrev, bigNext));
+    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, ta, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, tapHint, pgNav, prev), bigPrev, bigNext));
     const setFrac = f => { frac = Math.min(.75, Math.max(.25, f)); splitEl.style.setProperty('--pcl', frac + 'fr'); splitEl.style.setProperty('--pcr', (1 - frac) + 'fr'); };
     setFrac(frac);
     splitter.addEventListener('pointerdown', e => {
@@ -197,7 +199,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
     function later(ms = 450) { clearTimeout(timer); timer = setTimeout(update, ms); }
     async function update() {
       const raw = ta.value;
-      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; pgNav.hidden = true; bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
+      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; pgNav.hidden = true; tapHint.hidden = true; bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
       const info = toChordPro(raw, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) });
       if (!nameTyped && info.name) name.value = info.name;
       if (!artistTyped && info.artist) artist.value = info.artist;
@@ -235,6 +237,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
         prev.replaceChildren(...pages);
         // tap the sheet: the cursor goes to that spot in the words (v1.61.5, Muz)
         pages.forEach((c, i) => { c.style.cursor = 'text'; c.addEventListener('click', e => tapSheet(out.map, i, e, c)); });
+        tapHint.hidden = false;
         pgs = pages; showPg(pgi);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
         if (conv && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison
