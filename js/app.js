@@ -28,7 +28,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.52.0';
+export const APP_VERSION = '1.52.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -204,7 +204,7 @@ function play(ids, title, startSong = 0, mode = 'sheets') {
 
 function choosePlay() {
   modal((box, close) => {
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Close')),
       gigBar(() => { close(); refreshRunSheet(); render(); choosePlay(); }));
     const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } if (play(setlistSongs(sl), sl.name, 0, playModeNow()) !== false) { close(); noteUse(sl.id); } };
     const cur = localStorage.getItem('mpt.currentSetlist');
@@ -407,7 +407,7 @@ function videoSongEditor(s) {
 function addMenu() {
   modal((box, close) => {
     const tile = (t, sub, fn) => h('button', { class: 'set-tile add-tile', onclick: () => { close(); fn(); } }, h('b', null, t), h('span', { class: 'st-sub' }, sub));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'set-grid add-grid' },
         tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
         tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),

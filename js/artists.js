@@ -185,7 +185,7 @@ export function manageArtists(onDone) {
       setTimeout(() => { ai.input.focus(); ai.input.select(); }, 50);
     });
     search.addEventListener('input', draw); draw();
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Manage artists'), h('button', { class: 'btn', onclick: close }, 'Done')),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Manage artists'), h('button', { class: 'btn primary', onclick: close }, 'Done')),
       h('p', { class: 'hint' }, 'Rename an artist on all their songs. Renaming to an artist you already have merges the two.'), search, list);
   });
 }

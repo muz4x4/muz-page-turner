@@ -94,10 +94,10 @@ export function sendDialog(currentSet) {
       sendBtn.disabled = false; sendBtn.textContent = 'Email / share…';
     }
     box.classList.add('snd-modal');
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Send to a friend'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+    // Cancel + the action together at the top right, like every window that changes something (v1.52.1, Muz)
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Send to a friend'), h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), sendBtn)),
       h('p', { class: 'hint' }, 'Tick a whole gig, or any sets from any gigs.'), tree,
-      h('div', { class: 'snd-opts' }, oPdf.el, oYt.el, oNotes.el, oRs.el), info,
-      h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), sendBtn));
+      h('div', { class: 'snd-opts' }, oPdf.el, oYt.el, oNotes.el, oRs.el), info);
     update();
   });
 }
@@ -221,8 +221,8 @@ export async function importDialog(onDone) {
       } catch (e) { toast('Import failed: ' + e.message); }
     }
     box.classList.add('snd-modal');
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, `Import “${head}”`), h('button', { class: 'btn', onclick: close }, 'Cancel')),
-      sum, body, h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: go }, 'Import')));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, `Import “${head}”`), h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: go }, 'Import'))),
+      sum, body);
     draw();
   });
 }

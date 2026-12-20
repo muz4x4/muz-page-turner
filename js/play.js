@@ -451,7 +451,7 @@ function showZones(ms) {
 
 function jumpList() {
   modal((box, close) => {
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, P.title || 'Songs'), h('button', { class: 'btn primary', onclick: close }, 'Close')));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, P.title || 'Songs'), h('button', { class: 'btn', onclick: close }, 'Close')));
     const list = h('div', { class: 'list' });
     P.songs.forEach((s, i) => list.append(
       h('button', { class: 'pick-row' + (i === P.si ? ' cur' : ''), onclick: () => { close(); goSong(i); } },
