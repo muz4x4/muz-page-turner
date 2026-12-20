@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.61.6';
+export const APP_VERSION = '1.61.7';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1165,7 +1165,7 @@ async function findKeys() {
 // Standard sheets are saved as PDFs, so a better layout only shows once they are drawn again.
 // Bump REDRAW_V when the layout changes: every standard sheet is then redrawn once from its text
 // (same key, notes and drawings; v1.60.0, Muz: strum chords and chord-only lines were still small).
-const REDRAW_V = 7, REDRAW_KEY = 'mpt.stdRedraw';
+const REDRAW_V = 8, REDRAW_KEY = 'mpt.stdRedraw';
 async function redrawStandards() {
   if ((+localStorage.getItem(REDRAW_KEY) || 0) >= REDRAW_V) return;
   const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));

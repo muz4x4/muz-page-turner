@@ -38,6 +38,8 @@ export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages =
   const out = [];
   // Every word and every coloured word of the original must be on the sheet (Muz, v1.61.3)
   if (cp && text) {
+    // every line read as a strum line, so it can be checked; "=" at the start of the line stops it (Muz, v1.61.7)
+    for (const m of cp.matchAll(/\{strum:\s*([^}]*)\}/gi)) out.push({ kind: 'strum', tone: 'blue', side: 'both', find: m[1], text: `Read as a strum line: “${m[1].slice(0, 40)}”. If it isn’t one, Edit and start that line with = (it then stays exactly as typed).` });
     const shown = shownText(cp);
     const droppedW = new Set(dropped.flatMap(wordsOf));
     const lineOf = w => text.split('\n').find(l => wordsOf(l).includes(w)) || '';

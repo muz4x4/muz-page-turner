@@ -14,6 +14,10 @@ const JUNK_RE = /★|☆|\bratings?\b|\bviews\b|\blog ?in\b|\bsign ?up\b|\bdiffi
 const normAcc = s => s.replace(/♯/g, '#').replace(/♭/g, 'b');
 const toks = line => { const out = []; const re = /\|+|[^\s|]+/g; let m; while ((m = re.exec(line))) out.push({ t: m[0], i: m.index }); return out; };
 const isChordTok = t => !!parseChord(t);
+// guitar tab: "E|--8-6-8--6---|", "D|-------------|" (string name, bar, dashes and fret numbers), v1.61.7
+export const TAB_RE = /^\s*[A-Ga-g][#b]?\s*\|[-0-9a-z~\/\\^().|*<> ]*-{3,}[-0-9a-z~\/\\^().|*<> ]*$/;
+// "=" at the start of a line: keep it exactly as typed, never read as chords or strum (Muz, v1.61.7)
+const KEEP_RE = /^\s*=/;
 function chordOnly(line) {
   const ts = toks(line);
   return ts.length > 0 && looksLikeChords(ts.map(x => x.t));
@@ -148,6 +152,7 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
       out.push(`${dir} ${note ? note + ' ' : ''}${content}`.trimEnd());
       continue;
     }
+    if (TAB_RE.test(l) || KEEP_RE.test(l)) { out.push(l); continue; }
     if (chordOnly(l)) {
       info.chordLines++;
       if (isStrum(l)) {
@@ -198,13 +203,20 @@ function fromChordPro(text, info) {
 const DIR_RE = /\{\s*([a-z_]+)\s*(?::\s*([^}]*))?\}/gi;
 // The words a sheet shows, with their colour tags, for the Check list (v1.61.3)
 export function shownText(cp) {
-  return parseSong(cp).items.map(it => it.type === 'tag' ? it.label + ' ' + (it.rest || '') : it.type === 'line' ? it.text : it.type === 'note' || it.type === 'strum' ? stripColours(it.text) + ' ' + (it.accent ? stripColours(it.accent) : '') : '').join('\n');
+  return parseSong(cp).items.map(it => it.type === 'tag' ? it.label + ' ' + (it.rest || '') : it.type === 'line' || it.type === 'plain' ? it.text : it.type === 'note' || it.type === 'strum' ? stripColours(it.text) + ' ' + (it.accent ? stripColours(it.accent) : '') : '').join('\n');
 }
 const fuzzyTitle = t => (t || '').toLowerCase().replace(/'s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' ');
 const PART_W = /^(intro|verse|chorus|pre-?chorus|bridge|outro|solo|lead|riff|instrumental|interlude|break|tag|coda|ending|end|refrain|hook|repeat)$/i;
+const PLAYER_W = /^(guitar|guitars|lead guitar|bass|keys|keyboard|piano|organ|sax|horns?|harmonica|drums|all|band|vocals?|solo|riff|instrumental|lead)$/i;
 // A direction line: short, in capitals or starting with Repeat, first word a part name; chords at the end stay chords.
 function direction(t) {
   if (!t || t.length > 40) return null;
+  // "(Guitar) x2", "(Sax solo)", "(Keys) x 4": an instrument or part in brackets on its own line (Muz, v1.61.7)
+  const pb = /^\(([^()]{1,25})\)\s*(x\s*\d+)?$/i.exec(t);
+  if (pb && (pb[2] || PLAYER_W.test(pb[1].trim()) || PART_W.test(pb[1].trim().split(/\s+/)[0]))) {
+    const lb = pb[1].trim() + (pb[2] ? ' ' + pb[2].replace(/\s+/g, '').toLowerCase() : '');
+    return { label: lb.charAt(0).toUpperCase() + lb.slice(1), rest: '' };
+  }
   const ts = toks(t); if (!ts.length) return null;
   const w0 = ts[0].t.replace(/^[\[(]|[:\])]+$/g, '');
   if (!PART_W.test(w0)) return null;
@@ -237,6 +249,7 @@ export function parseSong(text) {
       return '';
     }).replace(/^\s+$/, '');
     if (any && !line.trim() && label == null && strum == null && note == null) continue;   // {title:} {end_of_chorus} ...
+    if (!any && (TAB_RE.test(line) || KEEP_RE.test(line))) { song.items.push({ type: 'plain', text: KEEP_RE.test(line) ? line.replace(/^\s*=\s?/, '') : line }); continue; }
     if (label != null) {
       // a row of chords saved as plain text after a section name gets its chords marked when drawn (v1.60.1)
       const r0 = line.trim();
@@ -394,6 +407,7 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
   };
   for (const it of song.items) {
     if (it.type === 'blank') { rows.push({ kind: 'blank' }); continue; }
+    if (it.type === 'plain') { const t = stripColours(it.text); rows.push({ kind: 'lyric', runs: [{ col: 0, s: t, st: 'text' }], w: t.length }); continue; }
     if (it.type === 'note') { const t = stripColours(it.text); rows.push({ kind: 'note', runs: [{ col: 0, s: t, st: 'note' }], w: t.length }); continue; }
     if (it.type === 'strum') { rows.push(...strumRow(stripColours(it.text), it.accent && stripColours(it.accent))); continue; }
     if (it.type === 'tag') {

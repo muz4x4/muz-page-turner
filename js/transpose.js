@@ -368,7 +368,7 @@ export async function pdfToChordText(song, notes = null) {
     // the usual distance from one line to the next on this page (sheets differ in line spacing)
     const steps = lines.slice(1).map((l, k) => lines[k].y - l.y).filter(d => d > 0).sort((x, y) => x - y);
     const gapStep = steps.length ? steps[Math.floor(steps.length / 2)] : 14;
-    const isChordLn = s => looksLikeChords(s.match(/\|+|[^\s|]+/g) || []);
+    const isChordLn = s => !/^\s*[A-Ga-g][#b]?\s*\|[-0-9a-z~\/^().| ]*-{3,}/.test(s) && looksLikeChords(s.match(/\|+|[^\s|]+/g) || []);   // a tab line is not chords (v1.61.7)
     // A chord line with a word or two of instructions in it: "STOP   A E   D", "N.C.  Asus4  A", "D  (slide)"
     const noteTok = t => /^[A-Z][A-Z.!']{1,11}$/.test(t) || /^\([^()]{1,14}\)$/.test(t) || SYMBOL_RE.test(t);
     const isChordLnNotes = s => {
