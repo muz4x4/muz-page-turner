@@ -11,7 +11,7 @@ export const canMakeStandard = s => !!s && !!s.pageCount && !s.chordpro && !(s.s
 export const isStandard = s => !!(s && s.std && s.std.on);
 export const canUseStandard = s => !!(s && s.std && !s.std.on && s.std.cp);
 
-const dateNow = () => 'standard sheet ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+const dateNow = () => 'standard sheet ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Switch to the standard sheet, made from cp = { text, opts } (the ChordPro text in the song's original key).
 export async function applyStandard(song, cp, annStd) {

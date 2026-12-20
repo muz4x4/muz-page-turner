@@ -335,6 +335,9 @@ export function originalKey(text) {
 }
 
 // Make the sheet. opts: {size:'s'|'m'|'l'|'fit', cols:1|2, inline:bool}; key: {orig, to} as on songs.
+// Dates on sheets show the year (Muz, v1.51.3). Sheets made before then said just "20 Dec": the app
+// only existed from Dec 2026, so those are 2026.
+const withYear = d => /\b\d{1,2} [A-Z][a-z]{2,3}$/.test(d) ? d + ' 2026' : d;
 export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) {
   const song = parseSong(text);
   const shift = keyInfo ? (((keyInfo.to == null ? 0 : keyInfo.to - keyInfo.orig.pc) % 12) + 12) % 12 : 0;
@@ -412,7 +415,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   fs = Math.max(6, fs);
   const { pages, hOf } = plan(fs);
   const cw = fs * 0.6;
-  const subText = [artist, tk ? (shift ? `Key ${keyName(tk)} (transposed from ${keyName(keyInfo.orig)})` : `Key ${keyName(tk)}`) : '', song.capo && song.capo !== '0' ? `Capo ${song.capo}` : '', extra.date || ''].filter(Boolean).join('  ·  ');
+  const subText = [artist, tk ? (shift ? `Key ${keyName(tk)} (transposed from ${keyName(keyInfo.orig)})` : `Key ${keyName(tk)}`) : '', song.capo && song.capo !== '0' ? `Capo ${song.capo}` : '', withYear(extra.date || '')].filter(Boolean).join('  ·  ');
 
   pages.forEach((pcols, pi) => {
     const page = doc.addPage(A4);

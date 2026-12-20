@@ -12,7 +12,7 @@ import { openCheck, makeIssues } from './checkview.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
 const loadOpts = () => { try { return { size: 'fit', cols: 1, inline: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { size: 'fit', cols: 1, inline: false }; } };
-const today = () => 'added ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+const today = () => 'added ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // song given = change the chord text of a pasted song.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
@@ -182,7 +182,7 @@ export function pasteChords(onDone, song = null, conv = null) {
       if (!info) { info = toChordPro(ta.value, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) }); k = keyFor(info); }
       const x = song || cs;
       const keyInfo = k ? { orig: k.key, to: x && x.key && x.key.orig && x.key.to != null ? x.key.to : null } : null;
-      return makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : conv ? 'standard sheet' : today() });
+      return makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : conv ? 'standard sheet ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : today() });
     }
     // The song's own key wins when it has one (you set it, or the app read it from the PDF).
     function keyFor(info) {
