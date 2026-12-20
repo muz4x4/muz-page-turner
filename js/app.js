@@ -28,8 +28,27 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.51.1';
+export const APP_VERSION = '1.51.2';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
+// iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
+// up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
+// unless the box being typed in would then sit under the keyboard (v1.51.2, Muz).
+let fixQueued = false;
+function fixPageScroll() {
+  fixQueued = false;
+  if (!window.scrollY && !window.scrollX) return;
+  const a = document.activeElement, vv = window.visualViewport;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+    const r = a.getBoundingClientRect();
+    if (r.bottom + window.scrollY > (vv ? vv.height : window.innerHeight) - 8) return;   // would hide under the keyboard
+  }
+  window.scrollTo(0, 0);
+  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+}
+const queueFix = (ms = 0) => { if (fixQueued) return; fixQueued = true; setTimeout(fixPageScroll, ms); };
+window.addEventListener('scroll', () => queueFix(60), { passive: true });
+document.addEventListener('focusout', () => queueFix(120));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => queueFix(150));
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
 // Stop Safari zooming the whole app on a pinch; the editor does its own zoom.
 document.addEventListener('gesturestart', e => e.preventDefault());

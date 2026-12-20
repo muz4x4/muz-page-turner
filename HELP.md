@@ -315,7 +315,8 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 ## Updates
 
 1. Tap “Update version …” at the top (on iPhone it shows just the version number) to check for a new version. New versions also install by themselves when you open the app.
-2. Updating never touches your songs, notes or setlists.
+2. When you tap a search or text box, the top bar stays in place. If the iPad has to slide the screen up so the box isn’t hidden by the keyboard, it slides back when you finish typing.
+3. Updating never touches your songs, notes or setlists.
 
 ## Before a gig
 

@@ -224,6 +224,7 @@ export const HELP = [
   ] },
   { title: 'Updates', items: [
     'Tap “Update version …” at the top (on iPhone it shows just the version number) to check for a new version. New versions also install by themselves when you open the app.',
+    'When you tap a search or text box, the top bar stays in place. If the iPad has to slide the screen up so the box isn’t hidden by the keyboard, it slides back when you finish typing.',
     'Updating never touches your songs, notes or setlists.',
   ] },
   { title: 'Before a gig', items: [
