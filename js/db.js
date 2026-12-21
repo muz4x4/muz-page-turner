@@ -46,6 +46,18 @@ export const db = {
   put: (store, obj) => tx(store, 'readwrite', s => s.put(obj)).then(r => { noteChange(store, obj && obj.id); return r; }),
   del: (store, id) => tx(store, 'readwrite', s => s.delete(id)).then(r => { noteChange(store, id); return r; }),
   clear: store => tx(store, 'readwrite', s => s.clear()),
+  // Empties these stores and refills them as one step. If anything fails (a bad record, no space,
+  // the app is closed part way), the browser puts everything back as it was.
+  replaceAll: (stores, fill) => open().then(d => new Promise((resolve, reject) => {
+    const t = d.transaction(stores, 'readwrite');
+    let failed = null;
+    t.oncomplete = () => resolve();
+    t.onabort = () => reject(failed || t.error || new Error('Storage transaction aborted'));
+    try {
+      for (const s of stores) t.objectStore(s).clear();
+      fill((store, obj) => t.objectStore(store).put(obj));   // must not wait for anything
+    } catch (e) { failed = e; t.abort(); }
+  })),
   async getKV(key, fallback) {
     const r = await tx('kv', 'readonly', s => s.get(key));
     return r ? r.value : fallback;

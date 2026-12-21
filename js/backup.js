@@ -33,20 +33,46 @@ export async function restoreBackup(text) {
   pauseTracking(true);
   try { return await restoreBackupInner(text); } finally { pauseTracking(false); }
 }
+// Reads through the whole file before anything on the device is touched. Returns what is wrong, or ''.
+function checkBackup(data) {
+  for (const s of data.songs) {
+    if (!s || typeof s !== 'object' || !s.id) return 'a song can’t be read';
+    for (const p of [s.pdf, s.pdfOrig]) {
+      if (p == null || p === '') continue;
+      try { if (typeof p !== 'string') throw 0; fromBase64(p); } catch { return `the PDF of “${s.name || 'a song'}” can’t be read`; }
+    }
+  }
+  if (data.setlists != null && !Array.isArray(data.setlists)) return 'the setlists can’t be read';
+  for (const sl of data.setlists || []) {
+    if (!sl || typeof sl !== 'object' || !sl.id) return 'a set or gig can’t be read';
+    if (sl.songIds != null && !Array.isArray(sl.songIds)) return `the set “${sl.name || ''}” can’t be read`;
+  }
+  return '';
+}
+
 async function restoreBackupInner(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That file is not a Muz Page Turner backup'); }
   if (!data || data.app !== 'muz-page-turner' || !Array.isArray(data.songs)) throw new Error('That file is not a Muz Page Turner backup');
   if (data.share) throw new Error('That is a band share file. Use Setlists › “Import set or gig…” instead (it keeps your own songs).');
-  await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
-  for (const s of data.songs) {
-    const { pdf, pdfOrig, ...meta } = s;
-    if (pdf) await db.put('pdfs', { id: meta.id, data: fromBase64(pdf) });
-    if (pdfOrig) await db.put('pdfs', { id: meta.id + '~orig', data: fromBase64(pdfOrig) });
-    await db.put('songs', meta);
+  const damaged = checkBackup(data);
+  if (damaged) throw new Error(`This backup file is damaged (${damaged}). Nothing on this device has been changed. Try another backup.`);
+  try {
+    await db.replaceAll(['songs', 'pdfs', 'setlists'], put => {
+      for (const s of data.songs) {
+        const { pdf, pdfOrig, ...meta } = s;
+        if (pdf) put('pdfs', { id: meta.id, data: fromBase64(pdf) });
+        if (pdfOrig) put('pdfs', { id: meta.id + '~orig', data: fromBase64(pdfOrig) });
+        put('songs', meta);
+      }
+      for (const sl of data.setlists || []) put('setlists', sl.kind === 'gig' || sl.songIds ? sl : { ...sl, songIds: [] });
+    });
+  } catch (e) {
+    console.error('Restore', e);
+    const full = e && e.name === 'QuotaExceededError';
+    throw new Error((full ? 'There isn’t enough space on this device for this backup.' : 'The backup could not be loaded.') + ' Nothing on this device has been changed.');
   }
-  for (const sl of data.setlists || []) await db.put('setlists', sl);
-  if (data.keymap) setKeymap(data.keymap);
+  if (data.keymap && Array.isArray(data.keymap.next) && Array.isArray(data.keymap.back)) setKeymap(data.keymap);
   const sets = data.setlists || [];
   return { songs: data.songs.filter(s => s.kind !== 'runsheet').length, runsheet: data.songs.some(s => s.kind === 'runsheet'), setlists: sets.filter(x => x.kind !== 'gig').length, gigs: sets.filter(x => x.kind === 'gig').length };
 }
