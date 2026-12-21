@@ -256,6 +256,29 @@ function keepFitted(video) {
 
 // ---------- the player window ----------
 let cur = null; // { win, song, player, ready, timer }
+// Play with sheet music (Muz, v1.66.0): the floating video follows the sheet. Play sets this while a set is open:
+// { songs, at() = the song on show, goTo(i) = turn the sheet to a song }.
+let sheet = null;
+const LOAD_MS = 4000;   // a video told to play counts as playing for this long while it loads
+export function attachSheet(s) { sheet = s; }
+export function detachSheet() {
+  sheet = null;
+  if (!cur) return;
+  cur.parked = false;
+  if (cur.blank) cur.win.close(); else cur.showNav();
+}
+// The sheet moved to another song: load its video, playing only if the last one was.
+// inPage: this song is shown as a big video by Play itself, so the floating one steps aside until the next sheet.
+// playing: was Play's own big video playing. Returns whether a video was playing, or null if no floating video is in use.
+export function sheetTurned(song, { inPage, playing }) {
+  if (!cur || !(cur.win.isShown() || cur.parked)) return null;
+  const was = cur.parked ? playing : cur.wasPlaying();
+  if (inPage) { if (!cur.parked) { cur.win.close(); cur.parked = true; } return was; }
+  if (cur.parked) { cur.parked = false; cur.win.show(); }
+  else if (cur.song.id === song.id) { cur.showNav(); return was; }
+  cur.go(song, was);
+  return was;
+}
 export const isVideoOpen = () => !!cur && cur.win.isShown();
 
 const RATES = [0.25, 0.5, 0.75, 1];
@@ -274,7 +297,8 @@ function savePos(id, player) {
   const t = player.getCurrentTime(), d = player.getDuration();
   setPos(id, d > 0 && t >= d - 10 ? 0 : t);
 }
-const remember = () => { if (cur && cur.ready) { try { savePos(cur.song.youtube, cur.player); } catch {} } };
+// Only once it has really played: turning past a waiting video must not wipe where it was left.
+const remember = () => { if (cur && cur.ready && cur.played) { try { savePos(cur.song.youtube, cur.player); } catch {} } };
 // Where a video opens: Start mode = the start flag (or 0:00); Resume mode = where it was left (else the flag).
 const startOf = song => (fromStart() ? (song.ytStart || 0) : (getPos(song.youtube) || song.ytStart || 0));
 // "Set start" controls shared by both players. getP() gives { song, player, ready }.
@@ -422,11 +446,15 @@ export function openVideo(song, list) {
     const wasHidden = !cur.win.isShown();
     cur.list = songs.length > 1 ? songs : (songs.length ? songs : wasHidden ? [] : cur.list);
     if (wasHidden) cur.win.show();
-    if (cur.song.id === song.id) { cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
-    cur.go(song, true, true);
+    cur.parked = false;
+    if (cur.song.id === song.id && !cur.blank) { cur.hold = true; cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
+    cur.go(song, true);
     return;
   }
-  const linkBtn = h('button', { class: 'btn rs-b yt-linkb', 'aria-label': 'YouTube link for this song', title: 'Change or remove the YouTube link', onclick: () => editLink(cur.song) }, ytIcon(), 'Link');
+  const linkBtn = h('button', { class: 'btn rs-b yt-linkb', 'aria-label': 'YouTube link for this song', title: 'Change or remove the YouTube link', onclick: () => {
+    const sg = cur.song;
+    editLink(sg, () => { if (cur.song === sg && cur.blank && sg.youtube) cur.go(sg, cur.hold); });   // a link added to a song that had none
+  } }, ytIcon(), 'Link');
   // Mini: a small video tile in a corner, so you can listen and watch while reading the sheet music (Muz, v1.48.0).
   // YouTube must stay visible to play, so it is a small picture, not sound only.
   const miniBtn = h('button', { class: 'btn rs-b yt-minib', 'aria-label': 'Make the video small', title: 'Small video in a corner', onclick: () => setMini(!isMini()) });
@@ -446,7 +474,7 @@ export function openVideo(song, list) {
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
     if (!cur.ready) return;
     const st = cur.player.getPlayerState();
-    st === 1 || st === 3 ? cur.player.pauseVideo() : cur.player.playVideo();
+    if (st === 1 || st === 3) { cur.pend = 0; cur.player.pauseVideo(); } else cur.player.playVideo();
   } });
   setPlayLabel(playBtn, false);
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
@@ -509,10 +537,19 @@ export function openVideo(song, list) {
   }
   if (isMini()) win.useGeo('youtube-mini', MINI_GEO, 200, 150);
   showMini();
-  cur = { win, song, player: null, ready: false, timer: null, list: songs.length > 1 ? songs : [] };
+  // loaded: the YouTube player is there. blank: the song on show has no video, so every button waits (ready is false).
+  // hold: start playing once it can. pend: told to play, still loading. parked: hidden while Play shows a big video.
+  cur = { win, song, player: null, loaded: false, blank: false, hold: true, pend: 0, played: false, parked: false, timer: null, list: songs.length > 1 ? songs : [],
+    get ready() { return this.loaded && !this.blank; } };
+  cur.wasPlaying = () => {
+    if (!cur.ready) return cur.hold;
+    const st = cur.player.getPlayerState();
+    return st === 1 || st === 3 || Date.now() < cur.pend;
+  };
+  const noVid = h('div', { class: 'yt-msg yt-novid' }, 'No video for this song');
   const idx = () => cur.list.findIndex(x => x.id === cur.song.id);
   function showNav() {
-    const L = cur.list, i = idx();
+    const L = sheet ? sheet.songs : cur.list, i = sheet ? sheet.at() : idx();   // in Play the buttons go through the set
     const on = L.length > 1 && i >= 0;
     line.set(i, L.length, cur.song.name);
     // one video on its own: Previous, Next and Auto-next do nothing, so show them greyed out
@@ -520,19 +557,32 @@ export function openVideo(song, list) {
     AU.btn.disabled = !on;
     AU.show(autoNextOn());
   }
-  function go(sg, autoplay, resume) {
+  function go(sg, autoplay) {
     remember();
-    cur.song = sg; cur.lastSaved = 0;
+    cur.song = sg; cur.lastSaved = 0; cur.played = false;
+    cur.hold = !!autoplay; cur.pend = 0;
+    cur.blank = !sg.youtube;
     win.setTitle(sg.name);
-    if (cur.player && cur.ready) {
-      const o = { videoId: sg.youtube, startSeconds: startOf(sg) };
-      fitted.newVideo();
-      autoplay ? cur.player.loadVideoById(o) : cur.player.cueVideoById(o);
-      applyRate();
+    if (cur.blank) {
+      video.append(noVid);
+      if (cur.loaded) cur.player.pauseVideo();
+      setPlayLabel(playBtn, false); setPlayLabel(miniPlay, false);
+      timeEl.textContent = miniTime.textContent = '–';
+      showRate();
+    } else {
+      noVid.remove();
+      if (cur.ready) loadSong(autoplay);
     }
     showNav(); MK.show();
   }
+  function loadSong(autoplay) {
+    const o = { videoId: cur.song.youtube, startSeconds: startOf(cur.song) };
+    fitted.newVideo();
+    if (autoplay) { cur.pend = Date.now() + LOAD_MS; cur.player.loadVideoById(o); } else cur.player.cueVideoById(o);
+    applyRate();
+  }
   function skip(d) {
+    if (sheet) { const k = sheet.at() + d; if (sheet.songs[k]) sheet.goTo(k); return; }   // in Play the sheet moves, and the video follows it
     const i = idx(), n = cur.list[i + d];
     if (i < 0 || !n) return;
     const st = cur.ready ? cur.player.getPlayerState() : -1;
@@ -560,7 +610,7 @@ export function openVideo(song, list) {
   function tick() {
     if (!cur || !cur.ready) return;
     const t = cur.player.getCurrentTime();
-    if (Math.abs(t - (cur.lastSaved || 0)) >= 2) { savePos(cur.song.youtube, cur.player); cur.lastSaved = t; }
+    if (cur.played && Math.abs(t - (cur.lastSaved || 0)) >= 2) { savePos(cur.song.youtube, cur.player); cur.lastSaved = t; }
     timeEl.textContent = fmt(t) + ' / ' + fmt(cur.player.getDuration());
     miniTime.textContent = fmt(t);
     const st = cur.player.getPlayerState();
@@ -573,25 +623,42 @@ export function openVideo(song, list) {
     if (!cur || cur.win !== win) return;
     const holder = h('div');
     video.replaceChildren(holder);
+    if (cur.blank) video.append(noVid);
     cur.player = new window.YT.Player(holder, {
       videoId: song.youtube, width: '100%', height: '100%',
       playerVars: { start: Math.floor(startOf(song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => {
-          if (!cur) return; cur.ready = true; fitted.loaded(); applyRate(); tick(); cur.timer = setInterval(tick, 500);
+          if (!cur) return; cur.loaded = true; fitted.loaded(); applyRate(); tick(); cur.timer = setInterval(tick, 500);
+          if (cur.blank) return;
+          const play = cur.hold && cur.win.isShown();
+          if (cur.song.youtube !== song.youtube) { loadSong(play); return; }   // the sheet was turned while YouTube was loading
+          if (!play) return;
+          cur.pend = Date.now() + LOAD_MS;
           { const s0 = startOf(cur.song); if (s0 % 1) cur.player.seekTo(s0, true); }
           // Start playing straight away (the tap on the YouTube button allows it). If the iPad blocks it, say so.
           try { cur.player.playVideo(); } catch {}
           setTimeout(() => { if (cur && cur.ready && ![1, 3].includes(cur.player.getPlayerState())) toast('Tap Play (or the video) to start it'); }, 2500);
         },
         onStateChange: e => {
+          if (!cur) return;
+          if (e.data === 1 && (cur.blank || !cur.win.isShown())) { cur.player.pauseVideo(); return; }   // started late, after we moved on
+          if (cur.blank) return;
+          if (e.data === 1) { cur.pend = 0; cur.played = true; }
           tick();
           if (e.data === 1) fitted.playing();
-          if (e.data === 0 && cur) setPos(cur.song.youtube, 0);
-          if (e.data === 0 && cur && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { setPos(cur.song.youtube, 0); go(cur.list[i + 1], true); } }
+          if (e.data === 0) setPos(cur.song.youtube, 0);
+          if (e.data === 0 && sheet) {
+            // In Play a finished video turns the sheet to the next song, only from Mini and only with Auto-next on.
+            const i = sheet.at();
+            if (autoNextOn() && isMini() && cur.win.isShown() && sheet.songs[i + 1]) { cur.pend = Date.now() + LOAD_MS; sheet.goTo(i + 1); }
+            return;
+          }
+          if (e.data === 0 && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { setPos(cur.song.youtube, 0); go(cur.list[i + 1], true); } }
         },
         onPlaybackRateChange: () => showRate(),
         onError: e => {
+          if (Date.now() < cur.pend) cur.pend = Infinity;   // can't play: treat it like a song with no video, so the next one still starts
           const msg = { 2: 'That YouTube link is not valid.', 5: 'This video can’t play here.', 100: 'This video was removed or is private.', 101: 'The owner doesn’t allow this video to play outside YouTube.', 150: 'The owner doesn’t allow this video to play outside YouTube.' }[e.data] || 'YouTube could not play this video.';
           toast(msg, { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + cur.song.youtube, '_blank') });
         },
@@ -862,11 +929,11 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   const banner = h('div', { class: 'pv-banner', hidden: true });
   const timeEl = h('span', { class: 'yt-time' }, '0:00');
   const rateEl = h('span', { class: 'yt-rate' }, '1.0×');
-  const V = { song: null, player: null, ready: false, timer: null, want: null };
+  const V = { song: null, player: null, ready: false, timer: null, want: null, pend: 0 };
   const playBtn = h('button', { class: 'btn primary yt-play', onclick: () => {
     if (!V.ready) return;
     const st = V.player.getPlayerState();
-    st === 1 || st === 3 ? V.player.pauseVideo() : V.player.playVideo();
+    if (st === 1 || st === 3) { V.pend = 0; V.player.pauseVideo(); } else V.player.playVideo();
   } });
   setPlayLabel(playBtn, false);
   const seek = t => { if (!V.ready) return; V.player.seekTo(Math.max(0, t), true); tick(); };
@@ -924,6 +991,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     if (V.ready) {
       const o = { videoId: song.youtube, startSeconds: start };
       fitted.newVideo();
+      V.pend = autoplay ? Date.now() + LOAD_MS : 0;
       autoplay ? V.player.loadVideoById(o) : V.player.cueVideoById(o);
       V.player.setPlaybackRate(song.ytRate || 1);
       return;
@@ -938,8 +1006,8 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
         videoId: V.song.youtube, width: '100%', height: '100%',
         playerVars: { start: Math.floor(startOf(V.song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
-          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) V.player.playVideo(); tick(); V.timer = setInterval(tick, 500); },
-          onStateChange: e => { tick(); if (e.data === 1) fitted.playing(); if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
+          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); } tick(); V.timer = setInterval(tick, 500); },
+          onStateChange: e => { tick(); if (e.data === 1) { V.pend = 0; fitted.playing(); } if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
           onPlaybackRateChange: () => showRate(),
           onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),
         },
@@ -955,6 +1023,6 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     clearInterval(V.timer); window.removeEventListener('blur', keep);
     try { V.player && V.player.destroy(); } catch {}
   }
-  const isPlaying = () => { try { const st = V.ready && V.player.getPlayerState(); return st === 1 || st === 3; } catch { return false; } };
+  const isPlaying = () => { try { if (!V.ready) return !!(V.want && V.want.autoplay); const st = V.player.getPlayerState(); return st === 1 || st === 3 || Date.now() < V.pend; } catch { return false; } };
   return { el, load, destroy, isPlaying, refreshBanner: () => V.song && showBanner() };
 }

@@ -5,7 +5,7 @@ import { h, icon, modal } from './ui.js';
 import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById, isVideoSong, fullName } from './store.js';
-import { openVideo, videoPanel, autoNextOn, ytIcon } from './youtube.js';
+import { openVideo, videoPanel, autoNextOn, ytIcon, attachSheet, detachSheet, sheetTurned } from './youtube.js';
 
 let P = null; // current play session
 
@@ -127,6 +127,7 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, mode = '
   P.onVis = () => { if (document.visibilityState === 'visible') wakeLock(); };
   document.addEventListener('visibilitychange', P.onVis);
 
+  attachSheet({ songs, at: () => P.si, goTo: goSong });   // the floating YouTube window follows the sheet (v1.66.0, Muz)
   enterFullscreen();
   wakeLock();
   P.lastSize = Math.round(stage.getBoundingClientRect().width) + 'x' + Math.round(stage.getBoundingClientRect().height);
@@ -145,6 +146,7 @@ function exit() {
   document.removeEventListener('visibilitychange', P.onVis);
   P.unseen();
   leaveVideo();
+  detachSheet();
   if (P.lock) P.lock.release().catch(() => {});
   P.root.remove();
   for (const c of P.canvases || []) releaseIfUncached(c);
@@ -291,15 +293,19 @@ function leaveVideo() {
 
 async function show(animate) {
   const song = P.songs[P.si];
+  const turned = P.shownSi !== P.si; P.shownSi = P.si;
+  const vidOn = !!P.autoStart || !!(P.vid && P.vid.isPlaying());
   if (asVid(song)) {
     P.pi = 0; P.hi = 0;
     updateBar(null);
-    const auto = !!P.autoStart || !!(P.vid && P.vid.isPlaying()); P.autoStart = false;   // keep playing when skipping from a playing video
+    const floatOn = turned && sheetTurned(song, { inPage: true, playing: vidOn });
+    const auto = vidOn || !!floatOn; P.autoStart = false;   // keep playing when skipping from a playing video
     showVideoSong(auto);
     prefetch(Math.min(window.devicePixelRatio || 1, 2));
     return;
   }
   leaveVideo();
+  if (turned && sheetTurned(song, { inPage: false, playing: vidOn }) !== null) P.autoStart = false;
   for (const c of P.canvases || []) c.hidden = false;
   const L = layout(song, P.pi);
   if (P.hi > L.stops.length - 1) P.hi = L.stops.length - 1;
