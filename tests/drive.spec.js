@@ -38,12 +38,17 @@ async function fakeDrive(page) {
     changes.push(change);
     if (method === 'POST') {
       const nameM = /"name":"([^"]*)"/.exec(body), typeM = /"mimeType":"([^"]*)"/.exec(body);
-      return json(add({ id: 'own' + ++n, name: nameM ? nameM[1] : 'x', mimeType: typeM ? typeM[1] : '', parents: [change.parent] }));
+      return json(add({ id: 'own' + ++n, name: nameM ? nameM[1] : 'x', mimeType: typeM ? typeM[1] : '', parents: [change.parent || 'unknown'] }));
     }
     if (method === 'DELETE') { files.splice(files.findIndex(f => f.id === id), 1); return route.fulfill({ status: 204, headers: cors }); }
     return json({ id });
   });
-  await page.addInitScript(() => localStorage.setItem('mpt.googleToken', JSON.stringify({ accessToken: 'pretend', expiresAt: Date.now() + 3600e3 })));
+  await page.addInitScript(() => {
+    localStorage.setItem('mpt.googleToken', JSON.stringify({ accessToken: 'pretend', expiresAt: Date.now() + 3600e3 }));
+    // Safari's engine hides uploaded files (Blobs) from the test tool, so send the same bytes in a form it can see.
+    const realFetch = window.fetch;
+    window.fetch = async (url, o) => realFetch(url, o && o.body instanceof Blob ? { ...o, body: await o.body.arrayBuffer() } : o);
+  });
   return { files, changes };
 }
 
@@ -51,6 +56,7 @@ async function fakeDrive(page) {
 function expectPintsUntouched({ files, changes }) {
   for (const c of changes) {
     if (c.id.startsWith('pints')) expect(c, 'a change aimed at The Pints').toMatchObject({ method: 'POST', action: 'copy' });
+    if (c.method === 'POST') expect(c.parent, 'every new file says which folder it goes in').toBeTruthy();
     for (const p of [c.parent, c.add]) if (p) expect(p, 'a new file put in The Pints').not.toMatch(/^pints/);
   }
   expect(files.filter(f => f.id.startsWith('pints'))).toHaveLength(4);
