@@ -6,13 +6,16 @@ Offline sheet music app used live on stage: iPad first, iPhone for reading. Plai
 - Syntax check: `for f in js/*.js; do node --check "$f"; done`
 - After changing `js/help.js` or `js/helpshots.js`: `node tools/build-help.mjs` (rewrites HELP.md)
 - Last step before every commit: `node tools/build-sw.mjs`. Skip it and installed iPads never get the update.
-- There are no automated tests yet. Say what you checked and what still needs a real iPad or the pedal.
+- Tests: `cd tests && npm install && npx playwright install chromium webkit && npx playwright test`. They run the real app in Chrome and Safari engines, with a pretend Google Drive. GitHub runs them on every pull request.
+- Every bug fix or new feature that touches songs, backups, Drive, chords or the pedal gets a test. Never weaken or delete a test to make it pass: tell Muz why it fails.
+- When the backup format changes, add a new example file in `tests/fixtures/` and keep the old ones. Use made-up songs only.
+- Tests can't cover the real pedal, a real Google sign-in or iPad quirks. Say what still needs checking on Muz's iPad.
 
 ## Every release
 1. Bump `APP_VERSION` in `js/app.js`.
 2. Update `js/help.js` if anything the user sees has changed.
 3. Run the commands above.
-4. Work on a branch and open a pull request titled `vX.Y.Z: what changed`. Muz merges it.
+4. Work on a branch and open a pull request titled `vX.Y.Z: what changed`. Muz merges it once the Tests check is green.
 
 ## Rules that protect real data
 - The Pints is a shared band folder on Google Drive. Never change, move or delete anything in it.
@@ -22,6 +25,7 @@ Offline sheet music app used live on stage: iPad first, iPhone for reading. Plai
 - This repo is public. Never commit songs, sheet music, PDFs, backups, tokens or band members' details.
 
 ## Gotchas
+- Never rename this repo. It changes the app's web address, and the songs in installed copies do not move with it.
 - `sw-files.js`, `HELP.md` and the first line of `sw.js` are generated. Do not edit them by hand.
 - Playing must work with no internet. Only The Pints, YouTube and Drive backup may need it. Keep libraries in `vendor/`, never load them from a CDN.
 - Pedal presses arrive as keyboard keys and must turn the page even while a text box is selected.
