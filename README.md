@@ -2,7 +2,7 @@
 
 An offline page turner for the iRig BlueTurn pedal, made for iPad (portrait first, landscape works too). iPhone works for reading.
 
-**Open it:** https://muz4x4.github.io/irig-bluetooth-pageturner/
+**Open it:** https://muz4x4.github.io/muz-page-turner/
 
 ## Install on the iPad
 
