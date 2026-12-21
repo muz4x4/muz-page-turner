@@ -185,7 +185,7 @@ export const HELP = [
     'Keep the app open with the screen on until it says “Backed up”: iPad and iPhone pause apps you leave. A stopped backup never leaves a broken file, and the app offers “Back up now”.',
     'Choose backup folder (Settings › Backup): tiles for each folder in My Drive › Muz Page Turner, “+ New folder”, and Move or Leave old backups.',
     'Settings › “Save backup file to this iPad”: the same backup as a file in Files, no Google needed.',
-    'Restore (e.g. a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that device.',
+    'Restore (e.g. a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that device. The whole file is checked first: if it is damaged or there isn’t enough space, nothing on the device changes.',
     'Two devices: each backup carries the device name (Settings › Backup › “This device’s name”). When another device has newer data, a blue bar offers “Get it”. Nothing is replaced unless you tap, and nothing is merged. Rule: change on one, back up, then “Get it” on the other.',
     'A full backup is for your own devices; to share with the band use “Send to a friend”. Old band share files still open with “📥 Import set or gig…”.',
   ] },

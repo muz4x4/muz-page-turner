@@ -304,7 +304,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 4. Keep the app open with the screen on until it says “Backed up”: iPad and iPhone pause apps you leave. A stopped backup never leaves a broken file, and the app offers “Back up now”.
 5. Choose backup folder (Settings › Backup): tiles for each folder in My Drive › Muz Page Turner, “+ New folder”, and Move or Leave old backups.
 6. Settings › “Save backup file to this iPad”: the same backup as a file in Files, no Google needed.
-7. Restore (e.g. a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that device.
+7. Restore (e.g. a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that device. The whole file is checked first: if it is damaged or there isn’t enough space, nothing on the device changes.
 8. Two devices: each backup carries the device name (Settings › Backup › “This device’s name”). When another device has newer data, a blue bar offers “Get it”. Nothing is replaced unless you tap, and nothing is merged. Rule: change on one, back up, then “Get it” on the other.
 9. A full backup is for your own devices; to share with the band use “Send to a friend”. Old band share files still open with “📥 Import set or gig…”.
 

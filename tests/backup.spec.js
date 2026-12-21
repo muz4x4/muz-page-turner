@@ -51,3 +51,48 @@ test('importing a band share file keeps your own songs and drawings', async ({ p
   expect(s2.ann[0].texts[0].t).toBe('my note');
   expect(now.setlists.map(s => s.id)).toEqual(expect.arrayContaining(['base', 'gig2', 'set1', 'set2', 'theirs', 'theirset']));
 });
+
+// Restoring replaces everything, so a restore that fails must leave the device exactly as it was.
+test('a damaged backup changes nothing on the device', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  const before = await makeBackup(page);
+  const damage = {
+    'unreadable PDF': d => { d.songs[1].pdf = '%%%damaged%%%'; },
+    'unreadable original PDF': d => { d.songs[1].pdfOrig = '%%%'; },
+    'song with no id': d => { delete d.songs[2].id; },
+    'empty song': d => { d.songs[3] = null; },
+    'unreadable set': d => { d.setlists[0].songIds = 'song1'; },
+    'setlists not a list': d => { d.setlists = { a: 1 }; },
+  };
+  for (const [what, spoil] of Object.entries(damage)) {
+    const d = JSON.parse(fixture('backup-before-gigs.json').replace('Example Song One', 'From the damaged file'));
+    d.songs.push({ ...d.songs[0], id: 'extra' });
+    spoil(d);
+    const msg = await page.evaluate(async t => { try { await (await import('/js/backup.js')).restoreBackup(t); return ''; } catch (e) { return e.message; } }, JSON.stringify(d));
+    expect(msg, what).toContain('Nothing on this device has been changed');
+    const now = await makeBackup(page);
+    expect({ ...now, exportedAt: 0 }, what).toEqual({ ...before, exportedAt: 0 });
+  }
+});
+
+test('running out of space part way through a restore changes nothing', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  const before = await makeBackup(page);
+  const msg = await page.evaluate(async t => {
+    const real = IDBObjectStore.prototype.put; let n = 0;
+    IDBObjectStore.prototype.put = function (...a) { if (++n === 4) throw new DOMException('full', 'QuotaExceededError'); return real.apply(this, a); };
+    try { await (await import('/js/backup.js')).restoreBackup(t); return ''; } catch (e) { return e.message; } finally { IDBObjectStore.prototype.put = real; }
+  }, fixture('backup-before-gigs.json'));
+  expect(msg).toContain('enough space');
+  expect({ ...await makeBackup(page), exportedAt: 0 }).toEqual({ ...before, exportedAt: 0 });
+});
+
+test('a set with no song list loads as an empty set', async ({ page }) => {
+  await openApp(page);
+  const d = JSON.parse(fixture('backup-before-gigs.json'));
+  delete d.setlists[0].songIds;
+  expect(await restore(page, JSON.stringify(d))).toMatchObject({ songs: 2, setlists: 1 });
+  expect((await makeBackup(page)).setlists.find(s => s.id === 'set1').songIds).toEqual([]);
+});
