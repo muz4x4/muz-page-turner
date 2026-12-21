@@ -25,7 +25,7 @@ Offline sheet music app used live on stage: iPad first, iPhone for reading. Plai
 - This repo is public. Never commit songs, sheet music, PDFs, backups, tokens or band members' details.
 
 ## Gotchas
-- Never rename this repo. It changes the app's web address, and the songs in installed copies do not move with it.
+- Never rename this repo again (it moved from `irig-bluetooth-pageturner` in December 2026). A rename changes the app's web address, and songs in Home Screen copies do not move with it.
 - `sw-files.js`, `HELP.md` and the first line of `sw.js` are generated. Do not edit them by hand.
 - Playing must work with no internet. Only The Pints, YouTube and Drive backup may need it. Keep libraries in `vendor/`, never load them from a CDN.
 - Pedal presses arrive as keyboard keys and must turn the page even while a text box is selected.

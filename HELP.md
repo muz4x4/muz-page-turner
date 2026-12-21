@@ -28,7 +28,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Install and open
 
-1. In Safari open https://muz4x4.github.io/irig-bluetooth-pageturner/, tap Share › “Add to Home Screen”. Install it the same way on iPhone.
+1. In Safari open https://muz4x4.github.io/muz-page-turner/, tap Share › “Add to Home Screen”. Install it the same way on iPhone.
 2. Always open the app from its Home Screen icon. Songs added in a Safari tab are kept separately and won’t show in the icon app.
 3. Once installed it works with no internet: songs, notes and sets live on the device. Only The Pints, YouTube and backups need internet.
 4. Each device keeps its own songs. To copy everything from iPad to iPhone, back up to Drive on the iPad and use “Restore from my Drive” on the iPhone (or AirDrop a backup file). Restore replaces everything on the iPhone.
