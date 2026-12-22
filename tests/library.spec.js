@@ -115,3 +115,23 @@ test('the main button is top right beside Cancel, and Cancel changes nothing', a
   await page.getByRole('button', { name: /New practice gig/ }).click();
   await top('Create');
 });
+
+test('one name for each thing: Sets, My usual sets and Video note, with the stored names untouched', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.tabbar button')).toHaveText(['Library', 'Sets', 'Settings', 'Help']);
+  await expect(row(page, 'Example Video').locator('.edit-song-btn')).toHaveText('Video note');
+  await expect(row(page, 'Example Song One').locator('.edit-song-btn')).toHaveText('Edit Song');
+  await row(page, 'Example Video').locator('.edit-song-btn').click();
+  await expect(page.locator('.modal h2')).toHaveText('Video note · Example Video');
+  await page.locator('.modal').getByRole('button', { name: 'Done' }).click();
+  await sets(page);
+  await expect(page.locator('.gig-name')).toContainText('My usual sets');
+  // renaming the date only must not write the new wording into the saved gig: old versions look for the old one
+  await page.getByText('Change gig').click();
+  await page.getByRole('button', { name: 'More for My usual sets' }).click();
+  await page.locator('.modal').getByRole('button', { name: 'Rename, date or Practice' }).click();
+  await page.locator('.modal').last().getByRole('button', { name: 'Save' }).click();
+  const names = await page.evaluate(async () => { const { db } = await import('/js/db.js'); return (await db.getAll('setlists')).filter(x => x.base).map(x => x.name); });
+  expect(names).toEqual(['Basic Set']);
+  for (const v of ['library', 'setlists', 'settings']) { await page.evaluate(() => document.querySelectorAll('.modal-back').forEach(m => m.remove())); await page.locator(`.tabbar [data-view=${v}]`).click(); await expect(page.locator('main')).not.toContainText(/setlist|basic set/i); }
+});

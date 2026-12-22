@@ -494,6 +494,7 @@ function prefetch(dpr) {
 function updateBar(L) {
   const song = P.songs[P.si];
   P.posEl.textContent = P.ret ? 'Extra' : `${P.si + 1}/${P.songs.length}`;
+  P.editBtn.setAttribute('aria-label', P.editBtn.lastChild.textContent = isVideoSong(song) ? 'Video note' : 'Edit Song');
   P.titleEl.textContent = song.name;   // the name alone, so it can be big enough to read on a stand (v1.70.0)
   P.ytBtn.hidden = !song.youtube;
   const nStops = L ? L.stops.length : 1;
@@ -539,7 +540,7 @@ function next() {
     return;
   }
   if (P.ret) { backToSet(); return; }
-  flash('End of setlist');
+  flash('End of set');
 }
 
 function back() {
@@ -555,7 +556,7 @@ function back() {
     return;
   }
   if (P.ret) { backToSet(); return; }
-  flash('Start of setlist');
+  flash('Start of set');
 }
 
 function goSong(i, msg = `${i + 1}/${P.songs.length} · ${P.songs[i].name}`) {

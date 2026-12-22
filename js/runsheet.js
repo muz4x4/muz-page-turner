@@ -3,6 +3,7 @@
 // Where it sits, its size and zoom are remembered, separately for portrait and landscape.
 import { h, icon } from './ui.js';
 import { state } from './store.js';
+import { gigName } from './gigs.js';
 import { renderPage, pageSize, releaseIfUncached } from './pdfrender.js';
 import { nextZ } from './floatwin.js';
 
@@ -194,7 +195,7 @@ export function refreshRunSheet() {
   if (!W) return;
   const rs = state.runsheet;
   const playing = updateRunSheetButtons();
-  W.title.textContent = state.gig ? `Run Sheet · ${state.gig.name}` : 'Run Sheet';
+  W.title.textContent = state.gig ? `Run Sheet · ${gigName(state.gig)}` : 'Run Sheet';
   for (const c of W.canvases) releaseIfUncached(c);
   W.canvases = [];
   W.pages.replaceChildren();

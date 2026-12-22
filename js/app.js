@@ -2,7 +2,7 @@
 import { h, icon, toast, modal, confirmBox, actionHead, pickFiles, alphaIndex, letterOf } from './ui.js';
 import { fullName, state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet, isVideoSong } from './store.js';
 import { ytButton, editLink, addFromYouTube } from './youtube.js';
-import { gigBar, gigLabel } from './gigs.js';
+import { gigBar, gigLabel, gigName } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount, BANNER_COLORS, hasNotes } from './annot.js';
 import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
@@ -287,7 +287,7 @@ function renderLibrary() {
     const used = new Map();
     for (const sl of state.allSetlists) {
       const g = state.gigs.find(x => x.id === sl.gigId);
-      for (const x of songs) if (sl.songIds.includes(x.id)) used.set(sl.id, `${sl.name}${g ? ' (' + g.name + ')' : ''}`);
+      for (const x of songs) if (sl.songIds.includes(x.id)) used.set(sl.id, `${sl.name}${g ? ' (' + gigName(g) + ')' : ''}`);
     }
     const inSets = songs.filter(x => state.allSetlists.some(sl => sl.songIds.includes(x.id))).length;
     const names = songs.slice(0, 8).map(x => x.name).join(', ') + (songs.length > 8 ? `, and ${songs.length - 8} more` : '');
@@ -354,7 +354,7 @@ function songRow(s, i, sel, list) {
     // Two copies: phone Full mode shows the one inside the details line, everything else the one beside YouTube.
     sheetKind(s),
     ytButton(s, render, list),
-    h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), 'Edit Song'),
+    h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), editWord(s)),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s, startRename) }, icon('more')));
   return row;
 }
@@ -388,6 +388,8 @@ function openSongEditor(s, inPlay = null) {
       else switchSheet(s, what === 'standard', () => openSongEditor(s)); } });
 }
 
+// A YouTube-only song has a note, not a sheet, so its button says what it does.
+const editWord = s => (isVideoSong(s) ? 'Video note' : 'Edit Song');
 // A YouTube-only song has no page to draw on: it can have a banner note (shown above the video) and get a PDF later.
 function videoSongEditor(s, inPlay = null) {
   const refresh = () => { render(); if (inPlay) inPlay.done(); };
@@ -400,7 +402,7 @@ function videoSongEditor(s, inPlay = null) {
     ta.addEventListener('input', () => { s.banner.text = ta.value; put(); });
     const sw = () => h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (s.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
       onclick: e => { s.banner.color = c; put(); e.currentTarget.parentNode.replaceWith(sw()); } })));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: done }, 'Done')),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Video note · ' + s.name), h('button', { class: 'btn primary', onclick: done }, 'Done')),
       h('p', { class: 'hint' }, 'This song is a YouTube video only. The note shows above the video in Play.'),
       ta, sw(),
       h('div', { class: 'menu-list' },
@@ -428,17 +430,17 @@ function songMenu(s, rename) {
       h('div', { class: 'menu-list' },
         rename ? h('button', { class: 'btn', onclick: () => { close(); setTimeout(rename, 50); } }, icon('pencil'), 'Song name and artist') : null,
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
-        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
+        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), editWord(s)),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
         s.chordpro ? h('button', { class: 'btn', onclick: () => { close(); pasteChords(() => render(), s); } }, icon('pencil'), 'Change chord text or layout') : null,
         canMakeStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); makeStandard(s); } }, icon('doc'), 'Make standard sheet…') : null,
         isStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, false); } }, icon('doc'), 'Switch back to the original sheet') : null,
         canUseStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, true); } }, icon('doc'), 'Use the standard sheet') : null,
         isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
-        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF (keeps name, setlists and notes)'),
+        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF…'),
         h('button', { class: 'btn danger', onclick: async () => {
           close();
-          if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every setlist.`, 'Delete song', true)) return;
+          if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every set.`, 'Delete song', true)) return;
           await deleteSong(s.id); render(); toast('Song deleted');
         } }, icon('x'), 'Delete song')));
   });
@@ -790,7 +792,7 @@ async function restoreFromDrive() {
       for (const f of files.slice(0, 15)) {
         list.append(h('button', { class: 'pick-row', onclick: async () => {
           close();
-          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.` + restoreWarning(f), 'Restore', true)) return;
+          if (!await confirmBox('Replace everything?', `Songs, notes and sets on this device will be replaced by “${f.name}”.` + restoreWarning(f), 'Restore', true)) return;
           try { await noReload(async () => { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); setBase(f.id, f.createdTime); await afterRestore(r); hideSync(); }); }
           catch (e) { toast('Restore failed: ' + e.message); }
         } }, h('b', null, f.name), h('span', { class: 'muted' }, ' · ' + f.folder + (f.createdTime ? ' · ' + whenText(Date.parse(f.createdTime)) : ''))));
@@ -964,7 +966,7 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'App version'),
     h('p', null, `Muz Page Turner version ${APP_VERSION}`, build),
     h('div', null, upBtn),
-    h('p', null, 'Updating only replaces the app itself. Your songs, notes and setlists stay on this device.')));
+    h('p', null, 'Updating only replaces the app itself. Your songs, notes and sets stay on this device.')));
 
   v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
     h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
@@ -1008,16 +1010,16 @@ function renderSettings() {
           const text = await f.text();
           let made = '', nm = 0;   // when the file was made and how many songs it holds; a wrong file is refused by restoreBackup below
           try { const d = JSON.parse(text); made = d.exportedAt || ''; nm = (d.songs || []).filter(s => s && s.kind !== 'runsheet').length; } catch {}
-          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”${made ? `, saved ${whenText(Date.parse(made))} with ${nm} song${nm === 1 ? '' : 's'}` : ''}.` + restoreWarning({ createdTime: made }), 'Restore', true)) return;
+          if (!await confirmBox('Replace everything?', `Songs, notes and sets on this device will be replaced by “${f.name}”${made ? `, saved ${whenText(Date.parse(made))} with ${nm} song${nm === 1 ? '' : 's'}` : ''}.` + restoreWarning({ createdTime: made }), 'Restore', true)) return;
           await noReload(async () => afterRestore(await restoreBackup(text)));
         } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
-    h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
+    h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, sets, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);
 
   // Send to a friend (v1.43.0): same as the buttons in Setlists
   v.append(h('div', { class: 'card' }, h('h2', null, 'Send sets or gigs to a friend'),
-    h('p', null, 'Tick any sets or whole gigs and send them as one file by Mail, Messages or AirDrop, with the PDFs and YouTube links. Your friend imports it in Setlists. Songs they already have are kept as they are.'),
+    h('p', null, 'Tick any sets or whole gigs and send them as one file by Mail, Messages or AirDrop, with the PDFs and YouTube links. Your friend imports it in Sets › ⋯. Songs they already have are kept as they are.'),
     h('div', { class: 'view-head' },
       h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, '📤 Send to a friend…'),
       h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, '📥 Import set or gig…'))));
@@ -1053,9 +1055,9 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'Troubleshooting'),
     h('label', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, dbgBox, 'Show debug info in Play (screen sizes and page drawing, for reporting problems)')));
   v.append(h('div', { class: 'card' }, h('h2', null, 'Start again'),
-    h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
+    h('p', null, 'Deletes every song, note and set on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
-      if (!await confirmBox('Delete everything on this device?', 'All songs, notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
+      if (!await confirmBox('Delete everything on this device?', 'All songs, notes and sets on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); closeRunSheet(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
@@ -1126,7 +1128,7 @@ function openPedalSetup() {
       h('div', null, h('button', { class: 'btn small', onclick: () => { resetKeymap(); nextKeys.textContent = getKeymap().next.map(keyLabel).join(' · '); backKeys.textContent = getKeymap().back.map(keyLabel).join(' · '); } }, 'Reset to defaults')),
       h('div', { class: 'always-on' }, h('b', null, 'Always on. '), 'Pedal keys are caught before anything else, so they still turn the page while a text box is selected. (Space is the one exception: it types a space while you are typing.)'),
       h('ol', null,
-        h('li', null, 'In Play the pedal turns the setlist pages. In Edit Song it flips the page you are editing.'),
+        h('li', null, 'In Play the pedal turns the pages of the set. In Edit Song it flips the page you are editing.'),
         h('li', null, 'The pedal only reaches this app while it is the app in front. If another app is open in Split View or Slide Over and you tapped it last, iPadOS sends the pedal there. At gigs, run this app full screen. Guided Access can lock the iPad to it.'),
         h('li', null, 'While the pedal is connected, iPadOS treats it as a keyboard and may hide the on-screen keyboard. To type notes, tap the keyboard button at the bottom right of the screen.')));
   }, { onClose: () => cancelLearn() });

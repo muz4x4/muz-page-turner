@@ -1,6 +1,6 @@
 // Setlists: pick a set, drag songs in from the library, reorder by drag or arrows.
 import { ytButton, addFromYouTube } from './youtube.js';
-import { gigBar, gigLabel } from './gigs.js';
+import { gigBar, gigLabel, gigName } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
 import { setTilesRow, noteUse, setTile } from './setpicker.js';
@@ -29,7 +29,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender(); } });
 
   const importSet = () => importDialog(async () => { await loadAll(); rerender(); });
-  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
+  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Sets'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
 
   if (!sl) {
     view.append(h('div', { class: 'empty' }, h('h2', null, 'No sets yet'), h('p', { class: 'simple-only' }, 'Tap Full at the top to make one.'),
@@ -42,7 +42,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   // ----- left: the setlist -----
   const nameInput = h('input', { class: 'sl-name', value: sl.name, 'aria-label': 'Set name', autocomplete: 'off' });
   // Renaming needs Save or Cancel, so the name box isn't mistaken for a search box (Muz, v1.50.1)
-  const nameSave = h('button', { class: 'btn primary small sl-name-save', hidden: true, onclick: async () => { sl.name = nameInput.value.trim() || 'Setlist'; await saveSetlist(sl); rerender(); toast('Set name saved'); } }, 'Save');
+  const nameSave = h('button', { class: 'btn primary small sl-name-save', hidden: true, onclick: async () => { sl.name = nameInput.value.trim() || 'Set'; await saveSetlist(sl); rerender(); toast('Set name saved'); } }, 'Save');
   const nameCancel = h('button', { class: 'btn small sl-name-cancel', hidden: true, onclick: () => { nameInput.value = sl.name; nameInput.dispatchEvent(new Event('input')); nameInput.blur(); } }, 'Cancel');
   nameInput.addEventListener('input', () => { const ch = nameInput.value !== sl.name; nameSave.hidden = nameCancel.hidden = !ch; playBtn.hidden = ch; });
   nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameSave.click(); if (e.key === 'Escape') nameCancel.click(); });
@@ -101,7 +101,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
 
 
   const nVid = sl.songIds.map(songById).filter(x => x && x.youtube).length;
-  const playBtn = h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist');
+  const playBtn = h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play set');
   // Everything for the whole set sits under one ⋯ (v1.70.0)
   const delSet = async () => {
     if (!await confirmBox('Delete this set?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete set', true)) return;
@@ -207,10 +207,10 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     const gigs = state.gigs.filter(g => !g.archived || g.id === here.id).filter(g => move ? g.id !== here.id : true);
     modal((box, close) => {
       const pick = async g => {
-        if (move && here.base && !await confirmBox('Move it out of Basic Set?', `New gigs are copied from Basic Set, so “${sl.name}” won’t be in new gigs any more. Use Copy to keep it in Basic Set too.`, 'Move it')) return;
+        if (move && here.base && !await confirmBox(`Move it out of “${gigName(here)}”?`, `New gigs are copied from “${gigName(here)}”, so “${sl.name}” won’t be in new gigs any more. Use Copy to keep it there too.`, 'Move it')) return;
         close();
         const r = await sendSetlistTo(sl, g.id, move);
-        const where = g.id === here.id ? 'this gig' : g.name;
+        const where = g.id === here.id ? 'this gig' : gigName(g);
         if (move) currentId = null;
         rerender();
         toast(`${move ? 'Moved' : 'Copied'} “${r.name}” to ${where}`, g.id === here.id ? undefined : { label: 'Go to gig', fn: () => {
@@ -240,11 +240,11 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     if (state.songs.length && !shown.length) libList.append(h('div', { class: 'empty' }, getFilter('setlists').id === 'all' ? 'No songs match.' : 'No songs match this filter.'));
     for (const s of shown) {
       const inSet = sl.songIds.includes(s.id);
-      const handle = h('span', { class: 'handle', 'aria-label': 'Drag into setlist' }, icon('grip'));
+      const handle = h('span', { class: 'handle', 'aria-label': 'Drag into set' }, icon('grip'));
       const row = h('div', { class: 'row lib-row', 'data-letter': letterOf(s.name) }, handle,
         h('button', { class: 'nm nm-play', 'aria-label': 'Play ' + s.name, onclick: () => onPlaySong(s) }, ...nameParts(s)),
         inSet ? h('span', { class: 'in-set' }, 'In set') : null,
-        h('button', { class: 'btn icon', style: { color: 'var(--amber)' }, 'aria-label': 'Add to setlist', onclick: async () => {
+        h('button', { class: 'btn icon', style: { color: 'var(--amber)' }, 'aria-label': 'Add to set', onclick: async () => {
           if (!await okToAdd(s)) return;
           sl.songIds.push(s.id); await saveSetlist(sl); rerender(); toast(`Added ${s.name}`);
         } }, icon('plus')));

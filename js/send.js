@@ -5,6 +5,7 @@
 import { h, toast, modal, pickFiles, confirmBox } from './ui.js';
 import { db, uid } from './db.js';
 import { state, isVideoSong } from './store.js';
+import { gigName } from './gigs.js';
 import { toBase64, fromBase64, saveFile, readShare, importShare } from './backup.js';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -29,13 +30,13 @@ export function sendDialog(currentSet) {
     const tree = h('div', { class: 'snd-tree' });
     for (const g of state.gigs) {
       const sets = state.allSetlists.filter(s => s.gigId === g.id);
-      const gBox = h('input', { type: 'checkbox', 'aria-label': 'Whole gig ' + g.name });
+      const gBox = h('input', { type: 'checkbox', 'aria-label': 'Whole gig ' + gigName(g) });
       const sBoxes = sets.map(s => { const b = h('input', { type: 'checkbox', 'aria-label': s.name }); b.checked = !!currentSet && s.id === currentSet.id; return { s, b }; });
       gBox.addEventListener('change', () => { sBoxes.forEach(x => { x.b.checked = gBox.checked; x.b.disabled = gBox.checked; }); update(); });
       sBoxes.forEach(x => x.b.addEventListener('change', update));
       rows.push({ g, gBox, sBoxes });
       tree.append(h('div', { class: 'snd-gig' },
-        h('label', { class: 'snd-gigrow' }, gBox, h('b', null, g.name), g.date ? h('span', { class: 'sub' }, g.date) : null,
+        h('label', { class: 'snd-gigrow' }, gBox, h('b', null, gigName(g)), g.date ? h('span', { class: 'sub' }, g.date) : null,
           g.practice ? h('span', { class: 'chip practice-chip' }, 'Practice') : null, h('span', { class: 'snd-whole' }, 'whole gig')),
         sets.length ? h('div', { class: 'snd-sets' }, ...sBoxes.map(x => h('label', { class: 'snd-setrow' }, x.b, h('span', null, x.s.name), h('span', { class: 'chip' }, String(x.s.songIds.length))))) : h('p', { class: 'hint snd-none' }, 'No sets')));
     }
@@ -59,7 +60,7 @@ export function sendDialog(currentSet) {
     };
     function fileName({ gigs, sets }) {
       if (gigs.length === 1 && !sets.length) return safeName(gigs[0].name) + '.mpt';
-      if (!gigs.length && sets.length === 1) { const g = state.gigs.find(x => x.id === sets[0].gigId); return safeName(sets[0].name + (g ? ' - ' + g.name : '')) + '.mpt'; }
+      if (!gigs.length && sets.length === 1) { const g = state.gigs.find(x => x.id === sets[0].gigId); return safeName(sets[0].name + (g ? ' - ' + gigName(g) : '')) + '.mpt'; }
       const n = gigs.length + sets.length;
       return `Muz Page Turner - ${plural(n, gigs.length && !sets.length ? 'gig' : 'item')}.mpt`;
     }
@@ -89,7 +90,7 @@ export function sendDialog(currentSet) {
       try {
         const json = await buildFile(p, { pdfs: oPdf.box.checked, youtube: oYt.box.checked, notes: oNotes.box.checked, runsheet: oRs.box.checked });
         const ok = await saveFile(fileName(p), json, 'application/json');
-        if (ok) { close(); toast('File ready. Your friend opens it in Setlists › Import.'); }
+        if (ok) { close(); toast('File ready. Your friend opens it in Sets › ⋯ › Import.'); }
       } catch (e) { toast('Could not make the file: ' + e.message); }
       sendBtn.disabled = false; sendBtn.textContent = 'Email / share…';
     }
@@ -200,11 +201,11 @@ export async function importDialog(onDone) {
       if (data.sets.length) {
         const gigTile = (id, title, sub) => h('button', { class: 'set-tile' + (target === id ? ' on' : ''), onclick: () => { target = id; draw(); } }, h('b', null, title), h('span', { class: 'st-sub' }, sub));
         body.append(h('h3', { class: 'snd-q' }, data.sets.length === 1 ? `Put “${data.sets[0].name}” in which gig?` : `Put the ${data.sets.length} sets in which gig?`),
-          h('div', { class: 'set-grid snd-gigs' }, ...state.gigs.map(g => gigTile(g.id, g.name, plural(state.allSetlists.filter(s => s.gigId === g.id).length, 'set'))),
+          h('div', { class: 'set-grid snd-gigs' }, ...state.gigs.map(g => gigTile(g.id, gigName(g), plural(state.allSetlists.filter(s => s.gigId === g.id).length, 'set'))),
             gigTile('new', '+ New gig', `named “${fromGig}”`)));
         const tg = state.gigs.find(g => g.id === target);
         const names = new Set(target === 'new' ? [] : state.allSetlists.filter(s => s.gigId === target).map(s => s.name.toLowerCase()));
-        data.sets.forEach((s, i) => { const b = clashBlock('s' + i + ':' + target, 'set', s.name, tg ? tg.name : '', names); if (b) body.append(b); });
+        data.sets.forEach((s, i) => { const b = clashBlock('s' + i + ':' + target, 'set', s.name, tg ? gigName(tg) : '', names); if (b) body.append(b); });
       }
       const gnames = new Set(state.gigs.filter(g => !g.base).map(g => g.name.toLowerCase()));
       data.gigs.forEach((g, i) => {
