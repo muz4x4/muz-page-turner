@@ -1315,3 +1315,16 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 @media (min-width: 701px) and (min-height: 501px) {
   .pc-tawrap { flex: 1; min-height: 200px; }
 }
+
+/* Zoom the sheet beside the words (v1.68.0, Muz) */
+.pc-prev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-bottom: 8px; }
+.pc-prev-top .pc-prev-head { margin: 0; }
+.pc-zbtns { display: flex; gap: 6px; }
+.pc-zbtns[hidden] { display: none; }
+.pc-zbtns .btn { min-width: 44px; min-height: 40px; font-weight: 700; }
+.pc-zbtns .pc-zpct { min-width: 68px; }
+.pc-zoom { position: relative; overflow: hidden; touch-action: pan-x pan-y; cursor: text; flex: none; box-shadow: 0 2px 10px rgba(0,0,0,.5); border-radius: 2px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pc-zoom.zoomed { touch-action: none; }
+.pc-zoom canvas { display: block; transform-origin: 0 0; box-shadow: none; }
+.pc-zoom .pc-sharp { position: absolute; left: 0; top: 0; }
+.pc-cur-line.dim { opacity: .55; }
