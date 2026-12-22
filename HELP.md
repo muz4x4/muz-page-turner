@@ -301,9 +301,9 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 4. Share chosen gigs with the band
 5. Import a band share (adds, never wipes)
 
-1. The cloud button at the top backs up to your own Google Drive › Muz Page Turner: every PDF, note, set, gig, Run Sheet and pedal key, plus each song as a PDF with your notes drawn in. It always opens a window first; a backup only starts when you tap for it.
+1. The cloud button at the top backs up to your own Google Drive › Muz Page Turner: every PDF, note, set, gig, Run Sheet and pedal key, plus each sheet song as a PDF with any notes drawn in (only songs that changed are sent again). It always opens a window first; a backup only starts when you tap for it.
 2. Traffic light on the cloud button: green = all backed up, yellow = some changes since, red (pulsing) = back up soon (never backed up, 15+ changes, 3+ new PDFs, or a week). Tap it to see e.g. “Last backup 2 days ago. 4 changes since.”
-3. The window shows the folder, Google Drive space left (green / yellow / red; it won’t start if there isn’t room) and the file name (rename it to keep it forever; standard names keep the 10 newest).
+3. The window shows the folder, Google Drive space left (green / yellow / red; it won’t start if there isn’t room) and the file name (it gets the time the file was saved; rename it to keep it forever; standard names keep the 10 newest).
 4. Keep the app open with the screen on until it says “Backed up”: iPad and iPhone pause apps you leave. A stopped backup never leaves a broken file, and the app offers “Back up now”.
 5. Choose backup folder (Settings › Backup): tiles for each folder in My Drive › Muz Page Turner, “+ New folder”, and Move or Leave old backups.
 6. Settings › “Save backup file to this iPad”: the same backup as a file in Files, no Google needed.

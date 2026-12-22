@@ -4,7 +4,7 @@ import { fullName, state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSon
 import { ytButton, editLink, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
-import { annCount, BANNER_COLORS } from './annot.js';
+import { annCount, BANNER_COLORS, hasNotes } from './annot.js';
 import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
 import { setTilesRow, noteUse } from './setpicker.js';
 import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './transpose.js';
@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.66.1';
+export const APP_VERSION = '1.66.2';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -96,10 +96,12 @@ function startBackup() {
   if (!drive.isConfigured()) { backupNow(); return; }
   const last = localStorage.getItem('mpt.lastBackup'), bl = backupLevel(state.songs.length);
   modal((box, close) => {
-    const name = h('input', { type: 'text', class: 'bk-name bk-file', value: drive.defaultBackupName(), maxlength: 100, enterkeyhint: 'go', 'aria-label': 'Backup file name',
+    const standardName = drive.defaultBackupName();
+    const name = h('input', { type: 'text', class: 'bk-name bk-file', value: standardName, maxlength: 100, enterkeyhint: 'go', 'aria-label': 'Backup file name',
       onkeydown: e => { if (e.key === 'Enter') go1(); } });
     const space = h('p', { class: 'bk-space' }, drive.isSignedIn() ? 'Checking Google Drive space…' : 'Google Drive space shows once you are connected.');
-    const go1 = () => { const n = name.value; close(); backupNow(n); };
+    // Name left as it is: backupToDrive puts in the time the file is saved.
+    const go1 = () => { const n = name.value; close(); backupNow(n === standardName ? undefined : n); };
     // Folder tiles right here: tap one to back up there (it becomes the folder from now on).
     const path = h('b', { class: 'bk-path' }, drive.backupFolderPath());
     const tiles = h('div', { class: 'set-tiles bk-tiles' }, h('span', { class: 'hint' }, drive.isSignedIn() ? 'Loading folders…' : drive.backupFolderName()));
@@ -127,7 +129,7 @@ function startBackup() {
       h('div', { class: 'bk-pick' }, h('span', { class: 'bk-pick-l' }, 'Backup folder'), tiles, newRow),
       space,
       h('label', { class: 'bk-name-row' }, h('span', null, 'Backup file name'), h('span', { class: 'bk-name-box' }, name, h('span', { class: 'muted' }, '.json'))),
-      h('p', { class: 'hint' }, 'The date and time are your own time. Backups with the standard name: the 10 newest are kept. If you change the name, that backup is kept until you delete it in Google Drive.'),
+      h('p', { class: 'hint' }, 'The time is updated to when the file is saved. Backups with the standard name: the 10 newest are kept. If you change the name, that backup is kept until you delete it in Google Drive.'),
       h('p', { class: 'bk-warn' }, '⚠ Keep the app open with the screen on until it says “Backed up”.'),
       h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
         h('button', { class: 'btn', onclick: close }, 'Cancel'),
@@ -745,13 +747,13 @@ async function backupNow(fileName) {
   const tidy = () => { document.removeEventListener('visibilitychange', onVis); try { lock && lock.release(); } catch {} };
   try {
     const json = await makeBackup();
-    // PDFs with notes are only made for songs that changed since the last backup (see drive.backupToDrive).
+    // Song PDFs are only made for songs that changed since the last backup (see drive.backupToDrive).
     const edited = [];
     for (const s of state.songs.filter(x => !isVideoSong(x)))
-      edited.push({ name: s.name, sig: pdfSig(s), oldSig: oldPdfSig(s), make: () => exportAnnotatedPdf(s) });
+      edited.push({ name: s.name, sig: pdfSig(s), oldSig: oldPdfSig(s), notes: hasNotes(s), make: () => exportAnnotatedPdf(s) });
     for (const g of state.gigs) {
       const rs = g.runsheetId && state.runsheets.get(g.runsheetId);
-      if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), oldSig: oldPdfSig(rs), make: () => exportAnnotatedPdf(rs) });
+      if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), oldSig: oldPdfSig(rs), notes: hasNotes(rs), make: () => exportAnnotatedPdf(rs) });
     }
     const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; }, fileName);
     closeIt();
@@ -759,14 +761,14 @@ async function backupNow(fileName) {
     markBackedUp();
     if (drive.backupToDrive.lastFile) setBase(drive.backupToDrive.lastFile.id, drive.backupToDrive.lastFile.at);
     hideSync();
-    const mk = drive.backupToDrive.lastMade || 0;
-    toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}. ${mk ? `${mk} PDF${mk === 1 ? '' : 's'} with notes updated` : 'No PDFs with notes needed updating'}.`);
+    const mk = drive.backupToDrive.lastMade || 0, nt = drive.backupToDrive.lastNoted || 0;
+    toast(`Backed up ${state.songs.length} songs and ${state.gigs.length} gig${state.gigs.length === 1 ? '' : 's'} to ${where}. ${mk ? `${mk} song PDF${mk === 1 ? '' : 's'} updated (${nt} with notes)` : 'No song PDFs needed updating'}.`);
   } catch (e) {
     tidy();
     closeIt();
     if (e.noSpace) toast(e.message, { label: 'OK', ms: 30000, fn: () => {} });
     else if (/quota|storage.*(full|exceeded)/i.test(e.message || '')) toast('Google Drive is full, so the backup could not be saved. Free up space in Google Drive, then try again.', { label: 'OK', ms: 30000, fn: () => {} });
-    else if (e.dataSaved) { markBackedUp(); if (drive.backupToDrive.lastFile) setBase(drive.backupToDrive.lastFile.id, drive.backupToDrive.lastFile.at); hideSync(); toast(`Songs, notes and sets are backed up. The PDFs with notes stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() }); }
+    else if (e.dataSaved) { markBackedUp(); if (drive.backupToDrive.lastFile) setBase(drive.backupToDrive.lastFile.id, drive.backupToDrive.lastFile.at); hideSync(); toast(`Songs, notes and sets are backed up. The song PDFs stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() }); }
     else if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
     else if (wentAway) toast('Backup stopped because the app left the screen. Keep it open with the screen on, then try again.', { label: 'Back up now', ms: 15000, fn: () => startBackup() });
     else toast('Backup failed: ' + e.message, { label: 'Try again', ms: 15000, fn: () => startBackup() });
@@ -966,7 +968,7 @@ function renderSettings() {
     h('div', { class: 'view-head' },
       h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: () => startBackup() }, icon('cloud'), 'Back up to my Drive'),
       h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
-    h('p', { class: 'hint' }, 'Each Drive backup also saves every song as a PDF with your notes drawn in. The 10 newest standard-named backups are kept in each folder; older ones go to the Drive bin.'),
+    h('p', { class: 'hint' }, 'Each Drive backup also saves every sheet song as a PDF, with any notes drawn in. Only songs that changed are sent again. The 10 newest standard-named backups are kept in each folder; older ones go to the Drive bin.'),
     h('h3', { class: 'bk-h' }, icon('ipad'), 'On this device (local file)'),
     h('p', null, 'Saves one backup file on this iPad, not online. In the box that opens, tap “Save to Files” and pick a folder, for example On My iPad › Downloads. The app can’t see which folder you picked, so remember it. If you pick iCloud Drive instead, the file goes to the cloud too.'),
     h('div', { class: 'view-head' },
