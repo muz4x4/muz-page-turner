@@ -95,7 +95,10 @@ export function openCheck(opts) {
     bigNext.style.left = (b.right - W.left - 6 - (bigNext.offsetWidth || 64)) + 'px'; bigNext.style.right = 'auto'; bigNext.style.top = y + 'px';
   }
   const list = h('div', { class: 'ck-list' });
-  const close = () => { alive = false; setPedalHandler(null); zoom.reset(); ro && ro.disconnect(); wrap.remove(); stdDoc && stdDoc.loadingTask.destroy().catch(() => {}); };
+  // Pages still being drawn. Closing waits for them before it lets the PDF go: pulling it away part way gave an error (v1.70.0).
+  const drawing = new Set();
+  const draw = (...a) => { const p = drawPage(...a); drawing.add(p); p.catch(() => {}).finally(() => drawing.delete(p)); return p; };
+  const close = () => { alive = false; setPedalHandler(null); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(() => stdDoc && stdDoc.loadingTask.destroy()).catch(() => {}); };
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
@@ -187,7 +190,7 @@ export function openCheck(opts) {
       const r = cur[side]; if (!r) continue;
       const w = parseFloat(r.canvas.style.width), want = Math.min(w * z, 2600 / dpr);   // an iPad limits how big a picture can be
       if (want * dpr <= r.canvas.width * 1.1) continue;
-      const n = await drawPage(doc, shown[side] + 1, want).catch(() => null);
+      const n = await draw(doc, shown[side] + 1, want).catch(() => null);
       if (!alive || my !== job || !n) return;
       n.canvas.style.width = w + 'px'; n.canvas.style.height = r.canvas.style.height;
       r.canvas.replaceWith(n.canvas); r.canvas.width = r.canvas.height = 0;
@@ -230,8 +233,8 @@ export function openCheck(opts) {
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));
     const [o, s] = await Promise.all([
-      po < nOrig ? drawPage(origDoc, po + 1, w) : null,
-      ps < nStd ? drawPage(stdDoc, ps + 1, w) : null]);
+      po < nOrig ? draw(origDoc, po + 1, w) : null,
+      ps < nStd ? draw(stdDoc, ps + 1, w) : null]);
     if (!alive || my !== job) return;
     cur = { o, s }; shown = { o: po, s: ps };
     colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (po + 1) + '.'));

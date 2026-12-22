@@ -114,3 +114,22 @@ test('Check: a pinch zooms both sheets together, and the pedal turns their pages
   await page.locator('.ck-overlay').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.ck-overlay')).toHaveCount(0);
 });
+
+test('Check: closing it while pages are still being drawn gives no error', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  for (const wait of [0, 5, 15, 30, 60]) {
+    await page.evaluate(async () => {
+      const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+      pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60), notes: [] });
+    });
+    await expect(page.locator('.ck-page > canvas')).toHaveCount(2);
+    await page.evaluate(async ms => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      if (ms) await new Promise(r => setTimeout(r, ms));
+      [...document.querySelectorAll('.ck-btns .btn')].find(b => b.textContent === 'Cancel').click();
+    }, wait);
+    await expect(page.locator('.ck-overlay')).toHaveCount(0);
+    await page.waitForTimeout(300);
+  }
+});   // the page itself fails the test if it reports an error
