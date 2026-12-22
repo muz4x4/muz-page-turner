@@ -156,3 +156,26 @@ test('a closed or never opened video stays out of the way', async ({ page }) => 
   await expect(page.locator('.yt-win')).toBeHidden();
   expect(await playing(page)).toEqual([]);
 });
+
+test('editing a song in Play leaves the floating video playing, and the set cannot move underneath', async ({ page }) => {
+  await start(page, ['a', 'b'], { open: false });
+  await page.locator('.play-exit').click();
+  // play again through the app, so Edit Song is there
+  await page.locator('#modeSw [data-m=full]').click();
+  await page.locator('#playBtn').click();
+  await page.locator('.modal .pick-row', { hasText: 'Whole library' }).click();
+  await title(page).click();
+  await page.locator('.modal .pick-row', { hasText: 'Tune A' }).click();
+  await page.locator('.play-bar .btn', { hasText: 'YouTube' }).click();
+  await expect.poll(() => playing(page)).toEqual([V.a]);
+  await page.locator('.play-bar .edit-song-btn').click();
+  await expect(page.locator('.play-edit .ed')).toBeVisible();
+  await expect(page.locator('.yt-win')).toBeVisible();
+  expect(await playing(page)).toEqual([V.a]);
+  await ended(page);   // Mini with Auto-next on would normally turn the sheet
+  await page.locator('.play-edit').getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('.play-edit')).toHaveCount(0);
+  await expect(title(page)).toContainText('Tune A');
+  await nextSong(page);
+  await expect(title(page)).toContainText('Tune B');
+});

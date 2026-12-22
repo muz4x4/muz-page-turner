@@ -1287,3 +1287,17 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 .ytl-bar { z-index: 6; }
 .ytl-bar::after { left: 0; right: 0; top: -18px; bottom: 0; }
 .lch-grip:active span, .sl-split:active span, .pc-splitter:active span, .pv-split:active span { opacity: 1; box-shadow: 0 0 0 4px rgba(245,166,35,.45); }
+
+/* ===== Edit Song from Play (v1.67.0): above Play, below the floating video and Run Sheet ===== */
+.play-edit { position: fixed; inset: 0; z-index: 60; }
+body.simple .play-bar .edit-song-btn { display: none !important; }
+.play-bar .edit-song-btn { flex: none; }
+/* Room for the song title: portrait iPad shows Tap zones and Buttons as pictures only, iPhone all but Exit */
+@media (max-width: 1000px) and (orientation: portrait) {
+  .play-bar .zones-btn, .play-bar .btns-btn { font-size: 0; gap: 0; min-width: 44px; justify-content: center; }
+}
+@media (max-width: 700px) {
+  .play-bar .edit-song-btn .es-lbl { display: none; }
+  .play-bar .play-yt { font-size: 0; gap: 0; }
+  .play-bar .play-yt, .play-bar .edit-song-btn { min-width: 44px; justify-content: center; }
+}

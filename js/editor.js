@@ -39,8 +39,8 @@ const SVG = {
 };
 const svg = name => { const s = icon('x'); s.innerHTML = SVG[name]; s.setAttribute('width', '22'); s.setAttribute('height', '22'); return s; };
 
-export function openEditor(container, song, { onDone, onSheet, noBanner = false }) {
-  let pi = 0;
+export function openEditor(container, song, { onDone, onSheet, noBanner = false, page = 0 }) {
+  let pi = Math.max(0, Math.min(page, song.pageCount - 1));
   let disp = { w: 0, h: 0 };     // page area size at zoom 1 (CSS px)
   let bandPx = 0;                // banner strip above the page (CSS px, zoom 1)
   let fitPageZ = 1;              // the zoom that shows the whole page

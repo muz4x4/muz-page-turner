@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.66.0';
+export const APP_VERSION = '1.67.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -197,7 +197,7 @@ function render() {
 function play(ids, title, startSong = 0, mode = 'sheets') {
   if (!ids.length) { toast('Nothing to play yet'); return false; }
   if (editor) { editor.cleanup(); editor = null; }
-  if (!startPlay(ids, { title, startSong, mode, onExit: () => { render(); updateRunSheetButtons(); } })) {
+  if (!startPlay(ids, { title, startSong, mode, onEdit: openSongEditor, onExit: () => { render(); updateRunSheetButtons(); } })) {
     toast(mode === 'yt' ? 'None of these songs has a YouTube link' : 'Nothing to play yet'); return false;
   }
   updateRunSheetButtons(); // an open Run Sheet stays on top while playing
@@ -387,9 +387,23 @@ function songRow(s, i, sel, list) {
   return row;
 }
 
-function openSongEditor(s) {
-  if (isVideoSong(s)) { videoSongEditor(s); return; }
+// inPlay: opened from the Edit Song button in Play (v1.67.0). The editor sits in its own layer above
+// Play, and every way out of it goes back to the sheet: { page, done, reopen } come from play.js.
+function openSongEditor(s, inPlay = null) {
+  if (isVideoSong(s)) { videoSongEditor(s, inPlay); return; }
   if (editor) editor.cleanup();
+  if (inPlay) {
+    const layer = h('div', { class: 'play-edit' });
+    document.body.append(layer);
+    const leave = () => { editor = null; layer.remove(); };
+    const { done, reopen } = inPlay;
+    editor = openEditor(layer, s, { page: inPlay.page, onDone: () => { leave(); done(); },
+      onSheet: what => { leave();
+        if (what === 'make') makeStandard(s, reopen, inPlay);
+        else if (what === 'edit') pasteChords(reopen, s, null, reopen, done);
+        else switchSheet(s, what === 'standard', reopen); } });
+    return;
+  }
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === 'library'));
   view = 'library';
   editor = openEditor(main, s, { onDone: () => { editor = null; render(); },
@@ -401,20 +415,21 @@ function openSongEditor(s) {
 }
 
 // A YouTube-only song has no page to draw on: it can have a banner note (shown above the video) and get a PDF later.
-function videoSongEditor(s) {
+function videoSongEditor(s, inPlay = null) {
+  const refresh = () => { render(); if (inPlay) inPlay.done(); };
   modal((box, close) => {
     const ta = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. Capo 2 · practise the solo at 0.75×', rows: 3 });
     ta.value = s.banner.text || '';
     ta.addEventListener('input', () => { s.banner.text = ta.value; saveSong(s); });
     const sw = () => h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (s.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
       onclick: e => { s.banner.color = c; saveSong(s); e.currentTarget.parentNode.replaceWith(sw()); } })));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: () => { close(); render(); } }, 'Done')),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: close }, 'Done')),
       h('p', { class: 'hint' }, 'This song is a YouTube video only. The note shows above the video in Play.'),
       ta, sw(),
       h('div', { class: 'menu-list' },
-        h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, 'Change the YouTube link'),
-        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, icon('doc'), 'Attach a PDF (makes it a normal song)')));
-  }, { onClose: () => render() });
+        h('button', { class: 'btn', onclick: () => { close(); editLink(s, refresh); } }, 'Change the YouTube link'),
+        h('button', { class: 'btn', onclick: async () => { close(); if (await replacePdf(s)) refresh(); } }, icon('doc'), 'Attach a PDF (makes it a normal song)')));
+  }, { onClose: refresh });
 }
 
 // iPhone: one "+ Add songs" button opens big tiles for the three ways to add (YouTube, The Pints, Files: Muz's order of use).
@@ -454,14 +469,14 @@ function songMenu(s, rename) {
 
 // "Make standard sheet" (v1.45.0): read the chords and words from the song's PDF and show them
 // in the Paste chords window to check, then use the standard sheet. The original is kept.
-async function makeStandard(s, after) {
+async function makeStandard(s, after, inPlay = null) {
   try {
     toast('Reading the song…');
     const notes = [];
     const text = await pdfToChordText(s, notes);
-    if (!text.trim()) { toast('No words or chords could be read from this PDF (it may be a scan or a picture).'); return; }
-    pasteChords(() => { render(); after && after(); }, null, { song: s, text, notes, onCancel: () => openSongEditor(s) });
-  } catch (e) { toast('Could not read the PDF: ' + e.message); }
+    if (!text.trim()) { toast('No words or chords could be read from this PDF (it may be a scan or a picture).'); if (inPlay) inPlay.done(); return; }
+    pasteChords(() => { render(); after && after(); }, null, { song: s, text, notes, onCancel: inPlay ? inPlay.reopen : () => openSongEditor(s) }, null, inPlay && inPlay.done);
+  } catch (e) { toast('Could not read the PDF: ' + e.message); if (inPlay) inPlay.done(); }
 }
 async function switchSheet(s, std, after) {
   try {
@@ -494,6 +509,7 @@ async function replacePdf(s) {
     await dropStandard(s);   // a new PDF: any standard sheet and kept original go
     const was = isVideoSong(s);
     await saveSong(s); render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
+    return true;
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
 }
 

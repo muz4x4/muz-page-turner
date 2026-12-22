@@ -28,8 +28,9 @@ function siteRow() {
 }
 
 // song given = change the chord text of a pasted song.
+// onClose runs however the window goes away (also a tap outside it), before onDone or onCancel.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
-export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
+export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null) {
   const cs = conv && conv.song;
   modal((box, close) => {
     box.classList.add('pc-modal');
@@ -304,5 +305,5 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null) {
       } catch (e) { addBtn.disabled = false; toast('Could not save: ' + e.message); }
     }
     setTimeout(update, 0);   // after the window is on screen, so the preview knows its width
-  });
+  }, { onClose });
 }
