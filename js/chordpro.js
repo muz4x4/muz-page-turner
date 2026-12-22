@@ -93,6 +93,9 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
   const isContent = l => chordOnly(l) || hasInline(l) || !!sectionLabel(l) || /^\s*strum\s*:/i.test(l);
   const first = lines.findIndex(isContent);
   const out = [];
+  // from[k] = the line of the box that out[k] came from, so a tap on the sheet can find it (v1.68.0)
+  const from = []; let at = -1;
+  const stamp = i => { for (let k = 0; k < out.length; k++) if (from[k] == null) from[k] = at; at = i; };
   const meta = l => {
     let m;
     if ((m = /^\s*key\s*:?\s*([A-G][#b]?m?)\b/i.exec(l))) { info.key = info.key || m[1]; return true; }
@@ -101,6 +104,7 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
   };
   // Lines before the song starts: title/artist, site menus and ratings.
   for (let i = 0; i < (first < 0 ? 0 : first); i++) {
+    stamp(i);
     let l = lines[i].trim();
     if (!l) continue;
     let m;
@@ -131,6 +135,7 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
     out.push(l);
   }
   for (let i = first < 0 ? lines.length : first; i < lines.length; i++) {
+    stamp(i);
     const l = lines[i];
     const t = l.trim();
     if (!t) { out.push(''); continue; }
@@ -157,12 +162,12 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
       info.chordLines++;
       if (isStrum(l)) {
         out.push(`{strum: ${strumText(l)}}`);
-        if (lines[i + 1] && ACCENT_RE.test(lines[i + 1])) { out.push(alignAccent(l, lines[i + 1]) || ' '); i++; }
+        if (lines[i + 1] && ACCENT_RE.test(lines[i + 1])) { out.push(alignAccent(l, lines[i + 1]) || ' '); from[out.length - 1] = ++i; }
         continue;
       }
       const next = lines[i + 1];
       if (!hasBar(l) && next && next.trim() && !chordOnly(next) && !sectionLabel(next.trim()) && !hasInline(next) && !/^\s*strum/i.test(next)) {
-        out.push(mergeLine(l, next)); i++; continue;
+        out.push(mergeLine(l, next)); from[out.length - 1] = { chords: i, words: ++i }; continue;
       }
       out.push(hasBar(l) ? barLine(l) : bracketChords(l, true));
       continue;
@@ -171,8 +176,9 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
     out.push(l);
   }
   // no more than one blank line in a row, none at the ends
-  const tidy = [];
-  for (const l of out) if (l || (tidy.length && tidy[tidy.length - 1] && !/^\{start_of_[a-z]+: [^}]*\}$/.test(tidy[tidy.length - 1]))) tidy.push(l);   // no blank line straight after a section name
+  stamp(-1);
+  const tidy = [], tidyFrom = [];
+  for (const [k, l] of out.entries()) if (l || (tidy.length && tidy[tidy.length - 1] && !/^\{start_of_[a-z]+: [^}]*\}$/.test(tidy[tidy.length - 1]))) { tidy.push(l); tidyFrom.push(from[k]); }   // no blank line straight after a section name
   while (tidy.length && !tidy[tidy.length - 1]) tidy.pop();
   const tc = s => s && s === s.toUpperCase() && /[A-Z]{3}/.test(s) ? s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (a, b, c) => b + c.toUpperCase()) : s;
   info.name = tc(info.name); info.artist = tc(info.artist);
@@ -181,6 +187,7 @@ export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}
   if (info.artist) head.push(`{artist: ${info.artist}}`);
   if (info.key || info.capo) head.push([info.key && `{key: ${info.key}}`, info.capo && `{capo: ${info.capo}}`].filter(Boolean).join(' '));
   info.text = [...head, ...tidy].join('\n');
+  info.from = [...head.map(() => -1), ...tidyFrom.slice(0, tidy.length)];
   return info;
 }
 
@@ -196,6 +203,7 @@ function fromChordPro(text, info) {
     if (hasInline(l) || /\{\s*strum/i.test(l)) info.chordLines++;
   }
   info.text = text.replace(/\s+$/, '');
+  info.from = info.text.split('\n').map((l, i) => i);
   return info;
 }
 
@@ -232,7 +240,11 @@ function direction(t) {
 }
 export function parseSong(text) {
   const song = { title: '', artist: '', key: '', capo: '', items: [] };
+  // each item remembers its line (src), so a tap on the sheet can find it (v1.68.0)
+  let at = -1;
+  const stamp = () => { for (let k = song.items.length - 1; k >= 0 && song.items[k].src == null; k--) song.items[k].src = at; };
   for (const raw of text.split('\n')) {
+    stamp(); at++;
     if (/^\s*#/.test(raw)) continue;
     let line = raw.replace(/\s+$/, '');
     let label = null, strum = null, note = null, any = false;
@@ -261,7 +273,7 @@ export function parseSong(text) {
     if (!line.trim()) { song.items.push({ type: 'blank' }); continue; }
     // "> > .   > >" straight under a strum line belongs to it, letter for letter (v1.61.0)
     const lastIt = song.items[song.items.length - 1];
-    if (lastIt && lastIt.type === 'strum' && lastIt.accent == null && ACCENT_RE.test(line)) { lastIt.accent = line; continue; }
+    if (lastIt && lastIt.type === 'strum' && lastIt.accent == null && ACCENT_RE.test(line)) { lastIt.accent = line; lastIt.accentSrc = at; continue; }
     // a leftover title line at the top ("Hurts so Good" under the sheet's own title) is not drawn twice (v1.61.3)
     if (song.title && !song.items.some(x => x.type !== 'blank') && fuzzyTitle(stripColours(line)) === fuzzyTitle(song.title)) continue;
     // directions in capitals or starting with Repeat: "VERSE II", "INTRO TO END", "Repeat Intro G X2" -> a band (Muz, v1.61.3)
@@ -298,6 +310,7 @@ export function parseSong(text) {
     }
     song.items.push({ type: 'line', text: line });
   }
+  stamp();
   // Standard layout (Muz): a row of chords at the top is the Intro, at the end it is the Ending.
   const real = song.items.map((it, k) => [it, k]).filter(([it]) => it.type !== 'blank' && it.type !== 'note');
   const name = (pos, label) => {
@@ -305,7 +318,7 @@ export function parseSong(text) {
     if (!it || it.type !== 'line' || !chordRow(it.text)) return;
     const before = real[pos - 1];
     if (before && before[0].type === 'tag' && !before[0].rest) return;   // it already has a section name
-    song.items[k] = { type: 'tag', label, rest: it.text.trim() };
+    song.items[k] = { type: 'tag', label, rest: it.text.trim(), src: it.src };
   };
   if (real.length > 1) { name(0, 'Intro'); name(real.length - 1, 'Ending'); }
   return song;
@@ -406,11 +419,14 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
     }
     return [row, { kind: 'strum', runs: ar, w: aw }];
   };
+  let done = 0, src = null;
+  const stamp = () => { for (; done < rows.length; done++) if (rows[done].src == null) rows[done].src = src; };
   for (const it of song.items) {
+    stamp(); src = it.src;
     if (it.type === 'blank') { rows.push({ kind: 'blank' }); continue; }
     if (it.type === 'plain') { const t = stripColours(it.text); rows.push({ kind: 'lyric', runs: [{ col: 0, s: t, st: 'text' }], w: t.length }); continue; }
     if (it.type === 'note') { const t = stripColours(it.text); rows.push({ kind: 'note', runs: [{ col: 0, s: t, st: 'note' }], w: t.length }); continue; }
-    if (it.type === 'strum') { rows.push(...strumRow(stripColours(it.text), it.accent && stripColours(it.accent))); continue; }
+    if (it.type === 'strum') { rows.push(...strumRow(stripColours(it.text), it.accent && stripColours(it.accent))); if (it.accent) rows[rows.length - 1].src = it.accentSrc; continue; }
     if (it.type === 'tag') {
       if (rows.length && rows[rows.length - 1].kind !== 'blank') rows.push({ kind: 'blank' });   // a little space before each section
       const r = it.rest ? (glued(it.rest) ? null : runLine(it.rest, 'tagline')) : null;
@@ -422,6 +438,7 @@ function layoutRows(song, tr, inline, cwid = c => c.length) {
     }
     rows.push(...lyricRows(it.text));
   }
+  stamp();
   function lyricRows(text) {
     const segs = segments(text);
     if (!segs.some(s => s.t === 'chord')) {
@@ -583,9 +600,10 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const cw = fs * 0.6;
   const subText = [artist, tk ? (shift ? `Key ${keyName(tk)} (transposed from ${keyName(keyInfo.orig)})` : `Key ${keyName(tk)}`) : '', song.capo && song.capo !== '0' ? `Capo ${song.capo}` : '', withYear(extra.date || '')].filter(Boolean).join('  ·  ');
 
-  // where each row is drawn, so a tap on the preview can find its line in the text (v1.61.5, Muz)
-  const map = { W, H, cw, pages: [] };
-  const rowText = r => { let t = ''; for (const run of r.runs || []) { if (t.length < run.col) t = t.padEnd(run.col, ' '); t += run.s; } return t; };
+  // where every letter and chord is drawn, so a tap on the preview finds its spot in the text (v1.61.5, exact since v1.68.0, Muz)
+  const map = { W, H, pages: [] };
+  const wide = (font, s, size) => font.widthOfTextAtSize(safe(font, s), size);
+  const letters = (font, s, size, x) => { const out = []; for (const ch of s) { const w = wide(font, ch, size); if (/\S/.test(ch)) out.push({ k: 't', s: ch.toLowerCase(), a: x, b: x + w }); x += w; } return out; };
   pages.forEach((pcols, pi) => {
     const page = doc.addPage(A4);
     const mrows = []; map.pages.push(mrows);
@@ -627,11 +645,8 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
       for (const g of groups) for (let gi = 0; gi < g.rows.length; gi++) {
         const r = g.rows[gi];
         const rh = hOf(r);
-        if (r.kind !== 'blank') {
-          // a chord row is found by the words under it
-          const nx = r.kind === 'chords' && r.pair ? g.rows[gi + 1] : null;
-          mrows.push({ top: H - y, bot: H - y + rh, x0, text: nx ? rowText(nx) : r.tag && !(r.runs || []).length ? r.tag : rowText(r) || r.tag || '' });
-        }
+        const spot = { top: H - y, bot: H - y + rh, x0, x1: x0 + colW, line: r.src, over: r.kind === 'chords' && !!r.pair, toks: [] };
+        if (r.kind !== 'blank') mrows.push(spot);
         // a chord row sits close to its own words below (Muz, v1.61.1): lower in its row, clear of the letters
         const base = y - rh + fs * (r.pair && r.kind === 'chords' ? 0.12 : 0.32);
         let x = x0;
@@ -640,13 +655,18 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
           const bh = fs * 1.35, by = y - fs * 0.15 - bh;
           page.drawRectangle({ x: x0 - 6, y: by, width: colW + 12, height: bh, color: COL.tag });
           page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
-          if (r.kind === 'tag') { y -= rh; continue; }
+          const name = letters(F.hb, r.tag, fs * 0.95, x0);
+          if (r.kind === 'tag') { spot.toks = name; y -= rh; continue; }
+          mrows.splice(-1, 0, { ...spot, bot: spot.top + fs * 1.6, toks: name }); spot.top += fs * 1.6;
         }
         for (const run of r.runs || []) {
           const st = run.st;
           const font = st === 'chord' || st === 'strumC' ? F.hb : st === 'sym' || st === 'strum' || st === 'strumL' || st === 'x' ? F.mb : st === 'note' ? F.hi : F.m;
           const color = run.c && PAL[run.c] ? PAL[run.c] : st === 'chord' || st === 'sym' ? COL.chord : st === 'strum' || st === 'strumL' || st === 'strumC' ? COL.strum : st === 'note' ? COL.grey : COL.text;
-          page.drawText(safe(font, run.s), { x: x + run.col * cw, y: base, size: st === 'note' ? fs * 0.95 : st === 'chord' || st === 'strumC' ? fs * CH : fs, font, color });
+          const big = st === 'chord' || st === 'strumC', size = st === 'note' ? fs * 0.95 : big ? fs * CH : fs, rx = x + run.col * cw;
+          page.drawText(safe(font, run.s), { x: rx, y: base, size, font, color });
+          if (big) spot.toks.push({ k: 'c', s: run.s.replace(/^\[|\]$/g, ''), a: rx, b: rx + wide(font, run.s, size) });
+          else if (st !== 'strumL') spot.toks.push(...letters(font, run.s, size, rx));
         }
         y -= rh;
       }

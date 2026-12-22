@@ -45,6 +45,8 @@ for (const [name, size] of [['iPad portrait', { width: 820, height: 1180 }], ['i
       expect(at.at).toBe(at.end);
       expect(at.at).toBeGreaterThan(0);
       await expectMarked(page);
+      // and really on the screen, not scrolled away (iPhone: the sheet is under the words)
+      await expect.poll(() => page.locator(BAR).evaluate(b => { const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + 1, r.top + r.height / 2); return !!t && t.classList.contains('pc-text'); })).toBe(true);
     }
   });
 }
@@ -68,4 +70,109 @@ test('the mark follows typing, scrolling and text size, and goes when the box is
   await expect(page.locator(LINE)).toBeVisible();
   await page.locator('.pc-names input').first().focus();
   await expect(page.locator(LINE)).toBeHidden();
+});
+
+// ---- exact taps and zoom (v1.68.0). Made-up songs in every style the box takes.
+const REPEATS = `[Verse]
+{strum: G - D - x x D}
+[G]La la la [D]la la
+{strum: G - D - x x D}
+[G]La la la [D]la la
+[Chorus]
+{strum: Em - C - x x C}
+[Em]Over the [C]river
+{strum: G - D - x x D}
+[G]La la la [D]la la`;
+const STYLES = {
+  'strum lines and repeated lines': REPEATS,
+  'chords typed above the words': 'Made Up Song\n\nVerse 1\nG        D      STOP\nMorning comes around\nEm       C\nMorning comes around\n\nChorus\nG   D   Em   C\nG   D   Em   C\nStrum: G - D - x D\n>   >   >\nStrum: G - D - x D',
+  'bar lines, notes, colours and tabs': 'INTRO: |C#m |% |&  |A B | x2\n[Verse 2] (quiet)\n<red>Stop</red> [A]right a[C#m]way\n{c: slow down here}\n|C#m |% |A\n|C#m |% |A\ne|--0-2-3--|\n[N.C.]Then the [*hold]end\nRepeat Intro G X2',
+};
+// Taps every drawn letter and chord and lists those that don't land on the same letter or chord in the words.
+const missed = (page, raw, opts, up = 0) => page.evaluate(async ([raw, opts, up]) => {
+  const { toChordPro, makeSheetPdf, originalKey } = await import('/js/chordpro.js'), { sheetSpot } = await import('/js/taptext.js');
+  const info = toChordPro(raw), k = originalKey(info.text).key;
+  const { map } = await makeSheetPdf(info.text, opts, { orig: k, to: up ? (k.pc + up) % 12 : null }, { name: 'Made up' });
+  const bad = [], hit = {}; let n = 0;
+  map.pages.forEach((rows, pi) => rows.forEach(r => r.toks.forEach(t => {
+    n++;
+    const y = (r.top + r.bot) / 2, a = sheetSpot(map, info.from, raw, pi, t.a + .01, y), b = sheetSpot(map, info.from, raw, pi, t.b - .01, y);
+    const got = raw.slice(a, b);
+    if (t.k === 'c' ? (up ? !got : got !== t.s) : got.toLowerCase() !== t.s) bad.push([t.s, got, r.line]);
+    else if (hit[a] != null) bad.push(['twice', t.s, a]);
+    hit[a] = 1;
+  })));
+  return { bad, n };
+}, [raw, opts, up]);
+
+for (const [style, raw] of Object.entries(STYLES)) {
+  test(`every letter and chord on the sheet leads to its own spot: ${style}`, async ({ page }) => {
+    await openApp(page);
+    for (const [opts, up] of [[{ size: 'fit' }, 0], [{ size: 'l', cols: 2 }, 0], [{ size: 's', inline: true }, 0], [{ size: 'm' }, 3]]) {
+      const { bad, n } = await missed(page, raw, opts, up);
+      expect(n).toBeGreaterThan(40);
+      expect(bad, JSON.stringify([opts, up])).toEqual([]);
+    }
+  });
+}
+
+const pct = page => page.getByRole('button', { name: 'Back to normal size' });
+// Pinch with two made-up fingers, in the engine's own touch events where it has them.
+const pinch = (page, by, fx = .5, fy = .5) => page.locator('.pc-zoom').evaluate((el, [by, fx, fy]) => {
+  const r = el.getBoundingClientRect(), cx = r.left + r.width * fx, cy = r.top + r.height * fy;
+  const send = (type, d) => { const e = new Event(type, { bubbles: true, cancelable: true }); e.touches = d == null ? [] : [-d, d].map(o => ({ clientX: cx + o, clientY: cy })); el.dispatchEvent(e); };
+  send('touchstart', 30); for (let i = 1; i <= 5; i++) send('touchmove', 30 * (1 + (by - 1) * i / 5)); send('touchend');
+}, [by, fx, fy]);
+const LONG = Array.from({ length: 12 }, (_, i) => `[Verse ${i + 1}]\n{strum: G - D - x D}\n[G]Same words every [D]time we sing\n[Em]Same words every [C]time we sing\n`).join('\n');
+
+test('pinch zooms the sheet, a tap lands on the letter, and another page is back to normal size', async ({ page }) => {
+  await openWords(page, LONG);
+  const box = page.locator('.pc-zoom'), size = await box.boundingBox();
+  await pinch(page, 3, .3, .4);
+  await expect(pct(page)).toHaveText('300%');
+  expect(await box.boundingBox()).toEqual(size);
+  await expect(page.locator('.pc-sharp')).toBeVisible();   // drawn again, sharp
+  await page.locator('.pc-zoom').click({ position: { x: size.width * .5, y: size.height * .5 } });
+  await expectMarked(page);
+  // the letter under the finger is the letter at the cursor: ask the sheet's own picture of itself
+  const same = await page.evaluate(async () => {
+    const { toChordPro, makeSheetPdf, originalKey } = await import('/js/chordpro.js'), { sheetSpot } = await import('/js/taptext.js');
+    const t = document.querySelector('.pc-text'), z = document.querySelector('.pc-zoom').getBoundingClientRect(), c = document.querySelector('.pc-zoom canvas').getBoundingClientRect();
+    const info = toChordPro(t.value), { map } = await makeSheetPdf(info.text, { size: 'fit', cols: 1 }, { orig: originalKey(info.text).key, to: null }, { name: info.name || 'Untitled', date: 'added 1 Jan 2026' });
+    const x = z.left + z.width * .5, y = z.top + z.height * .5;
+    return [t.selectionStart, sheetSpot(map, info.from, t.value, 0, (x - c.left) / c.width * map.W, (y - c.top) / c.height * map.H), c.width / z.width];
+  });
+  expect(same[0]).toBe(same[1]);
+  expect(same[2]).toBeCloseTo(3, 1);
+  // typing keeps the zoom
+  await page.keyboard.type('z');
+  await expect(page.locator('.pc-prev-head')).toContainText('making');
+  await expect(page.locator('.pc-prev-head')).toContainText('pages');
+  await expect(pct(page)).toHaveText('300%');
+  await page.locator('.pc-pgnav').getByRole('button', { name: 'Page ›' }).click();
+  await expect(pct(page)).toHaveText('100%');
+  await expect(page.locator('.pc-pglbl')).toContainText('Page 2');
+  expect((await page.locator('.pc-zoom canvas').boundingBox()).width).toBeCloseTo(size.width, 0);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(pct(page)).toHaveText('150%');
+  await pct(page).click();
+  await expect(pct(page)).toHaveText('100%');
+});
+
+test('a pinch or a drag never moves the cursor', async ({ page }) => {
+  await openWords(page, REPEATS);
+  await page.locator(WORDS).evaluate(t => { t.focus(); t.setSelectionRange(5, 5); });
+  await pinch(page, 2);
+  await page.locator('.pc-zoom').evaluate(el => {
+    const r = el.getBoundingClientRect(), send = (type, x) => { const e = new Event(type, { bubbles: true, cancelable: true }); e.touches = x == null ? [] : [{ clientX: r.left + x, clientY: r.top + 100 }]; el.dispatchEvent(e); };
+    send('touchstart', 100); send('touchmove', 60); send('touchend'); el.click();
+  });
+  expect((await cursor(page)).at).toBe(5);
+});
+
+test('the cursor stays marked, dimmed, when the keyboard is put away', async ({ page }) => {
+  await openWords(page, REPEATS);
+  await page.locator(WORDS).evaluate(t => { t.focus(); t.setSelectionRange(5, 5); t.blur(); });
+  await expect(page.locator(LINE)).toBeVisible();
+  await expect(page.locator(LINE)).toHaveClass(/dim/);
 });
