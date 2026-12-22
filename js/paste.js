@@ -46,6 +46,36 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     if (song) ta.value = song.chordpro.text;
     if (conv) ta.value = conv.text;
     ta.addEventListener('input', later);
+    // The iPad's own cursor is a hair-thin line: an amber band marks its line and a thick bar its letter (v1.67.1, Muz).
+    // The hidden copy of the words before the cursor puts the bar at the right spot, tabs and all.
+    const curBefore = h('span', { class: 'pc-cur-before' }), curBar = h('span', { class: 'pc-cur-bar' });
+    const curLine = h('div', { class: 'pc-cur-line', hidden: true }, curBefore, curBar);
+    const taWrap = h('div', { class: 'pc-tawrap' }, ta, h('div', { class: 'pc-cur', 'aria-hidden': 'true' }, curLine));
+    const lineH = () => parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;
+    function markCursor() {
+      const at = ta.selectionStart;
+      curLine.hidden = document.activeElement !== ta || at !== ta.selectionEnd || !ta.value;
+      if (curLine.hidden) return;
+      const before = ta.value.slice(0, at), start = before.lastIndexOf('\n') + 1, cs = getComputedStyle(ta);
+      curBefore.textContent = before.slice(start);
+      Object.assign(curLine.style, { font: cs.font, letterSpacing: cs.letterSpacing, height: lineH() + 'px', lineHeight: lineH() + 'px', paddingLeft: cs.paddingLeft,
+        top: parseFloat(cs.paddingTop) + (before.split('\n').length - 1) * lineH() - ta.scrollTop + 'px' });
+      curBefore.style.marginLeft = -ta.scrollLeft + 'px';
+    }
+    // Bring the cursor into view: its line near the top, and sideways when the line is wider than the box.
+    function showCursor() {
+      const before = ta.value.slice(0, ta.selectionStart);
+      ta.scrollTop = Math.max(0, before.split('\n').length - 3) * lineH();
+      ta.scrollLeft = 0;
+      markCursor();
+      const x = curBefore.offsetWidth, room = ta.clientWidth - 60;
+      if (x > room) ta.scrollLeft = x - room / 2;
+      markCursor();
+    }
+    for (const ev of ['input', 'scroll', 'focus', 'blur', 'keyup', 'click', 'select']) ta.addEventListener(ev, markCursor);
+    // (moving the cursor by a long press or arrow keys only shows up here)
+    const onSel = () => { if (ta.isConnected) markCursor(); else document.removeEventListener('selectionchange', onSel); };
+    document.addEventListener('selectionchange', onSel);
     const pills = h('div', { class: 'pc-pills' });
     const prev = h('div', { class: 'pc-prev' });
     const prevHead = h('div', { class: 'pc-prev-head' }, 'PREVIEW');
@@ -110,9 +140,8 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
             if (l[pos] === '<') { const e2 = l.indexOf('>', pos); if (e2 > 0 && /^<\/?[a-z]+>$/.test(l.slice(pos, e2 + 1))) { pos = e2 + 1; continue; } }
             pos++; seen++;
           }
-          const lh = parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;
           ta.focus(); ta.setSelectionRange(at + pos, at + pos);
-          ta.scrollTop = Math.max(0, ta.value.slice(0, at).split('\n').length - 3) * lh;
+          showCursor();
           return;
         }
         at += l.length + 1;
@@ -145,7 +174,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const FONT_KEY = 'mpt.pasteFont';
     let tsz = Math.min(24, Math.max(11, +localStorage.getItem(FONT_KEY) || 15));
     const tszEl = h('b', { class: 'pc-tsz' });
-    const setT = d => { tsz = Math.min(24, Math.max(11, tsz + d)); localStorage.setItem(FONT_KEY, String(tsz)); ta.style.fontSize = tsz + 'px'; tszEl.textContent = String(tsz); };
+    const setT = d => { tsz = Math.min(24, Math.max(11, tsz + d)); localStorage.setItem(FONT_KEY, String(tsz)); ta.style.fontSize = tsz + 'px'; tszEl.textContent = String(tsz); markCursor(); };
     const sizeRow = h('div', { class: 'pc-size' }, h('span', { class: 'lbl' }, 'Text size'),
       h('button', { class: 'btn small', 'aria-label': 'Smaller text', onclick: () => setT(-1) }, 'A−'), tszEl,
       h('button', { class: 'btn small', 'aria-label': 'Bigger text', onclick: () => setT(1) }, 'A+'));
@@ -173,7 +202,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const SPLIT_KEY = 'mpt.pcSplit';
     let frac = Math.min(.75, Math.max(.25, +localStorage.getItem(SPLIT_KEY) || .5));
     const splitter = h('div', { class: 'pc-splitter', role: 'separator', 'aria-label': 'Drag to change the widths' }, h('span'));
-    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, ta, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, tapHint, pgNav, prev), bigPrev, bigNext));
+    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, taWrap, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, tapHint, pgNav, prev), bigPrev, bigNext));
     const setFrac = f => { frac = Math.min(.75, Math.max(.25, f)); splitEl.style.setProperty('--pcl', frac + 'fr'); splitEl.style.setProperty('--pcr', (1 - frac) + 'fr'); };
     setFrac(frac);
     splitter.addEventListener('pointerdown', e => {
