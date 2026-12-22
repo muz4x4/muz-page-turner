@@ -1,6 +1,6 @@
 // Stage mode: full screen, pedal / tap / swipe page turns through a setlist.
 //  Portrait: whole page fits the screen.
-//  Landscape: page at full width; first press shows the bottom half, next press the next page.
+//  Landscape: page at (nearly) full width; first press shows the bottom half, next press the next page.
 import { h, icon, modal, toast } from './ui.js';
 import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
@@ -235,13 +235,24 @@ function layout(song, pi, slot = 0) {
     const scale = Math.min(sw / pw, sh / ph), dw = pw * scale, dh = ph * scale;
     return { sw, sh, dw, dh, left: (sw - dw) / 2, top: Math.max(0, (sh - dh) / 2), stops: [0], landscape };
   }
-  let scale = landscape ? sw / pw : Math.min(sw / pw, sh / ph);
+  let scale = landscape ? sw / pw : Math.min(sw / pw, sh / ph), presses = 1;
+  if (landscape && ph * scale > sh) ({ scale, presses } = halfPage(pw, ph, scale, sh));
   const dw = pw * scale, dh = ph * scale;
   const left = (sw - dw) / 2;
-  let stops, top;
-  if (!landscape || dh <= sh * 1.02) { stops = [0]; top = Math.max(0, (sh - dh) / 2); }
-  else { stops = [0, dh - sh]; top = 0; }
+  const stops = Array.from({ length: presses }, (_, k) => presses > 1 ? (dh - sh) * k / (presses - 1) : 0);
+  const top = Math.max(0, (sh - dh) / 2);
   return { sw, sh, dw, dh, left, top, stops, landscape };
+}
+
+// Half page never skips a line (v1.69.0): every press repeats a line or two of the one before.
+// The page shrinks a little so that two presses cover it. If that would make the words more than
+// a fifth smaller (iPhone, a very tall page), there is an extra stop instead.
+const REPEAT = 0.04, SMALLEST = 0.8;   // the repeated strip, as a share of the page's width: a chord line and its words
+function halfPage(pw, ph, full, sh) {
+  const fits = n => n * sh / (ph + (n - 1) * REPEAT * pw);   // the scale at which n presses show the whole page
+  let n = 1;
+  while (fits(n) < full * (n === 1 ? 0.98 : SMALLEST)) n++;
+  return { scale: Math.min(full, fits(n)), presses: n };
 }
 
 function stopsFor(si, pi) { return asVid(P.songs[si]) ? 1 : layout(P.songs[si], pi).stops.length; }
@@ -406,7 +417,8 @@ function updateBar(L) {
   P.viewSw.hidden = !L || !L.landscape;
   const lv = landView();
   P.viewSw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === lv));
-  if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
+  if (nStops > 2) pg += ` · part ${P.hi + 1} of ${nStops}`;
+  else if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;
   P.ytBtn.hidden = !song.youtube || asVid(song);
   P.zonesBtn.hidden = P.btnsBtn.hidden = asVid(song);   // page-turn helpers only for sheet music
