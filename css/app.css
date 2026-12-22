@@ -1301,3 +1301,17 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
   .play-bar .play-yt { font-size: 0; gap: 0; }
   .play-bar .play-yt, .play-bar .edit-song-btn { min-width: 44px; justify-content: center; }
 }
+
+/* Paste / Edit standard: show where the cursor is (v1.67.1, Muz) */
+.pc-tawrap { position: relative; display: flex; flex-direction: column; flex: none; }
+.pc-text { caret-color: var(--amber); }
+.pc-cur { position: absolute; inset: 1px; overflow: hidden; pointer-events: none; border-radius: 9px; }
+.pc-cur-line { position: absolute; left: 0; right: 0; box-sizing: border-box; white-space: pre; background: rgba(245,166,35,.2); }
+.pc-cur-line[hidden] { display: none; }
+.pc-cur-before { display: inline-block; visibility: hidden; }
+.pc-cur-bar { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+/* iPad and iPhone Safari indent the words in a text box by 3px more */
+@supports (-webkit-touch-callout: none) { .pc-cur-before { padding-left: 3px; } }
+@media (min-width: 701px) and (min-height: 501px) {
+  .pc-tawrap { flex: 1; min-height: 200px; }
+}
