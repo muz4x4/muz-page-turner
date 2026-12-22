@@ -176,7 +176,7 @@ export function editLink(song, onChanged) {
           delete song.youtube; delete song.ytRate; await saveSong(song);
           if (cur && cur.song === song) cur.win.close();
           close(); toast('YouTube link removed'); onChanged && onChanged();
-        } }, 'Remove link') : null));
+        } }, icon('bin'), 'Remove link') : null));
     setTimeout(() => input.focus(), 50);
   });
 }
@@ -310,7 +310,7 @@ function markControls(getP, after) {
   const isLocked = () => { const s = getP().song; return !!(s && s.ytStart != null && !unlocked); };
   const relock = () => { clearTimeout(lockT); lockT = null; if (!unlocked) return; unlocked = false; show(); };
   const armLock = () => { clearTimeout(lockT); lockT = setTimeout(() => { if (fine) { armLock(); return; } relock(); }, 15000); };
-  const lockedMsg = () => toast('The start is locked. Tap 🔒 Locked first to change it.');
+  const lockedMsg = () => toast('The start is locked. Tap Locked first to change it.');
   const clearFlag = async song => {
     const was = song.ytStart; delete song.ytStart; await saveSong(song); relock(); show();
     toast('Start flag cleared: videos open at 0:00', { label: 'Undo', fn: async () => { song.ytStart = was; await saveSong(song); show(); } });
@@ -394,7 +394,7 @@ function markControls(getP, after) {
     if (song !== lockSong) { lockSong = song; if (unlocked) { unlocked = false; clearTimeout(lockT); } }
     const lk = has && !unlocked, open = has && unlocked;
     setBtn.classList.toggle('yt-locked', lk); setBtn.classList.toggle('yt-unlocked', open);
-    setLbl.textContent = lk ? '🔒 Locked' : open ? '🔓 Set start' : 'Set start'; setFlag.style.display = lk ? 'none' : '';
+    setLbl.className = 'ic-lbl'; setLbl.replaceChildren(...(lk ? [icon('lock'), 'Locked'] : open ? [icon('unlock'), 'Set start'] : ['Set start'])); setFlag.style.display = lk ? 'none' : '';
     setBtn.setAttribute('aria-label', lk ? 'Start locked: tap to unlock' : 'Set the start here');
     fineBtn.classList.toggle('yt-lk-dim', lk); clearBtn.classList.toggle('yt-lk-dim', lk);
     if (has) markLbl.textContent = fmtT(song.ytStart);

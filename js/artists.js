@@ -1,7 +1,7 @@
 // Artists: one name per artist, picked from a type-ahead list so spellings stay the same (Muz).
 // Also the "Tidy names & artists" suggestions: split "Title - Artist - G" names, fix spellings, and fill in
 // the artist for well-known songs that came from The Pints without one. Suggestions are only applied after review.
-import { h, modal, actionHead, toast, clearable } from './ui.js';
+import { h, icon, modal, actionHead, toast, clearable } from './ui.js';
 import { state, saveSong, sortSongs } from './store.js';
 
 // Different spellings of the same artist -> one name.
@@ -235,7 +235,7 @@ export function manageArtists(onDone) {
     const draw = () => {
       const t = norm(search.value), all = allArtists().filter(a => !t || norm(a.name).includes(t));
       list.replaceChildren(...all.map(a => h('div', { class: 'row ar-mrow' }, h('b', null, a.name), h('span', { class: 'chip' }, `${a.n} song${a.n === 1 ? '' : 's'}`),
-        h('button', { class: 'btn small', onclick: () => renameArtist(a) }, '✎ Rename'))),
+        h('button', { class: 'btn small', onclick: () => renameArtist(a) }, icon('pencil'), 'Rename'))),
         ...(all.length ? [] : [h('div', { class: 'empty' }, 'No artists yet. Use “Tidy names…” or ⋯ on a song.')]));
     };
     const renameArtist = a => modal((b2, close2) => {
@@ -262,10 +262,11 @@ export function manageArtists(onDone) {
 
 // Artist search box beside the song search: suggests artists as you type; picking one shows only their songs.
 export function artistSearch(where, onChange) {
-  const inp = h('input', { type: 'search', class: 'ar-search-in', placeholder: '👤 Artist', 'aria-label': 'Search by artist', autocomplete: 'off' });
+  const inp = h('input', { type: 'search', class: 'ar-search-in', placeholder: 'Artist', 'aria-label': 'Search by artist', autocomplete: 'off' });
   const pop = h('div', { class: 'ar-pop', hidden: true });
   const clear = h('button', { class: 'ar-clear', 'aria-label': 'Show all artists', hidden: true, onmousedown: e => e.preventDefault(), onclick: () => { const had = getArtistFilter(where); setArtistFilter(where, ''); sync(); if (had) onChange(); } }, '✕');
-  const wrap = h('div', { class: 'ar-search' }, inp, clear, pop);
+  const arIco = icon('person'); arIco.classList.add('ar-ico');
+  const wrap = h('div', { class: 'ar-search' }, arIco, inp, clear, pop);
   const sync = () => { const a = getArtistFilter(where); inp.value = a ? artistLabel(a) : ''; wrap.classList.toggle('on', !!a); clear.hidden = !a; pop.hidden = true; };
   inp.addEventListener('input', () => { clear.hidden = !inp.value && !getArtistFilter(where); });
   const pick = a => { setArtistFilter(where, a); sync(); inp.blur(); onChange(); };
@@ -275,7 +276,7 @@ export function artistSearch(where, onChange) {
     pop.replaceChildren(...[...hits.map(a => h('button', { class: 'ar-row', onmousedown: e => e.preventDefault(), onclick: () => pick(a.name) }, h('b', null, a.name), h('span', { class: 'chip' }, String(a.n)))),
       !t && none ? h('button', { class: 'ar-row', onmousedown: e => e.preventDefault(), onclick: () => pick('\u0000none') }, h('b', null, 'No artist yet'), h('span', { class: 'chip' }, String(none))) : null,
       hits.length ? null : h('div', { class: 'ar-row ar-empty' }, 'No artist matches'),
-      h('button', { class: 'ar-row ar-manage-btn', onmousedown: e => e.preventDefault(), onclick: () => { pop.hidden = true; manageArtists(onChange); } }, h('b', null, '✎ Manage artists…'))].filter(Boolean));
+      h('button', { class: 'ar-row ar-manage-btn', onmousedown: e => e.preventDefault(), onclick: () => { pop.hidden = true; manageArtists(onChange); } }, h('b', { class: 'ic-lbl' }, icon('pencil'), 'Manage artists…'))].filter(Boolean));
     pop.hidden = false;
   };
   inp.addEventListener('focus', () => { if (getArtistFilter(where)) inp.select(); draw(); });

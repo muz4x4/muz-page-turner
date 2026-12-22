@@ -1,6 +1,6 @@
 // "Paste chords" window: paste a song from a chord website (or open a ChordPro file), see the
 // standard sheet, then add it to the Library as a normal song (a PDF made by the app).
-import { h, toast, modal, pickFiles, clearable } from './ui.js';
+import { h, icon, toast, modal, pickFiles, clearable } from './ui.js';
 import { addSongFromPdf } from './store.js';
 import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
 import { applyStandard, isStandard, ORIG } from './standard.js';
@@ -165,15 +165,15 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const pgLbl = h('b', { class: 'pc-pglbl' });
     const pgNav = h('div', { class: 'pc-pgnav', hidden: true }, pgPrev, pgLbl, pgNext);
     // tell people the sheet can be tapped (Muz, v1.61.6)
-    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, '👆 Tap the sheet to put the cursor at that spot in the words. Pinch to zoom.');
+    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, 'Tap the sheet to put the cursor at that spot in the words. Pinch to zoom.');
     // Zoom the sheet to tap the exact letter; another page starts at normal size (v1.68.0, Muz)
     let drawnFrom = null, sheetDoc = null;
     const zoomPct = h('button', { class: 'btn small pc-zpct', 'aria-label': 'Back to normal size', onclick: () => zoom.reset() }, '100%');
     // a cue on the sheet itself that it zooms, gone while zoomed in (v1.68.4, Muz)
-    const zoomCue = h('div', { class: 'pc-zcue' }, '🤏 Pinch to zoom in · or tap 🔍+');
-    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true }, h('span', { class: 'pc-zlbl' }, '🔍 Zoom'),
-      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, '🔍−'), zoomPct,
-      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, '🔍+'));
+    const zoomCue = h('div', { class: 'pc-zcue' }, 'Pinch to zoom in · or tap Zoom +');
+    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true }, h('span', { class: 'pc-zlbl' }, 'Zoom'),
+      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, icon('zoomout')), zoomPct,
+      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, icon('zoomin')));
     const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { zoomPct.textContent = Math.round(z * 100) + '%'; zoomCue.hidden = z > 1; },
       sharpen: async w => {
         const d = drawnFrom; if (!d) return null;

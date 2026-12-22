@@ -263,8 +263,8 @@ function renderLibrary() {
   const count = h('span', { class: 'sub' });
   const chips = filterChips('library', () => fill());
   const selCount = h('span', { class: 'sel-count' });
-  const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('x'), 'Delete selected');
-  const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, '👤 Set artist…');
+  const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('bin'), 'Delete selected');
+  const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, icon('person'), 'Set artist…');
   const swapBtn = h('button', { class: 'btn small sel-swap', onclick: () => swapMany(state.songs.filter(x => selected.has(x.id)), render) }, '⇄ Swap song/artist');
   const selBar = h('div', { class: 'sel-bar', hidden: !selMode },
     selCount,
@@ -442,7 +442,7 @@ function songMenu(s, rename) {
           close();
           if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every set.`, 'Delete song', true)) return;
           await deleteSong(s.id); render(); toast('Song deleted');
-        } }, icon('x'), 'Delete song')));
+        } }, icon('bin'), 'Delete song')));
   });
 }
 
@@ -624,7 +624,7 @@ function chooseRunSheet() {
         close();
         if (!await confirmBox('Remove the Run Sheet?', `“${rs.name}” and the writing on it will be removed from this device.`, 'Remove', true)) return;
         await removeRunSheet(); refreshRunSheet(); toast('Run Sheet removed');
-      } }, icon('x'), 'Remove Run Sheet'));
+      } }, icon('bin'), 'Remove Run Sheet'));
     box.append(more);
   });
 }
@@ -1021,8 +1021,8 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'Send sets or gigs to a friend'),
     h('p', null, 'Tick any sets or whole gigs and send them as one file by Mail, Messages or AirDrop, with the PDFs and YouTube links. Your friend imports it in Sets › ⋯. Songs they already have are kept as they are.'),
     h('div', { class: 'view-head' },
-      h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, '📤 Send to a friend…'),
-      h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, '📥 Import set or gig…'))));
+      h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, icon('send'), 'Send to a friend…'),
+      h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, icon('receive'), 'Import a set or gig…'))));
 
   // Google
   const pname = h('input', { class: 'text-input', value: drive.getPintsName() });

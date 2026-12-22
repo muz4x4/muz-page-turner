@@ -93,7 +93,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
   // a cue on the page that it zooms, gone while zoomed in (v1.68.6, Muz)
-  const zoomCue = h('div', { class: 'ed-zcue' }, '🤏 Pinch to zoom in · one finger moves the page');
+  const zoomCue = h('div', { class: 'ed-zcue' }, 'Pinch to zoom in · one finger moves the page');
   const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
   function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
   let lastError = null;
@@ -250,7 +250,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const inkRow = () => h('div', { class: 'tool-row' }, ...INK_COLORS.map(c => h('button', { class: 'swatch' + ((selTb() ? selTb().c : prefs.ink) === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Colour ' + c,
     onclick: () => { prefs.ink = c; savePrefs(); const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } refreshOpts(); } })));
   const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); refreshOpts(); showHint(); } },
-    prefs.fingerDraw ? '✏ Finger draws (on)' : '✏ Finger draws (off): finger moves the page');
+    prefs.fingerDraw ? 'Finger draws (on)' : 'Finger draws (off): finger moves the page');
   function buildPanel(name, body, inl = false) {
     if (name === 'draw') {
       body.append(inkRow(),

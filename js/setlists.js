@@ -67,7 +67,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       handle, h('span', { class: 'idx' }, String(idx + 1)),
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, ...nameParts(s)),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
-      h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSongs(sl, [idx]) }, '⇄'),
+      h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSongs(sl, [idx]) }, icon('toset')),
       h('button', { class: 'btn icon take-out', 'aria-label': 'Take ' + s.name + ' out of this set', title: 'Take out of this set', onclick: async () => {
         const before = sl.songIds.slice();
         sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender();
@@ -85,8 +85,8 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     h('span', { class: 'sel-count' }, `${nPick} selected`),
     h('button', { class: 'btn small', onclick: () => { live.forEach(i => pickSet.add(i)); rerender(); } }, 'Select all'),
     h('button', { class: 'btn small', onclick: () => { pickSet.clear(); rerender(); } }, 'Select none'),
-    h('button', { class: 'btn small sl-selsend', disabled: !nPick, onclick: () => sendSongs(sl, [...pickSet].sort((a, b) => a - b)) }, '⇄ Move / Copy…'),
-    h('button', { class: 'btn small sl-selart', disabled: !nPick, onclick: () => setArtistMany([...pickSet].map(i => songById(sl.songIds[i])), rerender) }, '👤 Set artist…'),
+    h('button', { class: 'btn small sl-selsend', disabled: !nPick, onclick: () => sendSongs(sl, [...pickSet].sort((a, b) => a - b)) }, icon('toset'), 'Move / Copy…'),
+    h('button', { class: 'btn small sl-selart', disabled: !nPick, onclick: () => setArtistMany([...pickSet].map(i => songById(sl.songIds[i])), rerender) }, icon('person'), 'Set artist…'),
     h('button', { class: 'btn small sl-selswap', disabled: !nPick, onclick: () => swapMany([...pickSet].map(i => songById(sl.songIds[i])), rerender) }, '⇄ Swap song/artist'),
     h('button', { class: 'btn small danger sl-selrm', disabled: !nPick, onclick: async () => {
       const n0 = pickSet.size;
@@ -108,21 +108,21 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     await deleteSetlist(sl.id); currentId = null; rerender();
   };
   const moreBtn = h('button', { class: 'btn icon sl-more', 'aria-label': 'More for this set', onclick: () => modal((box, close) => {
-    const item = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: () => { close(); fn(); } }, label);
+    const item = (ic, label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: () => { close(); fn(); } }, ic ? icon(ic) : null, label);
     box.append(h('div', { class: 'modal-head' }, h('h2', null, sl.name), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'menu-list' },
-        item('Send to a friend…', () => sendDialog(sl)),
-        item('Import a set or gig…', importSet),
-        item('Copy to another gig…', () => sendTo(false)),
-        item('Move to another gig…', () => sendTo(true)),
-        item('Merge into another set…', () => mergeInto()),
-        item('Delete set', delSet, 'danger')));
+        item('send', 'Send to a friend…', () => sendDialog(sl)),
+        item('receive', 'Import a set or gig…', importSet),
+        item(null, 'Copy to another gig…', () => sendTo(false)),
+        item(null, 'Move to another gig…', () => sendTo(true)),
+        item(null, 'Merge into another set…', () => mergeInto()),
+        item('bin', 'Delete set', delSet, 'danger')));
   }) }, icon('more'));
   const left = h('div', { class: 'sl-col' },
     h('div', { class: 'sl-namerow' }, selBtn, h('label', { class: 'sl-name-wrap', title: 'Set name: tap to rename' }, h('span', { class: 'sl-name-lbl' }, 'Set name'), nameInput), nameSave, nameCancel, playBtn, moreBtn),
     hasPlayChoice() ? h('div', { class: 'pm-row' }, playModeSwitch(rerender),
       ytMode ? h('span', { class: 'pm-note' }, `${nVid} of ${sl.songIds.length} have a video`) : null) : null,
-    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set, 👤 Set artist… to give them one artist, or ⇄ Swap song/artist to swap the two. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
+    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then Move / Copy… to send them to another set, Set artist… to give them one artist, or ⇄ Swap song/artist to swap the two. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
     selBar, setList,
     h('div', { class: 'sl-actions' },
       h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube')));

@@ -73,7 +73,7 @@ export function openGigPicker(onChange) {
             await deleteGig(g);
             if (wasCurrent) { setCurrentGig(state.gigs.find(x => x.base).id); onChange && onChange(); }
             fill(); toast('Gig deleted');
-          } }, icon('x'), 'Delete gig')));
+          } }, icon('bin'), 'Delete gig')));
     });
     const fill = () => {
       list.replaceChildren();
