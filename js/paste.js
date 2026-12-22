@@ -73,6 +73,8 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       markCursor();
     }
     for (const ev of ['input', 'scroll', 'focus', 'blur', 'keyup', 'click', 'select']) ta.addEventListener(ev, markCursor);
+    // Safari says the cursor is at 0 while the box is being selected again, and may not report the real spot: look again after.
+    ta.addEventListener('focus', () => setTimeout(markCursor));
     // (moving the cursor by a long press or arrow keys only shows up here)
     const onSel = () => { if (ta.isConnected) markCursor(); else document.removeEventListener('selectionchange', onSel); };
     document.addEventListener('selectionchange', onSel);
