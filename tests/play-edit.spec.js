@@ -29,12 +29,12 @@ async function playAll(page, { mode = 'full', standard = false } = {}) {
 test('Edit Song in Play opens the page on show, and Done returns to it with the change saved', async ({ page }) => {
   await playAll(page);
   await press(page, 'ArrowRight');
-  await expect(pg(page)).toContainText('p2/2');
+  await expect(pg(page)).toContainText('Page 2 of 2');
   const before = await page.locator('.play canvas').first().evaluate(c => c.toDataURL());
   await editBtn(page).click();
-  await expect(ed(page).locator('.rail-page')).toHaveText('2/2');
+  await expect(ed(page).locator('.rail-page')).toHaveText('Page 2 of 2');
   await press(page, 'ArrowLeft');   // the pedal flips the song being edited, not the set
-  await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
+  await expect(ed(page).locator('.rail-page')).toHaveText('Page 1 of 2');
   await press(page, 'ArrowRight');
   await press(page, 'ArrowRight');  // past the last page: still this song
   await expect(title(page)).toContainText('Example Song One');
@@ -44,7 +44,7 @@ test('Edit Song in Play opens the page on show, and Done returns to it with the 
   await ed(page).getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.play-edit')).toHaveCount(0);
   await expect(title(page)).toContainText('Example Song One');
-  await expect(pg(page)).toContainText('p2/2');
+  await expect(pg(page)).toContainText('Page 2 of 2');
   await expect.poll(() => page.locator('.play canvas').first().evaluate(c => c.toDataURL())).not.toBe(before);
   expect((await saved(page, 'song1')).banner.text).toBe('Watch the drummer');
   await press(page, 'ArrowRight');  // and the pedal runs the set again
@@ -53,7 +53,7 @@ test('Edit Song in Play opens the page on show, and Done returns to it with the 
 
 test('switching the sheet from Play goes back to the editor, then to the set', async ({ page }) => {
   await playAll(page, { standard: true });
-  await expect(pg(page)).toContainText('p1/1');
+  await expect(pg(page)).toContainText('Page 1 of 1');
   await editBtn(page).click();
   await ed(page).getByRole('button', { name: 'Use the original sheet' }).click();
   await page.locator('.modal .ask-orig-use').click();   // v1.68.2: it asks first (Just compare / from now on)
@@ -61,9 +61,9 @@ test('switching the sheet from Play goes back to the editor, then to the set', a
   await ed(page).getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.play-edit')).toHaveCount(0);
   await expect(title(page)).toContainText('Example Song One');
-  await expect(pg(page)).toContainText('p1/2');   // the original has 2 pages
+  await expect(pg(page)).toContainText('Page 1 of 2');   // the original has 2 pages
   await press(page, 'ArrowRight');
-  await expect(pg(page)).toContainText('p2/2');
+  await expect(pg(page)).toContainText('Page 2 of 2');
 });
 
 for (const how of ['Save', 'Cancel', 'a tap outside']) test(`leaving the standard sheet window by ${how} never leaves the pedal dead`, async ({ page }) => {
@@ -106,7 +106,7 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
   await page.setViewportSize({ width: 1180, height: 820 });
   await playAll(page);
   await editBtn(page).click();
-  await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
+  await expect(ed(page).locator('.rail-page')).toHaveText('Page 1 of 2');
   const scale = () => ed(page).locator('.page-wrap').evaluate(w => +(/scale\(([\d.]+)\)/.exec(w.style.transform) || [0, 1])[1]);
   await ed(page).getByRole('button', { name: 'Fit width or whole page' }).click();   // whole page is the start (v1.68.5): go to full width first
   expect(await scale()).toBe(1);
@@ -126,11 +126,11 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
   expect(await scale()).toBeLessThan(1);
   expect(await whole()).toBe(true);
   await press(page, 'ArrowRight');
-  await expect(ed(page).locator('.rail-page')).toHaveText('2/2');
+  await expect(ed(page).locator('.rail-page')).toHaveText('Page 2 of 2');
   expect(await scale()).toBeLessThan(1);
   expect(await whole()).toBe(true);
   await ed(page).locator('.ed-bigpg').first().click();   // the big ‹ button too
-  await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
+  await expect(ed(page).locator('.rail-page')).toHaveText('Page 1 of 2');
   expect(await whole()).toBe(true);
 });
 

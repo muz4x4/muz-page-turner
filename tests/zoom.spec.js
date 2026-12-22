@@ -48,10 +48,10 @@ test('Play: a pinch zooms, one finger moves, and the pedal turns the page at nor
 
   // a tap while zoomed does not turn the page
   await page.locator('.play-stage').click({ position: { x: 600, y: 500 } });
-  await expect(page.locator('.play .pg')).toContainText(/1( of |\/)2/);
+  await expect(page.locator('.play .pg')).toContainText('Page 1 of 2');
   await page.waitForTimeout(400);
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.play .pg')).toContainText(/2( of |\/)2/);
+  await expect(page.locator('.play .pg')).toContainText('Page 2 of 2');
   await page.waitForTimeout(300);
   expect(await sheet(page).evaluate(c => c.style.transform)).not.toContain('scale');
   await expect(page.locator('.zoom-pill')).toBeHidden();
@@ -67,7 +67,7 @@ test('Play: “Normal size” goes back, and a tap then turns the page', async (
   await page.locator('.zoom-pill').click();
   expect(await width(sheet(page))).toBeCloseTo(normal, 0);
   await page.locator('.play-stage').click({ position: { x: 600, y: 900 } });
-  await expect(page.locator('.play .pg')).toContainText(/2( of |\/)2/);
+  await expect(page.locator('.play .pg')).toContainText('Page 2 of 2');
 });
 
 test('Play: 2 pages zoom together', async ({ page }) => {

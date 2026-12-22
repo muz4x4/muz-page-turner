@@ -30,3 +30,14 @@ test('the blue ‹ › hide once the pedal is used, come back at a touch, and hi
   await expect(next(page)).toBeHidden();   // last page of the set
   await expect(page.locator('.play-bar')).not.toContainText(/Tap zones|Buttons/);
 });
+
+test('the song name is big, and every sheet says “Page 1 of 2”', async ({ page }) => {
+  await play(page);
+  const bar = page.locator('.play-bar');
+  await expect(bar.locator('.title')).toHaveText('Example Song One');
+  await expect(bar.locator('.title')).toHaveCSS('font-size', '22px');
+  await expect(bar.locator('.pg')).toHaveText('Page 1 of 2');
+  await page.locator('.play-exit').click();
+  await page.locator('.song-row', { hasText: 'Example Song One' }).locator('.edit-song-btn').click();
+  await expect(page.locator('.ed .rail-page')).toHaveText('Page 1 of 2');
+});

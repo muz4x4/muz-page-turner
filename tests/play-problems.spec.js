@@ -27,9 +27,9 @@ test('a page that finishes drawing late never replaces the page on show', async 
   });
   const first = await sheets(page).evaluate(c => c.toDataURL());
   await press(page, 'ArrowRight');
-  await expect(pg(page)).toContainText('p2/2');
+  await expect(pg(page)).toContainText('Page 2 of 2');
   await press(page, 'ArrowLeft');
-  await expect(pg(page)).toContainText('p1/2');
+  await expect(pg(page)).toContainText('Page 1 of 2');
   await page.waitForTimeout(1600);
   await expect(sheets(page)).toHaveCount(1);
   expect(await sheets(page).evaluate(c => c.toDataURL())).toBe(first);

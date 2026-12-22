@@ -470,11 +470,11 @@ function prefetch(dpr) {
 function updateBar(L) {
   const song = P.songs[P.si];
   P.posEl.textContent = `${P.si + 1}/${P.songs.length}`;
-  P.titleEl.textContent = fullName(song);
+  P.titleEl.textContent = song.name;   // the name alone, so it can be big enough to read on a stand (v1.70.0)
   P.ytBtn.hidden = !song.youtube;
   const nStops = L ? L.stops.length : 1;
   const sameRight = P.slots && P.slots[1] && P.slots[1][0] === song;
-  let pg = L ? (sameRight ? `p${P.pi + 1}–${P.pi + 2}/${song.pageCount}` : `p${P.pi + 1}/${song.pageCount}`) : 'YouTube';
+  let pg = L ? (sameRight ? `Pages ${P.pi + 1}–${P.pi + 2} of ${song.pageCount}` : `Page ${P.pi + 1} of ${song.pageCount}`) : 'YouTube';
   P.viewSw.hidden = !L || !L.landscape;
   const lv = landView();
   P.viewSw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === lv));

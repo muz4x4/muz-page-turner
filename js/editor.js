@@ -178,7 +178,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     prevBtn.disabled = pi === 0;
     nextBtn.disabled = pi >= song.pageCount - 1;
     bigPrev.hidden = pi === 0; bigNext.hidden = pi >= song.pageCount - 1;
-    pageLbl.textContent = `${pi + 1}/${song.pageCount}`;
+    pageLbl.textContent = `Page ${pi + 1} of ${song.pageCount}`;
     const w = prefs.fit[o] === 'width';
     fitBtn.replaceChildren(svg(w ? 'fitp' : 'fitw'), h('span', null, w ? 'Whole page' : 'Fit width'));
     wrap.className = 'page-wrap mode-' + prefs.mode;

@@ -1371,3 +1371,18 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .play .play-btn.gone { display: none; }
 .play .play-btn.pg-big { transition: opacity .2s; }
 .play.by-pedal .play-btn.pg-big { opacity: 0; pointer-events: none; }
+
+/* ===== Bigger stage text (v1.70.0) ===== */
+.play-bar { min-height: 56px; }
+.play-bar .pos, .play-bar .title { font-size: 22px; }
+.play-bar .pg { font-size: 18px; color: #fff; }
+.play-bar .next-up { font-size: 18px; color: #ffd27a; }
+.song-tag { font-size: 17px; }
+.rail-page { white-space: nowrap; }
+.rail-pages .rail-btn { min-width: 40px; } .rail-pages .rail-btn span { display: none; }   /* the label between the arrows says Page */
+@media (max-width: 700px), (max-height: 500px) {
+  .play-bar { min-height: 48px; }
+  .play-bar .pos, .play-bar .title { font-size: 17px; }
+  .play-bar .pg { display: inline; font-size: 14px; }
+  .play-bar .pedal-pill { display: none; }
+}
