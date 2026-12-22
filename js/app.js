@@ -403,6 +403,7 @@ function openSongEditor(s, inPlay = null) {
       onSheet: what => { leave();
         if (what === 'make') makeStandard(s, reopen, inPlay);
         else if (what === 'edit') pasteChords(reopen, s, null, reopen, done);
+        else if (what === 'compare') pasteChords(reopen, s, null, reopen, done, { compare: true });
         else switchSheet(s, what === 'standard', reopen); } });
     return;
   }
@@ -413,6 +414,7 @@ function openSongEditor(s, inPlay = null) {
     onSheet: what => { editor = null; render();
       if (what === 'make') makeStandard(s, () => openSongEditor(s));
       else if (what === 'edit') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s));
+      else if (what === 'compare') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s), null, { compare: true });
       else switchSheet(s, what === 'standard', () => openSongEditor(s)); } });
 }
 
