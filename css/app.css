@@ -1228,7 +1228,7 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 /* Phone: no room to spare a column, so the row holding Done goes on top instead */
 @media (max-width: 700px) and (orientation: portrait) {
   .ed-rail { padding-right: 4px; flex-wrap: wrap-reverse; }
-  .ed-rail .rail-btn.done { position: static; }
+  .ed-rail .rail-btn.done { position: absolute; right: 8px; top: 4px; }
 }
 .pc-taphint { color: var(--amber); font-size: 14px; font-weight: 600; margin: -2px 0 8px; }
 .pc-taphint[hidden] { display: none; }
@@ -1342,3 +1342,10 @@ body.simple .full-only { display: none !important; }
 .ic-lbl { display: inline-flex; align-items: center; gap: .4em; }
 .ar-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .ar-search .ar-search-in { padding-left: 38px; }
+/* iPhone (v1.70.0): finger-size video buttons that scroll if they don't fit, and Done alone in the top right corner */
+@media (max-width: 500px), (max-height: 500px) {
+  .ytl-area { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .ytl-stage { bottom: auto; height: calc(100% - 8px); }
+  .yt-win .btn.rs-b { font-size: 0 !important; } .yt-win .yt-mini-g { font-size: 18px; }
+  .yt-win .rs-b svg { margin: 0; }
+}

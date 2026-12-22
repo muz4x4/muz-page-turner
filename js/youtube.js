@@ -3,7 +3,7 @@
 import { h, icon, toast, modal, confirmBox, actionHead } from './ui.js';
 import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetlist } from './store.js';
 import { createFloatWin } from './floatwin.js';
-import { controlLayout } from './ytlayout.js';
+import { controlLayout, isPhone } from './ytlayout.js';
 
 // Speed ladder for − / +: 0.05 steps from 0.25× to 1.5×, then 2×, 2.5×, 3× (Muz, 19 Dec).
 const STEP_RATES = [...Array.from({ length: 26 }, (_, i) => Math.round((0.25 + i * 0.05) * 100) / 100), 2, 2.5, 3];
@@ -419,14 +419,14 @@ function playerGroups(b) {
     { id: 'B', name: 'Songs', items: [I('prev', b.prev), I('next', b.next)] },
     // Auto-next on top (half height), the Start ⚑ / ⟲ Resume switch under it (Muz, v1.42.0)
     { id: 'X', name: 'Auto-next', items: [I('auto', b.auto), I('from', b.from)],
-      layout: ids => ({ cols: 1, rows: ids.length, at: Object.fromEntries(ids.map((id, k) => [id, [1, k + 1, 1, 1]])), same: [ids] }) },
+      layout: (ids, wide) => ({ cols: wide ? ids.length : 1, rows: wide ? 1 : ids.length, at: Object.fromEntries(ids.map((id, k) => [id, wide ? [k + 1, 1, 1, 1] : [1, k + 1, 1, 1]])), same: [ids] }) },
     // small steps always on one line (Muz)
     { id: 'C', name: 'Small steps', items: b.backs.slice(0, 3).map(x => I('b' + x.dataset.n, x)),
       layout: ids => ({ cols: ids.length, rows: 1, at: Object.fromEntries(ids.map((id, k) => [id, [k + 1, 1, 1, 1]])), same: [ids] }) },
     // Start, Set start, 0:00 and Fine-tune with its ✕; with no start mark Set start fills Fine-tune's place
     // with a flag: Clear flag ⚑ on the right, the height of both rows
     { id: 'D', name: 'Start', items: [I('start', b.MK.startBtn), I('set', b.MK.setBtn), I('zero', b.MK.zeroBtn), I('fine', b.MK.fineBtn), I('clear', b.MK.clearBtn)],
-      layout: ids => { const f = ids.includes('fine'), st = ids.includes('start'), c = ids.includes('clear'); const C = c ? 16 : 12;
+      layout: ids => { const f = ids.includes('fine'), st = ids.includes('start'), c = ids.includes('clear'); if (!st) return { cols: 2, rows: 1, at: { zero: [1, 1, 1, 1], set: [2, 1, 1, 1] } }; const C = c ? 16 : 12;
         return { cols: C, rows: 2, at: { start: [1, 1, 6, 1], set: [7, 1, 6, f ? 1 : 2], zero: st ? [1, 2, 6, 1] : [1, 1, 6, 2], fine: [13, 1, 4, 2], clear: [7, 2, 6, 1] }, same: st ? [['start', 'zero']] : [] }; } },
     // − 1.0× + on one line, the four speeds on the next
     { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x))],
@@ -458,12 +458,13 @@ export function openVideo(song, list) {
   // Mini: a small video tile in a corner, so you can listen and watch while reading the sheet music (Muz, v1.48.0).
   // YouTube must stay visible to play, so it is a small picture, not sound only.
   const miniBtn = h('button', { class: 'btn rs-b yt-minib', 'aria-label': 'Make the video small', title: 'Small video in a corner', onclick: () => setMini(!isMini()) });
-  const FULL_GEO = { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } };
+  const PH = isPhone();
+  const FULL_KEY = PH ? 'youtube-ph' : 'youtube';   // iPhone: a taller window with finger-size buttons (v1.70.0)
+  const FULL_GEO = PH ? { portrait: { x: 0.02, y: 0.06, w: 0.96, h: 0.87 }, landscape: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 } } : { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } };
   // default: bottom right, above the Back/Next buttons; wider on a phone
-  const PH = Math.min(innerWidth, innerHeight) < 500;
   const MINI_GEO = { portrait: PH ? { x: 0.38, y: 0.6, w: 0.6, h: 0.24 } : { x: 0.56, y: 0.62, w: 0.42, h: 0.22 }, landscape: { x: 0.7, y: 0.46, w: 0.28, h: 0.36 } };
   const win = createFloatWin({
-    key: isMini() ? 'youtube-mini' : 'youtube', title: song.name, className: 'yt-win', buttons: [miniBtn, linkBtn],
+    key: isMini() ? 'youtube-mini' : FULL_KEY, title: song.name, className: 'yt-win', buttons: [miniBtn, linkBtn],
     defaults: isMini() ? MINI_GEO : FULL_GEO,
     keepOnClose: true,
     onClose: () => { MK.closeFine(); remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
@@ -508,7 +509,7 @@ export function openVideo(song, list) {
   const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, ...gl('next', 'Next', true));
   const AU = autoButton(() => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showNav(); });
   const FR = fromButton(() => cur && cur.song); MK.onShow = FR.show;
-  const LY = controlLayout({ key: 'float', sizes: { p: 0.5, l: 0.5 }, groups: playerGroups({
+  const LY = controlLayout({ key: 'float', sizes: { p: PH ? 0.6 : 0.5, l: 0.5 }, groups: playerGroups({
     play: playBtn, back10, fwd10, time: timeEl, prev: prevBtn, line, next: nextBtn, auto: AU.btn, from: FR.btn, backs, MK,
     slower: h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rate: rateEl,
     faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), rateBtns, ads: adsBtn }) });
@@ -532,7 +533,7 @@ export function openVideo(song, list) {
   }
   function setMini(m) {
     localStorage.setItem(MINI_KEY, m ? '1' : '0');
-    win.useGeo(m ? 'youtube-mini' : 'youtube', m ? MINI_GEO : FULL_GEO, m ? 200 : 300, m ? 150 : 220);
+    win.useGeo(m ? 'youtube-mini' : FULL_KEY, m ? MINI_GEO : FULL_GEO, m ? 200 : 300, m ? 150 : 220);
     showMini();
   }
   if (isMini()) win.useGeo('youtube-mini', MINI_GEO, 200, 150);
@@ -948,7 +949,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   const line = songLine();
   const prevB = h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, ...gl('prev', 'Previous'));
   const nextB = h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, ...gl('next', 'Next', true));
-  const LY = controlLayout({ key: 'panel', sizes: { p: 0.42, l: 0.5 }, groups: playerGroups({
+  const LY = controlLayout({ key: 'panel', sizes: { p: isPhone() ? 0.56 : 0.42, l: 0.5 }, groups: playerGroups({
     play: playBtn, back10, fwd10, time: timeEl, line,
     prev: prevB, next: nextB,
     auto: AU.btn, from: FR.btn, backs, MK,

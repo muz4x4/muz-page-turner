@@ -17,6 +17,10 @@ const TREE = {
     { dir: 'row', kids: ['D', 'E', 'F'] },   // F = Ads? (floating window only), full height right of Speed
   ],
 };
+// On an iPhone held upright the groups stack in one column, so every button is wide enough for a finger (v1.70.0).
+const PHONE_TREE = { dir: 'col', kids: ['N', 'A', 'T', 'B', 'X', 'C', 'D', 'E', 'F'] };
+const PHONE_FR = { '': [36, 128, 34, 58, 58, 58, 104, 108, 58] };   // px each row wants
+export const isPhone = () => Math.min(innerWidth, innerHeight) < 500;
 const FR = { '': [0.12, 0.53, 0.35], '1': [0.4, 0.6], '1.0': [0.75, 0.25], '1.1': [0.5, 0.5], '1.1.0': [0.72, 0.28], '2': [0.45, 0.45, 0.1] };
 const FR_MAIN = { ...FR, '1': [0.68, 0.32] };   // only the main buttons: Play gets the room
 
@@ -28,6 +32,7 @@ export function controlLayout({ key, groups, sizes }) {
     return sizes[o];
   };
   let o = orient(), size = loadSize(o), more = localStorage.getItem(MORE_KEY) === '1';
+  let narrow = false;
   const avail = {};                      // groups the player has switched off (e.g. no song list)
   const stage = h('div', { class: 'ytl-stage' });
   const area = h('div', { class: 'ytl-area' }, stage);
@@ -50,7 +55,7 @@ export function controlLayout({ key, groups, sizes }) {
   // Fills rects{id:[x,y,w,h]} (fractions of the area).
   function layout(n, path, x, y, w, hh, rects) {
     if (typeof n === 'string') { rects[n] = [x, y, w, hh]; return; }
-    const fr = (more ? FR : FR_MAIN)[path], vis = n.kids.map((k, i) => (has(k) ? i : -1)).filter(i => i >= 0);
+    const fr = (narrow ? phoneFr() : more ? FR : FR_MAIN)[path], vis = n.kids.map((k, i) => (has(k) ? i : -1)).filter(i => i >= 0);
     const tot = vis.reduce((s, i) => s + fr[i], 0) || 1;
     let pos = 0;
     vis.forEach(i => {
@@ -61,9 +66,12 @@ export function controlLayout({ key, groups, sizes }) {
     });
   }
   const pct = v => (Math.round(v * 100000) / 1000) + '%';
+  // the Start row needs two lines only once the song has a start flag
+  const phoneFr = () => ({ '': PHONE_FR[''].map((n, i) => (PHONE_TREE.kids[i] === 'D' && G.D.g.items.some(it => it.id === 'fine' && it.el.hidden) ? 58 : n)) });
   function place() {
     const rects = {};
-    layout(TREE, '', 0, 0, 1, 1, rects);
+    narrow = isPhone() && innerWidth < 500;
+    layout(narrow ? PHONE_TREE : TREE, '', 0, 0, 1, 1, rects);
     for (const id in G) {
       const { box } = G[id], r = rects[id];
       box.hidden = !r;
@@ -72,6 +80,9 @@ export function controlLayout({ key, groups, sizes }) {
     moreBtn.textContent = more ? 'Fewer buttons' : 'More buttons';
     moreBtn.setAttribute('aria-expanded', more);
     sizeArea();
+    // on a phone the buttons keep a size a finger can hit; if they don't fit, the area scrolls
+    const need = narrow ? phoneFr()[''].reduce((s, n, i) => s + (has(PHONE_TREE.kids[i]) ? n : 0), 0) : isPhone() ? (more ? 380 : 290) : 0;
+    stage.style.minHeight = need ? need + 'px' : '';
     requestAnimationFrame(fitAll);
   }
   function sizeArea() { area.style.flex = `0 0 ${Math.round(size * 1000) / 10}%`; }
@@ -90,7 +101,7 @@ export function controlLayout({ key, groups, sizes }) {
     items.forEach(it => { it.el.style.gridRow = it.el.style.gridColumn = ''; it.el.style.fontSize = ''; });
     if (!items.length || !W || !H) return;
     // a group can fix where its buttons go (one line of steps, speed rows): { cols, rows, at: { id: [col, row, colSpan, rowSpan] } }
-    const fixed = x.g.layout && x.g.layout(items.map(it => it.id));
+    const fixed = x.g.layout && x.g.layout(items.map(it => it.id), narrow);
     if (fixed) {
       x.inner.style.gridTemplateColumns = typeof fixed.cols === 'string' ? fixed.cols : `repeat(${fixed.cols}, minmax(0, 1fr))`;
       x.inner.style.gridTemplateRows = `repeat(${fixed.rows}, minmax(0, 1fr))`;
@@ -149,7 +160,7 @@ export function controlLayout({ key, groups, sizes }) {
   });
   ro.observe(area);
   // buttons that show and hide themselves (start mark, song nav) need a re-fit
-  const mo = new MutationObserver(() => requestAnimationFrame(fitAll));
+  const mo = new MutationObserver(() => (narrow ? place() : requestAnimationFrame(fitAll)));
   for (const g of groups) for (const it of g.items) mo.observe(it.el, { attributes: true, attributeFilter: ['hidden'] });
 
   // ---------- the bar between video and buttons ----------
