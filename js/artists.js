@@ -213,20 +213,6 @@ export function setArtistMany(songs, onDone) {
   });
 }
 
-// Select mode (Library and Setlists): swap song name and artist on every ticked song, Undo on the message (Muz, v1.64.0).
-// Songs with no artist are left alone (the name would be empty).
-export async function swapMany(songs, onDone) {
-  songs = [...new Set(songs)].filter(Boolean);
-  const go = songs.filter(x => (x.artist || '').trim() && (x.name || '').trim()), skip = songs.length - go.length;
-  const pl = n => `${n} song${n === 1 ? '' : 's'}`;
-  if (!go.length) { toast(songs.length ? `Nothing to swap: ${songs.length === 1 ? 'that song has' : 'those songs have'} no artist` : 'Tick songs first'); return; }
-  const undo = go.map(x => [x, x.name, x.artist]);
-  for (const x of go) { const n = x.name.trim(); x.name = x.artist.trim(); x.artist = cleanArtist(n); await saveSong(x); }
-  sortSongs(); onDone && onDone();
-  toast(`Swapped song and artist on ${pl(go.length)}` + (skip ? ` (${skip} with no artist left as is)` : ''),
-    { label: 'Undo', ms: 20000, fn: async () => { for (const [x, n, a] of undo) { x.name = n; x.artist = a; await saveSong(x); } sortSongs(); onDone && onDone(); toast('Put back'); } });
-}
-
 // Rename an artist on every song; renaming to an artist you already have merges them.
 export function manageArtists(onDone) {
   modal((box, close) => {
@@ -288,14 +274,17 @@ export function artistSearch(where, onChange) {
 }
 
 // Review screen: every suggested change with a tick; nothing changes until "Apply".
-export function tidyArtists(onDone) {
-  const rows = state.songs.map(s => ({ s, g: suggest(s) })).filter(r => r.g);
-  if (!rows.length) { toast('Names and artists already look tidy'); return; }
+// all: every song, not only those with a suggestion, so any song can be swapped or fixed here (v1.70.0).
+export function tidyArtists(onDone, all = false) {
+  let rows = state.songs.map(s => ({ s, g: suggest(s) })).filter(r => r.g);
+  if (!state.songs.length) { toast('No songs yet'); return; }
+  const none = !rows.length;
+  if (all || none) rows = state.songs.map(s => ({ s, g: suggest(s) || { title: s.name, artist: s.artist || '', same: true } }));
   modal((box, close) => {
     // Column labels and "use new / keep" + "existing / new artist" markers on every row (Muz, v1.63.0).
     const artistCount = v => { const n = normA(v); return n ? state.songs.filter(o => o.artist && normA(o.artist) === n).length : 0; };
     const items = rows.map(r => {
-      const tick = h('input', { type: 'checkbox', checked: !r.g.check, 'aria-label': 'Use the new name for ' + r.s.name });
+      const tick = h('input', { type: 'checkbox', checked: !r.g.check && !r.g.same, 'aria-label': 'Use the new name for ' + r.s.name });
       const tickLab = h('span', { class: 'tidy-ticklab' });
       const t = h('input', { class: 'name-input', value: r.g.title, 'aria-label': 'New song name' });
       const a = h('input', { class: 'name-input', value: r.g.artist, 'aria-label': 'New artist', placeholder: 'Artist' });
@@ -314,6 +303,7 @@ export function tidyArtists(onDone) {
         aState.textContent = !v ? 'no artist' : n ? `existing artist · ${n} song${n === 1 ? '' : 's'}` : 'new artist';
         aState.className = 'tidy-astate ' + (!v ? '' : n ? 'old' : 'new');
       }
+      if (r.g.same) for (const el of [t, a]) el.addEventListener('input', () => { tick.checked = true; mark(); upd(); });   // changed by hand: use it
       tick.addEventListener('change', mark); a.addEventListener('input', mark); mark();
       return { r, tick, t, a, row, mark };
     });
@@ -334,10 +324,12 @@ export function tidyArtists(onDone) {
       } });
     } }, 'Apply');
     box.append(actionHead('Tidy names & artists', close, apply),
+      none ? h('p', null, 'Names and artists already look tidy. Here is every song, in case you want to swap or fix one.') : null,
       h('p', { class: 'hint' }, 'Now = the name and artist today. New = the suggestion (type to fix). “Use new” rows change, “Keep” rows don’t. Under each new artist: existing artist (already in your Library) or new artist. ⇄ swaps song and artist. “Check” rows start unticked. Nothing changes until you tap Apply.'),
       h('div', { class: 'tidy-list' }, headRow, ...items.map(i => i.row)),
       h('div', { class: 'view-head' }, count,
-        h('button', { class: 'btn', onclick: () => { items.forEach(i => { i.tick.checked = true; i.mark(); }); upd(); } }, 'Tick all')));
+        h('button', { class: 'btn', onclick: () => { items.forEach(i => { i.tick.checked = true; i.mark(); }); upd(); } }, 'Tick all'),
+        all || none ? null : h('button', { class: 'btn', onclick: () => { close(); tidyArtists(onDone, true); } }, 'Show every song')));
   });
 }
 

@@ -152,3 +152,20 @@ test('Simple hides Restore and Delete everything, and Full brings them back', as
   await expect(b(/Restore/)).toHaveCount(2);
   await expect(b('Delete everything')).toHaveCount(1);
 });
+
+test('song and artist are swapped in Tidy names, for any song, with Undo', async ({ page }) => {
+  await open(page, d => { Object.assign(d.songs.find(s => s.id === 'song2'), { name: 'Zed Made Up', artist: 'Quiet Tune' }); });
+  await page.locator('.sel-icon').first().click();
+  await expect(page.getByRole('button', { name: /Swap/ })).toHaveCount(0);   // no second Swap button in Select
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.locator('.tidy-btn').click();
+  if (await page.getByRole('button', { name: 'Show every song' }).count()) await page.getByRole('button', { name: 'Show every song' }).click();
+  const r = page.locator('.tidy-row', { hasText: 'Zed Made Up' });
+  await expect(r.getByRole('checkbox')).not.toBeChecked();   // nothing changes unless you say so
+  await r.getByRole('button', { name: 'Swap song and artist' }).click();
+  await expect(r.getByRole('checkbox')).toBeChecked();
+  await page.locator('.modal').getByRole('button', { name: 'Apply' }).click();
+  await expect(row(page, 'Quiet Tune').locator('.name-play')).toHaveText('Quiet Tune - Zed Made Up');
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(row(page, 'Quiet Tune').locator('.name-play')).toHaveText('Zed Made Up - Quiet Tune');
+});

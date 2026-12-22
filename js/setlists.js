@@ -4,7 +4,7 @@ import { gigBar, gigLabel, gigName } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
 import { setTilesRow, noteUse, setTile } from './setpicker.js';
-import { nameParts, setArtistMany, swapMany } from './artists.js';
+import { nameParts, setArtistMany } from './artists.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { sendDialog, importDialog } from './send.js';
 import { loadAll, fullName, state, songById, saveSetlist, newSetlist, deleteSetlist, sendSetlistTo, setCurrentGig, mergeSetlists } from './store.js';
@@ -87,7 +87,6 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     h('button', { class: 'btn small', onclick: () => { pickSet.clear(); rerender(); } }, 'Select none'),
     h('button', { class: 'btn small sl-selsend', disabled: !nPick, onclick: () => sendSongs(sl, [...pickSet].sort((a, b) => a - b)) }, icon('toset'), 'Move / Copy…'),
     h('button', { class: 'btn small sl-selart', disabled: !nPick, onclick: () => setArtistMany([...pickSet].map(i => songById(sl.songIds[i])), rerender) }, icon('person'), 'Set artist…'),
-    h('button', { class: 'btn small sl-selswap', disabled: !nPick, onclick: () => swapMany([...pickSet].map(i => songById(sl.songIds[i])), rerender) }, '⇄ Swap song/artist'),
     h('button', { class: 'btn small danger sl-selrm', disabled: !nPick, onclick: async () => {
       const n0 = pickSet.size;
       if (!await confirmBox(`Remove ${n0} song${n0 === 1 ? '' : 's'} from “${sl.name}”?`, 'They stay in your Library and in any other sets. Undo is on the message straight after.', `Remove ${n0}`, true)) return;
@@ -122,7 +121,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     h('div', { class: 'sl-namerow' }, selBtn, h('label', { class: 'sl-name-wrap', title: 'Set name: tap to rename' }, h('span', { class: 'sl-name-lbl' }, 'Set name'), nameInput), nameSave, nameCancel, playBtn, moreBtn),
     hasPlayChoice() ? h('div', { class: 'pm-row' }, playModeSwitch(rerender),
       ytMode ? h('span', { class: 'pm-note' }, `${nVid} of ${sl.songIds.length} have a video`) : null) : null,
-    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then Move / Copy… to send them to another set, Set artist… to give them one artist, or ⇄ Swap song/artist to swap the two. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
+    h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then Move / Copy… to send them to another set or Set artist… to give them one artist. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
     selBar, setList,
     h('div', { class: 'sl-actions' },
       h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube')));

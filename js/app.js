@@ -19,7 +19,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
-import { editSongName, tidyArtists, nameParts, setArtistMany, swapMany } from './artists.js';
+import { editSongName, tidyArtists, nameParts, setArtistMany } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
@@ -266,12 +266,11 @@ function renderLibrary() {
   const selCount = h('span', { class: 'sel-count' });
   const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('bin'), 'Delete selected');
   const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, icon('person'), 'Set artist…');
-  const swapBtn = h('button', { class: 'btn small sel-swap', onclick: () => swapMany(state.songs.filter(x => selected.has(x.id)), render) }, '⇄ Swap song/artist');
   const selBar = h('div', { class: 'sel-bar', hidden: !selMode },
     selCount,
     h('button', { class: 'btn small', onclick: () => { shown.forEach(x => selected.add(x.id)); fill(); } }, 'Select all shown'),
     h('button', { class: 'btn small', onclick: () => { selected.clear(); fill(); } }, 'Select none'),
-    artBtn, swapBtn, delBtn,
+    artBtn, delBtn,
     h('button', { class: 'btn primary', onclick: () => { selMode = false; selected.clear(); render(); } }, 'Done'));
   // Select = small ticked-square icon left of the search box (Muz, v1.47.1)
   const selBtn = h('button', { class: 'btn outline sel-icon', hidden: selMode, title: 'Select songs', 'aria-label': 'Select songs', onclick: () => { selMode = true; selected.clear(); render(); } }, icon('select'));
@@ -280,7 +279,7 @@ function renderLibrary() {
   const updSel = () => {
     for (const id of [...selected]) if (!state.songs.some(x => x.id === id)) selected.delete(id);
     selCount.textContent = `${selected.size} selected`;
-    delBtn.disabled = artBtn.disabled = swapBtn.disabled = !selected.size;
+    delBtn.disabled = artBtn.disabled = !selected.size;
   };
   async function deleteSelected() {
     const songs = state.songs.filter(x => selected.has(x.id));
@@ -320,7 +319,7 @@ function renderLibrary() {
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
     selMode ? null : resumeBar(),
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
-    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. ⋯ changes its name, artist and more.'),
+    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. ⋯ changes its name, artist and more.'),
     chips.el,
     sr.el,
     selBar,   // under the search box, just above the list (Muz, v1.50.1)
