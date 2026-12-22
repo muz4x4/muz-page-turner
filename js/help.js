@@ -170,7 +170,7 @@ export const HELP = [
     'Banner: your stage note in its own strip above the music, any colour and size, first page or every page.',
     'Key: change the key (see Song key). Key is just for the key.',
     'Make standard / Edit standard / Use standard: its own button. See “Standard sheet for your Pints songs”.',
-    '“Fit width” or “Whole page” (remembered for each orientation). If you pinch out to see the whole page, the next and previous pages stay that way; any other zoom stays too, starting at the top of the page. The pedal turns the pages you are editing. Tap Done when finished.',
+    'Edit Song opens on the whole page. “Fit width” or “Whole page” switches (remembered for each orientation). If you pinch out to see the whole page, the next and previous pages stay that way; any other zoom stays too, starting at the top of the page. The pedal turns the pages you are editing. Tap Done when finished.',
   ] },
   { title: 'Pedal (BlueTurn)', items: [
     'Tap “Pedal” at the top to test it: the dot turns green when a press arrives. “Learn key” sets any other key.',

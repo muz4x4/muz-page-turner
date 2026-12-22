@@ -13,9 +13,11 @@ import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift, keyNa
 import { rebuildSheet } from './chordpro.js';
 
 const DEFAULT_PREFS = { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true, fingerDraw: false,
-  fit: { land: 'width', port: 'page' }, railHidden: { land: false, port: false }, landOpen: { banner: true, key: true } };
+  fit: { land: 'page', port: 'page' }, railHidden: { land: false, port: false }, landOpen: { banner: true, key: true } };
 const prefs = { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem('mpt.editorPrefs') || 'null') || {}) };
 prefs.fit = { ...DEFAULT_PREFS.fit, ...(prefs.fit || {}) };
+// v1.68.5 (Muz): Edit Song starts on the whole page. Reset a remembered "Fit width" once; the Fit button still changes it.
+if (!prefs.fitV2) { prefs.fit = { ...DEFAULT_PREFS.fit }; prefs.fitV2 = 1; }
 prefs.railHidden = { ...DEFAULT_PREFS.railHidden, ...(prefs.railHidden || {}) };
 prefs.landOpen = { ...DEFAULT_PREFS.landOpen, ...(prefs.landOpen || {}) };
 if (!['draw', 'text', 'erase'].includes(prefs.mode)) prefs.mode = 'draw';

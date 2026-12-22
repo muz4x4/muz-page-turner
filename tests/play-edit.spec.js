@@ -108,7 +108,8 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
   await editBtn(page).click();
   await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
   const scale = () => ed(page).locator('.page-wrap').evaluate(w => +(/scale\(([\d.]+)\)/.exec(w.style.transform) || [0, 1])[1]);
-  expect(await scale()).toBe(1);   // landscape opens at full width
+  await ed(page).getByRole('button', { name: 'Fit width or whole page' }).click();   // whole page is the start (v1.68.5): go to full width first
+  expect(await scale()).toBe(1);
   await ed(page).locator('.ed-stage').evaluate(s => {
     const r = s.getBoundingClientRect();
     for (let i = 0; i < 6; i++) s.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, ctrlKey: true, clientX: r.left + 100, clientY: r.top + 100, bubbles: true, cancelable: true }));
@@ -124,4 +125,21 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
   await ed(page).locator('.ed-bigpg').first().click();   // the big ‹ button too
   await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
   expect(await whole()).toBe(true);
+});
+
+// v1.68.5 (Muz): Edit Song starts on the whole page, also on a device that remembered "Fit width".
+test('Edit Song opens on the whole page, and a later Fit width choice is still remembered', async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('mpt.editorPrefs', JSON.stringify({ fit: { land: 'width', port: 'page' } })); } });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await playAll(page);
+  await editBtn(page).click();
+  const whole = () => ed(page).locator('.ed-stage').evaluate(s =>
+    s.querySelector('.page-wrap').getBoundingClientRect().height <= s.getBoundingClientRect().height + 1);
+  await expect(ed(page).locator('.rail-page')).toBeVisible();
+  await expect.poll(whole).toBe(true);
+  await ed(page).getByRole('button', { name: 'Fit width or whole page' }).click();
+  await expect.poll(whole).toBe(false);
+  await ed(page).getByRole('button', { name: 'Done' }).click();
+  await editBtn(page).click();
+  await expect.poll(whole).toBe(false);   // the choice made now is kept
 });
