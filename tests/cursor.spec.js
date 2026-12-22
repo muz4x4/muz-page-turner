@@ -128,8 +128,10 @@ const LONG = Array.from({ length: 12 }, (_, i) => `[Verse ${i + 1}]\n{strum: G -
 test('pinch zooms the sheet, a tap lands on the letter, and another page is back to normal size', async ({ page }) => {
   await openWords(page, LONG);
   const box = page.locator('.pc-zoom'), size = await box.boundingBox();
+  await expect(page.locator('.pc-zcue')).toBeVisible();     // the sheet says it zooms (v1.68.4)
   await pinch(page, 3, .3, .4);
   await expect(pct(page)).toHaveText('300%');
+  await expect(page.locator('.pc-zcue')).toBeHidden();
   expect(await box.boundingBox()).toEqual(size);
   await expect(page.locator('.pc-sharp')).toBeVisible();   // drawn again, sharp
   await page.locator('.pc-zoom').click({ position: { x: size.width * .5, y: size.height * .5 } });
@@ -151,6 +153,7 @@ test('pinch zooms the sheet, a tap lands on the letter, and another page is back
   await expect(pct(page)).toHaveText('300%');
   await page.locator('.pc-pgnav').getByRole('button', { name: 'Page ›' }).click();
   await expect(pct(page)).toHaveText('100%');
+  await expect(page.locator('.pc-zcue')).toBeVisible();
   await expect(page.locator('.pc-pglbl')).toContainText('Page 2');
   expect((await page.locator('.pc-zoom canvas').boundingBox()).width).toBeCloseTo(size.width, 0);
   await page.getByRole('button', { name: 'Zoom in' }).click();

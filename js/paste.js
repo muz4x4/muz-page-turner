@@ -169,10 +169,12 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     // Zoom the sheet to tap the exact letter; another page starts at normal size (v1.68.0, Muz)
     let drawnFrom = null, sheetDoc = null;
     const zoomPct = h('button', { class: 'btn small pc-zpct', 'aria-label': 'Back to normal size', onclick: () => zoom.reset() }, '100%');
-    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true },
-      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, '−'), zoomPct,
-      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, '+'));
-    const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { zoomPct.textContent = Math.round(z * 100) + '%'; },
+    // a cue on the sheet itself that it zooms, gone while zoomed in (v1.68.4, Muz)
+    const zoomCue = h('div', { class: 'pc-zcue' }, '🤏 Pinch to zoom in · or tap 🔍+');
+    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true }, h('span', { class: 'pc-zlbl' }, '🔍 Zoom'),
+      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, '🔍−'), zoomPct,
+      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, '🔍+'));
+    const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { zoomPct.textContent = Math.round(z * 100) + '%'; zoomCue.hidden = z > 1; },
       sharpen: async w => {
         const d = drawnFrom; if (!d) return null;
         const doc = sheetDoc || (sheetDoc = await openBytes(d.bytes));
@@ -258,7 +260,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         if (getComputedStyle(splitEl).display === 'grid') { const ph = prev.parentNode.clientHeight - Math.max(prevHead.offsetHeight, 40) - 76 - 24; if (ph > 300) w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
-        prev.replaceChildren(zoom.el);
+        prev.replaceChildren(h('div', { class: 'pc-zoom-box' }, zoom.el, zoomCue));
         closeDoc(); drawnFrom = { map: out.map, from: info.from, raw, bytes: out.bytes };
         tapHint.hidden = zoomBtns.hidden = false;
         pgs = pages; showPg(pgi, true);   // stays on the page you were looking at

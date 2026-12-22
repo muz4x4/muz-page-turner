@@ -1325,6 +1325,12 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .pc-zbtns[hidden] { display: none; }
 .pc-zbtns .btn { min-width: 44px; min-height: 40px; font-weight: 700; }
 .pc-zbtns .pc-zpct { min-width: 68px; }
+.pc-zbtns { align-items: center; }
+.pc-zlbl { color: var(--amber); font-weight: 700; font-size: 14px; margin-right: 2px; white-space: nowrap; }
+.pc-zoom-box { position: relative; }
+.pc-zcue { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 88%; text-align: center;
+  background: rgba(20,22,26,.82); color: var(--amber); font-weight: 700; font-size: 14px; padding: 7px 14px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.pc-zcue[hidden] { display: none; }
 .pc-zoom { position: relative; overflow: hidden; touch-action: pan-x pan-y; cursor: text; flex: none; box-shadow: 0 2px 10px rgba(0,0,0,.5); border-radius: 2px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .pc-zoom.zoomed { touch-action: none; }
 .pc-zoom canvas { display: block; transform-origin: 0 0; box-shadow: none; }
