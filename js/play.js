@@ -32,7 +32,8 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   if (yt) root.classList.add('yt-practice');
   document.body.appendChild(root);
 
-  P = { root, stage, bar, songs, title, setId, yt, si: Math.min(startSong, songs.length - 1), pi: startPage, hi: startStop, canvas: null, onExit, onEdit, editing: false, token: 0 };
+  P = { root, stage, bar, songs, title, setId, yt, si: Math.min(startSong, songs.length - 1), pi: startPage, hi: startStop, canvas: null, onExit, onEdit, editing: false, token: 0,
+    autoStart: yt || isVideoSong(songs[Math.min(startSong, songs.length - 1)]) };   // the tap that opened a video song starts it (v1.70.0)
 
   // ----- top bar -----
   const exitBtn = h('button', { class: 'btn play-exit', onclick: exit, 'aria-label': 'Exit play' }, icon('x'), 'Exit');
@@ -161,13 +162,13 @@ function playExtra(song) {
   if (!P.ret) P.ret = { songs: P.songs, si: P.si, pi: P.pi, hi: P.hi };
   P.songs = [song]; P.shownSi = null;
   followSheet();
-  goSong(0, `${song.name} · then back to ${P.ret.songs[P.ret.si].name}`);
+  tapSong(0, `${song.name} · then back to ${P.ret.songs[P.ret.si].name}`);
 }
 function backToSet(i = null) {
   const r = P.ret;
   P.ret = null; P.songs = r.songs; P.shownSi = null;
   followSheet();
-  if (i != null) { goSong(i); return; }
+  if (i != null) { tapSong(i); return; }
   P.si = r.si; P.pi = r.pi; P.hi = r.hi;
   show(false);
   flash(`Back to ${P.si + 1}/${P.songs.length} · ${P.songs[P.si].name}`);
@@ -347,7 +348,7 @@ function showVideoSong(autoplay) {
     P.stage.append(P.vidWrap);
   }
   P.vidList.replaceChildren(h('div', { class: 'pv-list-head' }, P.title || 'Songs'),
-    ...P.songs.map((s, i) => h('button', { class: 'pv-item' + (i === P.si ? ' cur' : ''), onclick: () => goSong(i) },
+    ...P.songs.map((s, i) => h('button', { class: 'pv-item' + (i === P.si ? ' cur' : ''), onclick: () => tapSong(i) },
       h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, fullName(s)), isVideoSong(s) ? h('span', { class: 'yt-dot' }, '▶') : null)));
   const curEl = P.vidList.querySelector('.cur');
   if (curEl) curEl.scrollIntoView({ block: 'nearest' });
@@ -559,6 +560,8 @@ function back() {
   flash('Start of set');
 }
 
+// A song picked by its name: a video starts with that tap (v1.70.0). Turning to it with the pedal doesn't start it.
+function tapSong(i, msg) { P.autoStart = asVid(P.songs[i]); goSong(i, msg); }
 function goSong(i, msg = `${i + 1}/${P.songs.length} · ${P.songs[i].name}`) {
   P.si = i; P.pi = 0; P.hi = 0; show(false);
   flash(msg);
@@ -595,7 +598,7 @@ function jumpList() {
   modal((box, close) => {
     P.closeList = close;
     const set = P.ret ? P.ret.songs : P.songs, now = P.ret ? P.ret.si : P.si;
-    const inSet = i => { close(); if (P.ret) backToSet(i); else goSong(i); };
+    const inSet = i => { close(); if (P.ret) backToSet(i); else tapSong(i); };
     const kind = s => h('span', { class: 'chip' }, asVid(s) ? '▶ YouTube' : `${s.pageCount} p`);
     const list = h('div', { class: 'list' }, ...set.map((s, i) =>
       h('button', { class: 'pick-row' + (i === now ? ' cur' : ''), onclick: () => inSet(i) },

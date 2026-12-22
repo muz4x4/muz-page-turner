@@ -982,7 +982,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     if (at) line.set(at.i, at.n, song.name); else line.set(-1, 0, song.name);
     const n = at ? at.n : 1, i = at ? at.i : 0;
     prevB.disabled = i <= 0; nextB.disabled = i >= n - 1; AU.btn.disabled = n <= 1;
-    if (V.song && V.ready && V.song.id === song.id) { showBanner(); return; }   // same song: leave it as it is
+    if (V.song && V.ready && V.song.id === song.id) { showBanner(); if (autoplay && ![1, 3].includes(V.player.getPlayerState())) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); } return; }   // same song: leave it as it is
     if (V.song && V.ready) { try { savePos(V.song.youtube, V.player); } catch {} }
     V.song = song; V.lastSaved = 0;
     showBanner(); showRate();
@@ -1006,7 +1006,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
         videoId: V.song.youtube, width: '100%', height: '100%',
         playerVars: { start: Math.floor(startOf(V.song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
-          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); } tick(); V.timer = setInterval(tick, 500); },
+          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); setTimeout(() => { if (!V.dead && V.want.autoplay && V.pend && ![1, 3].includes(V.player.getPlayerState())) toast('Tap Play (or the video) to start it'); }, 2500); } tick(); V.timer = setInterval(tick, 500); },
           onStateChange: e => { tick(); if (e.data === 1) { V.pend = 0; fitted.playing(); } if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
           onPlaybackRateChange: () => showRate(),
           onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),
