@@ -11,6 +11,7 @@ import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
 import { startPlay, isPlaying } from './play.js';
+import { placeToResume, forgetPlace } from './resume.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, setPedalHandler } from './pedal.js';
 import * as drive from './drive.js';
@@ -21,7 +22,8 @@ import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts, setArtistMany, swapMany } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
-import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, dropStandard } from './standard.js';
+import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
+import { db, whyNotSaved } from './db.js';
 import { pdfToChordText } from './transpose.js';
 import { rebuildSheet } from './chordpro.js';
 import { initUiMode, isSimple } from './uimode.js';
@@ -29,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.68.7';
+export const APP_VERSION = '1.69.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -63,6 +65,9 @@ headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn))
 function markUpdateReady() { setUpdLabel(`New version ready · tap to update (now ${APP_VERSION})`, 'Update!'); headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
+
+// Any save that fails says so, wherever it happened (v1.69.0). Edit Song has its own message.
+document.addEventListener('save-failed', e => { if (!editor) toast(`Not saved. ${whyNotSaved(e.detail)}`, { label: 'OK', ms: 20000, fn: () => {} }); });
 
 // Keep each list's scroll position when a screen is redrawn (after Edit Song, YouTube, rename, Play...).
 const scrollMem = {};
@@ -125,6 +130,7 @@ function startBackup() {
       .catch(() => tiles.replaceChildren(h('span', { class: 'hint' }, drive.backupFolderName())));
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Back up to Google Drive')),
       h('p', { class: 'bk-status bk-' + bl.level }, bl.text + (last ? ` Last backup: ${new Date(last).toLocaleString('en-AU')}.` : '')),
+      otherDevices(),
       h('p', null, 'Saves all songs, notes, sets and gigs online in the cloud, in your Google Drive: ', path, '.'),
       h('div', { class: 'bk-pick' }, h('span', { class: 'bk-pick-l' }, 'Backup folder'), tiles, newRow),
       space,
@@ -137,6 +143,13 @@ function startBackup() {
     if (drive.isSignedIn()) showSpace(space);
   });
 }
+// Has another device backed up something newer? The backup window says what is known.
+function otherDevices() {
+  const unseen = notChecked();
+  if (!unseen) return syncSeenAt && !syncShown ? h('p', { class: 'hint bk-others' }, `Checked for newer data from your other devices at ${whenText(syncSeenAt)}: none found.`) : null;
+  return h('div', { class: 'bk-others not' }, h('span', null, h('b', null, 'Not checked: '), 'another device may have backed up newer data. ', navigator.onLine ? 'Connect Google to find out.' : 'There is no internet right now.'),
+    navigator.onLine ? h('button', { class: 'btn small', onclick: () => drive.signIn('') }, 'Connect Google') : null);
+}
 // Fill a <p> with the Drive space line, coloured green / yellow / red.
 async function showSpace(el) {
   try { const sp = drive.spaceLevel(await drive.driveSpace()); el.textContent = sp.text; el.className = 'bk-space bk-status bk-' + sp.level; }
@@ -146,12 +159,26 @@ async function showSpace(el) {
 const backupBtn = document.getElementById('backupBtn');
 const bkDot = h('span', { class: 'bk-dot', 'aria-hidden': 'true' });
 backupBtn.append(bkDot);
+// The “newer data” bar can only appear after a look at Google Drive. When that hasn't happened, say so
+// on the button instead of staying silent (v1.69.0).
+const bkNote = h('span', { class: 'bk-note' });
+{ const lbl = backupBtn.querySelector('.lbl'), words = h('span', { class: 'bk-words' }); lbl.replaceWith(words); words.append(lbl, bkNote); }
+let syncSeenAt = 0;   // when this device last managed to look
+function notChecked() {
+  if (!drive.isConfigured() || !state.songs.length || syncSeenAt) return '';
+  if (!navigator.onLine) return 'Not checked, no internet';
+  return drive.isSignedIn() ? '' : 'Not checked, connect Google';
+}
 function showBackupState() {
   const b = backupLevel(state.songs.length);
   backupBtn.classList.remove('bk-green', 'bk-yellow', 'bk-red');
   backupBtn.classList.add('bk-' + b.level);
   backupBtn.title = b.text;
-  backupBtn.setAttribute('aria-label', 'Back up to my Drive. ' + b.text);
+  const unseen = notChecked();
+  backupBtn.classList.toggle('bk-unseen', !!unseen);
+  bkNote.textContent = unseen;
+  if (unseen) backupBtn.title += ' Other devices: ' + unseen + '.';
+  backupBtn.setAttribute('aria-label', 'Back up to my Drive. ' + b.text + (unseen ? ` Other devices: ${unseen}.` : ''));
   const st = document.querySelector('.bk-status'); if (st) { st.textContent = b.text; st.className = 'bk-status bk-' + b.level; }
 }
 document.addEventListener('backup-state', showBackupState);
@@ -189,28 +216,41 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow()); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow(), { setId: sl.id }); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
 }
 
 // mode 'yt' plays only the songs with a YouTube link, as videos (practice).
-function play(ids, title, startSong = 0, mode = 'sheets') {
+function play(ids, title, startSong = 0, mode = 'sheets', more = {}) {
   if (!ids.length) { toast('Nothing to play yet'); return false; }
   if (editor) { editor.cleanup(); editor = null; }
-  if (!startPlay(ids, { title, startSong, mode, onEdit: openSongEditor, onExit: () => { render(); updateRunSheetButtons(); } })) {
+  if (!startPlay(ids, { title, startSong, mode, ...more, onEdit: openSongEditor, onExit: () => { render(); updateRunSheetButtons(); } })) {
     toast(mode === 'yt' ? 'None of these songs has a YouTube link' : 'Nothing to play yet'); return false;
   }
   updateRunSheetButtons(); // an open Run Sheet stays on top while playing
+}
+
+// “Resume Set 1, song 7”: in the Play window and at the top of the Library (v1.69.0).
+function resumeBar(before) {
+  const r = placeToResume();
+  if (!r) return null;
+  const go = () => { before && before(); if (r.setId) noteUse(r.setId); play(r.ids, r.title, r.si, r.mode, { setId: r.setId, startPage: r.pi, startStop: r.hi }); };
+  const bar = h('div', { class: 'resume-bar' },
+    h('button', { class: 'btn primary resume-btn', onclick: go }, icon('play'), h('span', null, `Resume ${r.title}, song ${r.si + 1}`)),
+    h('span', { class: 'sub' }, r.name + (r.pi ? `, page ${r.pi + 1}` : '')),
+    h('button', { class: 'btn icon', 'aria-label': 'Forget this place', onclick: () => { forgetPlace(); bar.remove(); } }, icon('x')));
+  return bar;
 }
 
 function choosePlay() {
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Close')),
       gigBar(() => { close(); refreshRunSheet(); render(); choosePlay(); }));
-    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } if (play(setlistSongs(sl), sl.name, 0, playModeNow()) !== false) { close(); noteUse(sl.id); } };
+    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } if (play(setlistSongs(sl), sl.name, 0, playModeNow(), { setId: sl.id }) !== false) { close(); noteUse(sl.id); } };
     const cur = localStorage.getItem('mpt.currentSetlist');
+    const rb = resumeBar(close); if (rb) box.append(rb);
     if (hasPlayChoice()) box.append(h('div', { class: 'pm-row' }, h('span', { class: 'pm-lab' }, 'Play as'), playModeSwitch()));
     box.append(h('p', { class: 'hint' }, 'Tap a set to play it. Your 5 most-used sets are here; “All sets…” shows every set. In Play: pedal, tap (left third = back, rest = next) or swipe.'),
       state.setlists.length ? setTilesRow({ sets: state.setlists, currentId: cur, onPick: go, title: 'Play which set?' }) : h('p', null, 'This gig has no sets yet.'),
@@ -287,6 +327,7 @@ function renderLibrary() {
       h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
+    selMode ? null : resumeBar(),
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
     h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
     chips.el,
@@ -424,10 +465,13 @@ function videoSongEditor(s, inPlay = null) {
   modal((box, close) => {
     const ta = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. Capo 2 · practise the solo at 0.75×', rows: 3 });
     ta.value = s.banner.text || '';
-    ta.addEventListener('input', () => { s.banner.text = ta.value; saveSong(s); });
+    let saved = Promise.resolve(true);
+    const put = () => { saved = saveSong(s).then(() => true, () => false); return saved; };
+    const done = async () => { if (await saved || await put()) close(); };   // not saved: the window stays open
+    ta.addEventListener('input', () => { s.banner.text = ta.value; put(); });
     const sw = () => h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (s.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
-      onclick: e => { s.banner.color = c; saveSong(s); e.currentTarget.parentNode.replaceWith(sw()); } })));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: close }, 'Done')),
+      onclick: e => { s.banner.color = c; put(); e.currentTarget.parentNode.replaceWith(sw()); } })));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: done }, 'Done')),
       h('p', { class: 'hint' }, 'This song is a YouTube video only. The note shows above the video in Play.'),
       ta, sw(),
       h('div', { class: 'menu-list' },
@@ -498,21 +542,46 @@ async function exportOne(s) {
   } catch (e) { toast('Could not make the PDF: ' + e.message); }
 }
 
+// What Replace PDF takes away on a song with a standard sheet, in words (v1.69.0).
+function replaceLoses(s) {
+  const drawn = a => { const { strokes, texts } = annCount({ ann: a || {} }); return [strokes && `${strokes} drawing${strokes === 1 ? '' : 's'}`, texts && `${texts} text box${texts === 1 ? '' : 'es'}`].filter(Boolean).join(' and '); };
+  const out = [];
+  if (isStandard(s)) {
+    out.push('The original PDF kept with this song');
+    const d = drawn(s.std.orig && s.std.orig.ann); if (d) out.push(`Your notes on the original: ${d}`);
+  }
+  if (s.chordpro || (s.std && s.std.cp)) out.push('The standard sheet and its chord text, with any corrections you made');
+  if (canUseStandard(s)) { const d = drawn(s.std.annStd); if (d) out.push(`Your notes on the standard sheet: ${d}`); }
+  return out;
+}
+const askReplace = (s, lost) => new Promise(res => modal((box, close) => {
+  const answer = v => { res(v); close(); };
+  box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Replace the PDF?')),
+    h('p', null, `A new PDF for “${s.name}” deletes these for good:`),
+    h('ul', { class: 'lose-list' }, ...lost.map(t => h('li', null, t))),
+    h('p', { class: 'hint' }, 'The name, artist, banner, YouTube link and sets stay. To keep a copy of the rest, Cancel and back up first.'),
+    h('div', { class: 'ask-orig-btns' }, h('button', { class: 'btn', onclick: () => answer(false) }, 'Cancel'),
+      h('button', { class: 'btn danger', onclick: () => answer(true) }, 'Choose the new PDF…')));
+}, { onClose: () => res(false) }));
+
 async function replacePdf(s) {
+  const lost = replaceLoses(s);
+  if (lost.length && !await askReplace(s, lost)) return;
   const [file] = await pickFiles('application/pdf,.pdf', false);
   if (!file) return;
   try {
     const buf = await file.arrayBuffer();
     const { inspectPdf } = await import('./pdfrender.js');
     const info = await inspectPdf(buf);
-    const { db } = await import('./db.js');
-    await db.put('pdfs', { id: s.id, data: buf });
-    forgetDoc(s.id);
-    s.pageCount = info.pageCount; s.pageSizes = info.pageSizes;
-    delete s.chordMap; if (s.key) s.key.to = null;
-    await dropStandard(s);   // a new PDF: any standard sheet and kept original go
     const was = isVideoSong(s);
-    await saveSong(s); render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
+    const next = { ...s, pageCount: info.pageCount, pageSizes: info.pageSizes, key: s.key ? { ...s.key, to: null } : s.key, updatedAt: Date.now() };
+    const gone = ['chordMap', 'std', 'chordpro'];   // a new PDF: any standard sheet and kept original go
+    for (const k of gone) delete next[k];
+    await db.batch([['pdfs', { id: s.id, data: buf }], ['pdfs', null, ORIG(s.id)], ['songs', next]]);
+    forgetDoc(s.id);
+    for (const k of gone) delete s[k];
+    Object.assign(s, next);
+    render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
     return true;
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
 }
@@ -745,6 +814,7 @@ async function backupNow(fileName) {
     toast('Drive backup needs the one-time Google setup. For now you can save a backup file to this iPad.', { label: 'Settings', fn: () => go('settings') });
     return;
   }
+  if (!await okIfEmpty('An empty backup would become the newest one in your Drive, and other devices would offer to get it.')) return;
   if (!drive.isSignedIn()) { drive.signIn('backup'); return; }
   // Another device backed up newer data: backing up now would make this device's (older) data the newest.
   try {
@@ -829,6 +899,12 @@ function askFileName(title, value) {
         h('button', { class: 'btn', onclick: () => { res(null); close(); } }, 'Cancel'),
         h('button', { class: 'btn primary', onclick: ok }, 'Save')));
   }, { onClose: () => res(null) }));
+}
+
+// An empty app must never quietly become the newest backup (v1.69.0). true = go ahead.
+async function okIfEmpty(where) {
+  if (state.songs.length) return true;
+  return confirmBox('There are no songs to back up', `This ${deviceName()} has 0 songs. ${where} If you expected to see your songs here, tap Cancel and don’t back up. Restore an older backup instead: Settings › Backup.`, 'Back up 0 songs anyway', true);
 }
 
 // Choose which folder Drive backups go to. All are new folders the app makes inside
@@ -949,12 +1025,12 @@ async function checkSync(force) {
   if (syncBusy || !navigator.onLine || !drive.isConfigured() || !drive.isSignedIn()) return;
   if (!force && Date.now() - syncCheckedAt < 5 * 60 * 1000) return;
   syncBusy = true; syncCheckedAt = Date.now();
-  try { const nw = newerElsewhere(await drive.listDriveBackups()); if (nw) showSync(nw); else hideSync(); }
+  try { const nw = newerElsewhere(await drive.listDriveBackups()); syncSeenAt = Date.now(); showBackupState(); if (nw) showSync(nw); else hideSync(); }
   catch { /* offline or signed out: say nothing */ }
   finally { syncBusy = false; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !isPlaying()) checkSync(); });
-window.addEventListener('online', () => checkSync());
+for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { showBackupState(); checkSync(); });
 
 async function afterRestore(r) {
   clearRenderCache();
@@ -1006,6 +1082,7 @@ function renderSettings() {
     h('p', null, 'Saves one backup file on this iPad, not online. In the box that opens, tap “Save to Files” and pick a folder, for example On My iPad › Downloads. The app can’t see which folder you picked, so remember it. If you pick iCloud Drive instead, the file goes to the cloud too.'),
     h('div', { class: 'view-head' },
       h('button', { class: 'btn', onclick: async () => {
+        if (!await okIfEmpty('The backup file would be empty.')) return;
         const n = await askFileName('Save backup file to this iPad', 'Muz Page Turner backup ' + drive.localStamp());
         if (!n) return;
         try { toast('Preparing backup file…'); await saveFile(n + '.json', await makeBackup(), 'application/json'); }
@@ -1014,8 +1091,13 @@ function renderSettings() {
       h('button', { class: 'btn', onclick: async () => {
         const [f] = await pickFiles('application/json,.json', false);
         if (!f) return;
-        if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
-        try { await noReload(async () => afterRestore(await restoreBackup(await f.text()))); } catch (e) { toast(e.message); }
+        try {
+          const text = await f.text();
+          let made = '', nm = 0;   // when the file was made and how many songs it holds; a wrong file is refused by restoreBackup below
+          try { const d = JSON.parse(text); made = d.exportedAt || ''; nm = (d.songs || []).filter(s => s && s.kind !== 'runsheet').length; } catch {}
+          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”${made ? `, saved ${whenText(Date.parse(made))} with ${nm} song${nm === 1 ? '' : 's'}` : ''}.` + restoreWarning({ createdTime: made }), 'Restore', true)) return;
+          await noReload(async () => afterRestore(await restoreBackup(text)));
+        } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
     h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);
@@ -1061,7 +1143,6 @@ function renderSettings() {
     h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
       if (!await confirmBox('Delete everything on this device?', 'All songs, notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
-      const { db } = await import('./db.js');
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); closeRunSheet(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
@@ -1150,13 +1231,23 @@ function buildId() {
   });
 }
 
-// The app reloads when a new version takes over, but never part way through a restore or backup.
-let saving = 0, reloadWanted = false;
-function reloadApp() { if (saving) reloadWanted = true; else location.reload(); }
+// A new version takes over and the app reloads only when nothing is going on: never in Play, Edit Song,
+// an open window (it may hold typing), or part way through a restore or backup (v1.69.0).
+let saving = 0, quietAt = 0;
+const busy = () => saving > 0 || Date.now() < quietAt || isPlaying() || !!editor || !!document.querySelector('.modal-back, .ck-overlay, .play-edit');
+const whenFree = fn => { if (!busy()) fn(); else setTimeout(() => whenFree(fn), 500); };
+function reloadApp() { whenFree(() => location.reload()); }
+function takeUpdate(w) {   // the page reloads once the new version is in charge
+  whenFree(() => {
+    sessionStorage.setItem(UPDATED_FROM, APP_VERSION);
+    w.postMessage('skipWaiting');
+    setTimeout(reloadApp, 10000);   // in case the browser never says it has
+  });
+}
 async function noReload(fn) {
   saving++;
   try { return await fn(); }
-  finally { if (!--saving && reloadWanted) setTimeout(reloadApp, 1500); }   // time to read the “Restored” message
+  finally { if (!--saving) quietAt = Date.now() + 1500; }   // time to read the “Restored” message
 }
 
 // Wait until a new version has finished downloading (or failed), however slow the internet is.
@@ -1182,13 +1273,11 @@ async function checkForUpdate(btn) {
       toast(`You have the latest version (${APP_VERSION})`);
       reset();
     } else if (w.state === 'redundant') {
-      toast('The update did not finish downloading. Check the internet and try again.');
+      toast(`The update did not finish downloading, so you still have version ${APP_VERSION} and it works as before. Check the internet and try again.`, { label: 'OK', fn: () => {} });
       reset();
     } else {
       btn.textContent = 'Updating…';
-      sessionStorage.setItem(UPDATED_FROM, APP_VERSION);
-      w.postMessage('skipWaiting'); // page reloads when the new version takes over
-      setTimeout(reloadApp, 10000); // in case the browser never says it has
+      takeUpdate(w);
     }
   } catch (e) {
     toast('Could not check for updates: ' + e.message);
@@ -1224,7 +1313,7 @@ async function redrawStandards() {
   const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));
   let done = 0;
   for (const x of list) {
-    try { await rebuildSheet(x); await saveSong(x); forgetDoc(x.id); done++; } catch (e) { console.warn('redraw', x.name, e); }
+    try { await rebuildSheet(x); done++; } catch (e) { console.warn('redraw', x.name, e); }
   }
   localStorage.setItem(REDRAW_KEY, String(REDRAW_V));
   if (done) { clearRenderCache(); if (view === 'library' && !editor && !isPlaying()) render(); toast(`${done} standard sheet${done === 1 ? '' : 's'} redrawn with the new layout`); }
@@ -1259,7 +1348,7 @@ async function start() {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
       swReg = reg;
-      const prompt = w => { markUpdateReady(); toast('A new version of the app is ready.', { label: 'Update', fn: () => w.postMessage('skipWaiting') }); };
+      const prompt = w => { markUpdateReady(); toast('A new version of the app is ready.', { label: 'Update', fn: () => takeUpdate(w) }); };
       if (reg.waiting && navigator.serviceWorker.controller) prompt(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;

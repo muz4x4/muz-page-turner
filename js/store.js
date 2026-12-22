@@ -92,15 +92,14 @@ export function cleanName(fileName) {
   return fileName.replace(/\.(pdf|docx?|odt)$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-export async function addSongFromPdf(name, buf, source) {
+export async function addSongFromPdf(name, buf, source, extra = {}) {
   const info = await inspectPdf(buf);
   const song = {
     id: uid(), name: cleanName(name) || 'Untitled', pageCount: info.pageCount, pageSizes: info.pageSizes,
     banner: { text: '', color: '#f5a623', size: 'm', allPages: false }, ann: {},
-    source: source || { type: 'file', name }, createdAt: Date.now(), updatedAt: Date.now(),
+    source: source || { type: 'file', name }, createdAt: Date.now(), updatedAt: Date.now(), ...extra,
   };
-  await db.put('pdfs', { id: song.id, data: buf });
-  await db.put('songs', song);
+  await db.batch([['pdfs', { id: song.id, data: buf }], ['songs', song]]);
   state.songs.push(song);
   sortSongs();
   return song;

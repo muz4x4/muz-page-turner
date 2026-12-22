@@ -1,13 +1,28 @@
-// build: f2eebf299f93
+// build: 5690aff7740c
 // Service worker: keeps the whole app on the device so it works with no internet on stage.
 importScripts('./sw-files.js');
 const CACHE = 'mpt-' + self.APP_FILES_VERSION;
 
+async function fetchInto(c, u) {
+  for (let left = 2; ; left--) {
+    try { return await c.add(new Request(u, { cache: 'reload' })); }
+    catch (err) { if (!left) throw new Error(`${u}: ${err.message}`); await new Promise(ok => setTimeout(ok, 700)); }
+  }
+}
+
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    // add one by one so a single hiccup doesn't lose everything
-    await Promise.all(self.APP_FILES.map(u => c.add(new Request(u, { cache: 'reload' })).catch(err => console.warn('cache miss', u, err))));
+    // All or nothing (v1.69.0): if any file can't be fetched after a few tries this install fails, and the
+    // version already on the device stays in charge with all of its files.
+    const had = await caches.has(CACHE);
+    try {
+      const c = await caches.open(CACHE);
+      await Promise.all(self.APP_FILES.map(u => fetchInto(c, u)));
+    } catch (err) {
+      console.warn('update not installed', err);
+      if (!had) await caches.delete(CACHE);   // only the part-filled copy made just now
+      throw err;
+    }
     const existing = await caches.keys();
     if (!existing.some(k => k.startsWith('mpt-') && k !== CACHE)) self.skipWaiting(); // first install: activate now
   })());

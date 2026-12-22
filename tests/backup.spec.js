@@ -96,3 +96,32 @@ test('a set with no song list loads as an empty set', async ({ page }) => {
   expect(await restore(page, JSON.stringify(d))).toMatchObject({ songs: 2, setlists: 1 });
   expect((await makeBackup(page)).setlists.find(s => s.id === 'set1').songIds).toEqual([]);
 });
+
+test('restoring from a file warns about work that is not backed up', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.evaluate(async () => {
+    const s = await import('/js/store.js');
+    localStorage.setItem('mpt.lastBackup', new Date(Date.now() - 1000).toISOString());
+    s.songById('song1').name = 'Changed Today';
+    await s.saveSong(s.songById('song1'));
+  });
+  const box = page.locator('.modal').last();
+  const pick = async text => {
+    await page.locator('.tabbar [data-view=settings]').click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Restore from backup file' }).click();
+    await (await chooser).setFiles({ name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  };
+  await pick(fixture('backup-v1.65.json'));
+  await expect(box).toContainText('“old.json”');
+  await expect(box).toContainText('with 3 songs');
+  await expect(box).toContainText('not backed up');
+  await box.getByRole('button', { name: 'Cancel' }).click();
+  expect((await makeBackup(page)).songs.find(s => s.id === 'song1').name).toBe('Changed Today');
+
+  await pick(fixture('backup-v1.65.json'));
+  await box.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText(/Restored 3 songs|Restored 4 songs/)).toBeVisible();
+  expect((await makeBackup(page)).songs.find(s => s.id === 'song1').name).toBe('Example Song One');
+});

@@ -1,4 +1,4 @@
-import { test, expect, openApp } from './helpers.js';
+import { test, expect, openApp, restore, fixture } from './helpers.js';
 
 const FOLDER = 'application/vnd.google-apps.folder', DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -159,6 +159,7 @@ test('the backup file name has the time it was saved; a typed name is kept', asy
     await page.locator('#backupBtn').click();
     if (typed) await page.locator('.bk-file').fill(typed);
     await page.getByRole('button', { name: 'Back up now' }).click();
+    await page.getByRole('button', { name: 'Back up 0 songs anyway' }).click();   // this test's app is empty, so it asks first
     await expect(page.getByText(/^Backed up 0 songs/).last()).toBeVisible();
   };
   const names = () => drive.files.filter(f => f.name.endsWith('.json')).map(f => f.name);
@@ -167,4 +168,46 @@ test('the backup file name has the time it was saved; a typed name is kept', asy
   await backUp('Before the gig');
   await expect.poll(() => names()[1]).toBe('Before the gig.json');
   expectPintsUntouched(drive);
+});
+
+// ---- What the backup button and its window admit to (v1.69.0) ----
+test('an empty app asks before it backs up', async ({ page }) => {
+  const drive = await fakeDrive(page);
+  await openApp(page);
+  const box = page.locator('.modal').last();
+  await page.locator('#backupBtn').click();
+  await box.getByRole('button', { name: 'Back up now' }).click();
+  await expect(box).toContainText('There are no songs to back up');
+  await box.getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForTimeout(500);
+  expect(drive.files.filter(f => f.name.endsWith('.json')), 'nothing was backed up').toEqual([]);
+
+  await page.locator('.tabbar [data-view=settings]').click();
+  await page.getByRole('button', { name: 'Save backup file to this iPad' }).click();
+  await expect(box).toContainText('There are no songs to back up');
+});
+
+test('the backup button says when other devices were not checked', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('mpt.googleClientId', 'pretend.apps.googleusercontent.com'));
+  await openApp(page);
+  const btn = page.locator('#backupBtn');
+  await expect(btn, 'nothing to say with no songs').not.toContainText('Not checked');
+  await restore(page, fixture('backup-v1.65.json'));
+  await expect(btn).toContainText('Not checked, connect Google');
+  await btn.click();
+  await expect(page.locator('.bk-others')).toContainText('another device may have backed up newer data');
+  await expect(page.locator('.bk-others').getByRole('button', { name: 'Connect Google' })).toBeVisible();
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); dispatchEvent(new Event('offline')); });
+  await expect(btn).toContainText('Not checked, no internet');
+});
+
+test('once Google Drive was looked at, the backup button stops saying “Not checked”', async ({ page }) => {
+  await fakeDrive(page);
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await expect(page.locator('#backupBtn')).not.toContainText('Not checked');
+  await page.waitForTimeout(4500);   // the app looks a few seconds after it opens
+  await page.locator('#backupBtn').click();
+  await expect(page.locator('.bk-others')).toContainText('none found');
 });
