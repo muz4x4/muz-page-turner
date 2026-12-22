@@ -6,6 +6,7 @@ import { renderPage, openDoc, composedSize, keepOnlyWidth, cacheInfo, releaseIfU
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById, isVideoSong, fullName } from './store.js';
 import { notePlace } from './resume.js';
+import { pinchZoom } from './pinch.js';
 import { openVideo, videoPanel, autoNextOn, ytIcon, attachSheet, detachSheet, sheetTurned } from './youtube.js';
 
 let P = null; // current play session
@@ -82,8 +83,19 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
 
   // ----- touch: tap zones + swipe -----
   let down = null;
+  // Pinch zooms the sheet, a finger then moves it, and the next page turn goes back to normal size (v1.70.0).
+  // While it is zoomed a tap or swipe never turns the page; the pedal always does.
+  const pill = h('button', { class: 'zoom-pill', hidden: true, onclick: () => P.zoom.reset() }, 'Normal size');
+  for (const ev of ['pointerdown', 'pointerup']) pill.addEventListener(ev, e => e.stopPropagation());
+  stage.append(pill);
+  P.zoom = pinchZoom([stage], {
+    at: t => { const r = stage.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; },
+    size: () => { const r = stage.getBoundingClientRect(); return [r.width, r.height]; },
+    enabled: () => !!P && !!P.canvas && !P.problem && !asVid(P.songs[P.si]),
+    onZoom: z => { if (!P) return; pill.hidden = z === 1; root.classList.toggle('zoomed', z > 1); placeAll(false); },
+    onRest: sharpen });
   stage.addEventListener('pointerdown', e => {
-    if (!e.isPrimary) { down = null; return; }
+    if (!e.isPrimary || P.zoom.z > 1) { down = null; return; }
     down = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
   stage.addEventListener('pointercancel', () => { down = null; });
@@ -168,6 +180,7 @@ function exit() {
   if (!P) return;
   const { onExit } = P;
   P.ro.disconnect();
+  P.zoom.reset();
   clearTimeout(P.resizeTimer);
   window.removeEventListener('orientationchange', P.onResize);
   document.removeEventListener('visibilitychange', P.onVis);
@@ -332,6 +345,7 @@ function leaveVideo() {
 
 async function show(animate) {
   const song = P.songs[P.si];
+  P.zoom.reset();
   const my = ++P.token;   // a page still being drawn for an earlier press is now out of date and is ignored (v1.69.0)
   P.loading.hidden = true;
   clearProblem();
@@ -418,7 +432,25 @@ function place(canvas, L, animate) {
   canvas.style.left = L.left + 'px';
   canvas.style.top = L.top + 'px';
   canvas.classList.toggle('anim', !!animate);
-  canvas.style.transform = `translateY(${-L.stops[P.hi]}px)`;
+  const { z, x, y } = P.zoom;
+  canvas.style.transform = (z > 1 ? `translate(${x + (z - 1) * L.left}px, ${y + (z - 1) * L.top}px) scale(${z}) ` : '') + `translateY(${-L.stops[P.hi]}px)`;
+}
+
+// Zoomed in: draw the page again with more detail once the fingers rest, so small words stay clear.
+// pdfrender.js caps the size, as an iPad limits how big a picture can be.
+async function sharpen(z) {
+  if (!P || z < 1.15 || !P.canvas) return;
+  const my = P.token, slots = P.slots, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  for (let k = 0; k < P.canvases.length; k++) {
+    const [s, i] = slots[k], old = P.canvases[k];
+    const c = await renderPage(s, i, layout(s, i, k).dw * dpr * Math.min(z, 3)).catch(() => null);
+    if (!P || P.token !== my || !c) return;
+    if (c === old || c.width <= old.width * 1.1 || P.canvases[k] !== old) continue;
+    c.classList.remove('anim');
+    old.replaceWith(c); releaseIfUncached(old);
+    P.canvases[k] = c; if (!k) P.canvas = c;
+    placeAll(false);
+  }
 }
 
 function prefetch(dpr) {
