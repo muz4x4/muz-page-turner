@@ -1281,16 +1281,17 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 .clr-x { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: var(--text); font-size: 14px; line-height: 32px; text-align: center; }
 .clr-x[hidden] { display: none; }
 .pc-names .clr-wrap { flex: 1; width: auto; }
-/* Amber drag bars: bigger invisible finger area, same look (Muz, v1.65.0: "press but hard to detect") */
-.lch-grip { width: 56px; }
-.lch-grip::after, .sl-split::after, .pc-splitter::after, .pv-split::after, .ytl-bar::after { content: ''; position: absolute; }
-.sl-split, .pc-splitter { position: relative; z-index: 3; }
-.sl-split::after, .pc-splitter::after { top: 0; bottom: 0; left: -18px; right: -18px; }
-.pv-split { z-index: 6; }
-.pv-split::after { left: 0; right: 0; top: -16px; bottom: -16px; }
-@media (orientation: landscape) { .pv-split::after { top: 0; bottom: 0; left: -16px; right: -16px; } }
-.ytl-bar { z-index: 6; }
-.ytl-bar::after { left: 0; right: 0; top: -18px; bottom: 0; }
+/* Amber drag bars (v1.68.7, Muz): the bars themselves are wider/taller instead of an invisible area that
+   spilled over the scroll bars and video slider next to them (v1.65.0 did that). Same look. */
+.lch-grip { width: 40px; }
+@media (min-width: 701px) {
+  .sl-cols { grid-template-columns: minmax(0, 1.15fr) 28px minmax(0, 1fr); gap: 4px; }
+  .sl-cols.sized { grid-template-columns: minmax(0, 1fr) 28px var(--sl-lib); }
+}
+@media (min-width: 701px) and (min-height: 501px) { .pc-split { grid-template-columns: var(--pcl, 1fr) 30px var(--pcr, 1fr); } }
+.pv-split { height: 30px; }
+@media (orientation: landscape) { .pv-split { width: 30px; height: auto; } }
+.ytl-bar { height: 30px; }
 .lch-grip:active span, .sl-split:active span, .pc-splitter:active span, .pv-split:active span { opacity: 1; box-shadow: 0 0 0 4px rgba(245,166,35,.45); }
 
 /* ===== Edit Song from Play (v1.67.0): above Play, below the floating video and Run Sheet ===== */
