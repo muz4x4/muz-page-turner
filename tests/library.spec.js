@@ -57,3 +57,16 @@ test('Sets: send, import, copy, move, merge and delete are under one ⋯', async
   await page.locator('.tabbar [data-view=library]').click();
   expect(await songs(page)).toHaveLength(3);   // the songs stay
 });
+
+test('taking a song out of a set can be undone', async ({ page }) => {
+  await open(page);
+  await sets(page);
+  const before = await inSet(page);
+  await page.getByRole('button', { name: 'Take Example Song One out of this set' }).click();
+  await expect.poll(() => inSet(page)).toHaveLength(before.length - 1);
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => inSet(page)).toEqual(before);
+  await page.reload();
+  await sets(page);
+  expect(await inSet(page)).toEqual(before);
+});

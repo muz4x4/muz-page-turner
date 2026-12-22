@@ -983,7 +983,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .mode-sw button.on { background: #2f7de1; color: #fff; }
 body.simple .add-one, body.simple .tidy-btn, body.simple .lib-view-hint, body.simple .edit-song-btn,
 body.simple .song-row .btn.icon, body.simple .yt-btn.yt-none, body.simple .song-row .key-chip, body.simple .song-row .pages-chip, body.simple .sf-chips,
-body.simple .sl-cols > :not(:first-child), body.simple .sl-hintrow, body.simple .sl-row .handle, body.simple .sl-send, body.simple .sl-row .btn.icon.danger,
+body.simple .sl-cols > :not(:first-child), body.simple .sl-hintrow, body.simple .sl-row .handle, body.simple .sl-send, body.simple .sl-row .take-out, body.simple .sl-more,
 body.simple .dropzone, body.simple .sl-actions, body.simple .sl-name, body.simple .set-tile.all .st-sub { display: none !important; }
 .simple-only { display: none !important; } body.simple .simple-only { display: block !important; }
 body.simple .sl-cols { grid-template-columns: 1fr !important; }
@@ -999,7 +999,6 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 }
 
 /* ---- Send to a friend / Import (js/send.js, v1.43.0) ---- */
-.snd-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 4px; }
 .snd-modal { max-width: 760px !important; width: 94vw !important; }
 .snd-tree { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
 .snd-gig { padding: 6px 0; border-bottom: 1px solid var(--line); } .snd-gig:last-child { border-bottom: 0; }

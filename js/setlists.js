@@ -65,7 +65,11 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
       h('button', { class: 'nm nm-play', 'aria-label': 'Play from ' + s.name, onclick: () => onPlay(sl, startIdx) }, ...nameParts(s)),
       ytButton(s, rerender, () => sl.songIds.map(songById).filter(Boolean)),
       h('button', { class: 'btn icon sl-send', 'aria-label': 'Move or copy ' + s.name + ' to another set', title: 'Move or copy to another set', onclick: () => sendSongs(sl, [idx]) }, '⇄'),
-      h('button', { class: 'btn icon danger', 'aria-label': 'Remove from setlist', onclick: async () => { sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender(); } }, icon('x')));
+      h('button', { class: 'btn icon take-out', 'aria-label': 'Take ' + s.name + ' out of this set', title: 'Take out of this set', onclick: async () => {
+        const before = sl.songIds.slice();
+        sl.songIds.splice(idx, 1); await saveSetlist(sl); rerender();
+        toast(`Took “${s.name}” out of “${sl.name}”`, { label: 'Undo', ms: 20000, fn: async () => { sl.songIds = before; await saveSetlist(sl); rerender(); toast('Undone'); } });
+      } }, icon('minus')));
     startDrag(handle, row, s.name, { from: 'set', idx });
     setList.append(row);
   });
