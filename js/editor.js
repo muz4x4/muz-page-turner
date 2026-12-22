@@ -597,7 +597,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (n < 0 || n >= song.pageCount || n === pi) return;
     endEdit(); select(null);
     pi = n;
+    // keep the zoom (Muz): zoomed out to the whole page stays the whole page; any other zoom stays, at the top of the page
+    const z = view.z, x = view.x, whole = z <= fitPageZ + 0.002;
     fit(false);
+    if (Math.abs(z - 1) > 0.001) {
+      view.z = whole ? fitPageZ : Math.max(fitPageZ, Math.min(5, z));
+      view.x = x; view.y = 0; clampView(); applyView(); hiRes();
+    }
   }
 
   async function done() {
