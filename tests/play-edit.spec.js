@@ -135,8 +135,9 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
 });
 
 // v1.68.5 (Muz): Edit Song starts on the whole page, also on a device that remembered "Fit width".
+// Since v1.70.0 Half page in Play opens it at full width (tested in play-bar.spec.js), so this one plays Whole page.
 test('Edit Song opens on the whole page, and a later Fit width choice is still remembered', async ({ page }) => {
-  await page.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('mpt.editorPrefs', JSON.stringify({ fit: { land: 'width', port: 'page' } })); } });
+  await page.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('mpt.landView', 'whole'); localStorage.setItem('mpt.editorPrefs', JSON.stringify({ fit: { land: 'width', port: 'page' } })); } });
   await page.setViewportSize({ width: 1180, height: 820 });
   await playAll(page);
   await editBtn(page).click();

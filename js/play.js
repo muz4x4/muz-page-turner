@@ -160,7 +160,9 @@ function editSong() {
   P.editing = true;
   if (P.vid && !isVideoSong(song)) P.vid.pause();   // YouTube practice: the editor covers this video
   setPedalHandler(null);
-  P.onEdit(song, { page: P.pi, done: () => { if (P === session) backToSheet(); }, reopen: () => { if (P === session) { P.editing = false; editSong(); } } });
+  // Half page: the editor opens as wide as the sheet being read, at the same lines (v1.70.0)
+  const L = asVid(song) ? null : layout(song, P.pi), read = L && L.stops.length > 1 ? { top: L.stops[P.hi] / L.dh } : null;
+  P.onEdit(song, { page: P.pi, read, done: () => { if (P === session) backToSheet(); }, reopen: () => { if (P === session) { P.editing = false; editSong(); } } });
 }
 function backToSheet() {
   const song = P.songs[P.si];

@@ -440,7 +440,7 @@ function openSongEditor(s, inPlay = null) {
     document.body.append(layer);
     const leave = () => { editor = null; layer.remove(); };
     const { done, reopen } = inPlay;
-    editor = openEditor(layer, s, { page: inPlay.page, onDone: () => { leave(); done(); },
+    editor = openEditor(layer, s, { page: inPlay.page, read: inPlay.read, onDone: () => { leave(); done(); },
       onSheet: what => { leave();
         if (what === 'make') makeStandard(s, reopen, inPlay);
         else if (what === 'edit') pasteChords(reopen, s, null, reopen, done);
