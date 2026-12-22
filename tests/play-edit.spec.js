@@ -103,6 +103,7 @@ test('Simple has no Edit Song button in Play', async ({ page }) => {
 
 // v1.68.3 (Muz): zoomed out to the whole page in landscape, the next page must not jump back to full width.
 test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('mpt.landView', 'whole'));   // since v1.70.0 Half page opens it at full width
   await page.setViewportSize({ width: 1180, height: 820 });
   await playAll(page);
   await editBtn(page).click();
