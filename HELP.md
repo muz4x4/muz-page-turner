@@ -133,10 +133,12 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 2. No pedal? Tap the right two-thirds of the screen (or swipe left) for next, the left third (or swipe right) for back, or use the big blue ‹ › buttons on the page edges (the same as the pedal: back and next).
 3. Top bar: the song title (tap to jump to another song), YouTube (when the song has a video), Edit Song, Tap zones (shows where to tap), Buttons (shows or hides the blue ‹ ›) and ✕ Exit at the top right. When space is tight (portrait, iPhone) some of these show as a picture only.
 4. Edit Song (just the pencil icon on iPhone) opens the song on show, at the page you are on: notes, drawing, text, key. Done brings you back to the same place in the set. While it is open the pedal flips the pages of that song only. Not shown in Simple.
-5. Portrait shows the whole page. In landscape choose Half page (top half, then bottom half: biggest music), Whole page, or 2 pages side by side (the pedal still moves one page). Remembered on this device; on iPhone tap the one shown to change it.
+5. Portrait shows the whole page. In landscape choose Half page (the page in overlapping parts, so a line or two is repeated and none is skipped: biggest music), Whole page, or 2 pages side by side (the pedal still moves one page). Remembered on this device; on iPhone tap the one shown to change it.
 6. The page shows its number (p1/2) in the top bar. On the last page an amber “NEXT SONG” tag shows what comes next (“END OF SET” on the last song).
-7. Your banner note sits in its own strip above the music, never covering it.
-8. YouTube-only songs play as a video with big Previous / Next song buttons and the set list beside it. See “Practice songs from YouTube”.
+7. Left Play by accident? “▶ Resume” at the top of the Library and in the Play window goes back to the same set, song and page. It is kept for a day, or until the set is played to the end.
+8. If a song’s file is damaged, Play says so and shows a Next song button. The pedal still moves on.
+9. Your banner note sits in its own strip above the music, never covering it.
+10. YouTube-only songs play as a video with big Previous / Next song buttons and the set list beside it. See “Practice songs from YouTube”.
 
 ## Gigs
 
@@ -310,13 +312,16 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 5. Choose backup folder (Settings › Backup): tiles for each folder in My Drive › Muz Page Turner, “+ New folder”, and Move or Leave old backups.
 6. Settings › “Save backup file to this iPad”: the same backup as a file in Files, no Google needed.
 7. Restore (e.g. a new iPad): Settings › “Restore from my Drive” or “Restore from backup file”. This replaces everything on that device. The whole file is checked first: if it is damaged or there isn’t enough space, nothing on the device changes.
-8. Two devices: each backup carries the device name (Settings › Backup › “This device’s name”). When another device has newer data, a blue bar offers “Get it”. Nothing is replaced unless you tap, and nothing is merged. Rule: change on one, back up, then “Get it” on the other.
-9. A full backup is for your own devices; to share with the band use “Send to a friend”. Old band share files still open with “📥 Import set or gig…”.
+8. Every restore first tells you if this device has changes that are not backed up. Backing up with 0 songs asks first, so an empty app can’t quietly become your newest backup.
+9. “Not checked, connect Google” on the cloud button (a small ? on narrow screens): the app hasn’t been able to see if another device has newer data. Tap it, then Connect Google.
+10. Two devices: each backup carries the device name (Settings › Backup › “This device’s name”). When another device has newer data, a blue bar offers “Get it”. Nothing is replaced unless you tap, and nothing is merged. Rule: change on one, back up, then “Get it” on the other.
+11. A full backup is for your own devices; to share with the band use “Send to a friend”. Old band share files still open with “📥 Import set or gig…”.
 
 ## Updates
 
 1. Tap “Update version …” at the top (iPhone: just the version number). New versions also install when you open the app. Updating never touches your songs, notes or sets.
-2. If another device also has newer data, the update goes first and the blue “Get it” bar shows after it. Wait for “Updated to version …”.
+2. An update only takes over once every part has arrived, and the app never restarts while a song, Edit Song or Paste chords is open.
+3. If another device also has newer data, the update goes first and the blue “Get it” bar shows after it. Wait for “Updated to version …”.
 
 ## Before a gig
 
@@ -332,4 +337,5 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 3. Top bar slid under the clock after typing: it slides back when you finish; turning the iPad also fixes it.
 4. Standard sheet preview empty: tap Try again, or close and reopen the app.
 5. Screen flashes or jumps: Settings › Troubleshooting › “Show debug info in Play”, repeat it and send a screenshot.
-6. A song looks wrong: Library › ⋯ › Replace PDF with a fresh copy. Your notes stay.
+6. A song looks wrong: Library › ⋯ › Replace PDF with a fresh copy. Your notes stay; if anything would be lost, it lists it first.
+7. “Not saved”: your last change isn’t stored yet. Keep the song open, free some space if the iPad is full, and tap Try again.
