@@ -414,14 +414,15 @@ function playerGroups(b) {
   return [
     { id: 'N', name: 'Song', items: [I('pos', b.line.pos), I('title', b.line.title)],
       layout: () => ({ cols: 6, rows: 1, at: { pos: [1, 1, 1, 1], title: [2, 1, 4, 1] }, same: [['pos', 'title']] }) },
-    { id: 'A', name: 'Play ±10 s', items: [I('play', b.play, true), I('fwd10', b.fwd10), I('back10', b.back10)], was: ['play', 'back10', 'fwd10'] },
+    { id: 'A', name: 'Play', items: [I('play', b.play, true), I('back10', b.back10), I('b5', b.backs[3]), I('fwd10', b.fwd10)],
+      layout: () => ({ cols: 3, rows: 5, at: { play: [1, 1, 3, 3], back10: [1, 4, 1, 2], b5: [2, 4, 1, 2], fwd10: [3, 4, 1, 2] }, same: [['back10', 'b5', 'fwd10']] }) },
     { id: 'T', name: 'Time', items: [I('time', b.time)] },
     { id: 'B', name: 'Songs', items: [I('prev', b.prev), I('next', b.next)] },
     // Auto-next on top (half height), the Start ⚑ / ⟲ Resume switch under it (Muz, v1.42.0)
     { id: 'X', name: 'Auto-next', items: [I('auto', b.auto), I('from', b.from)],
       layout: ids => ({ cols: 1, rows: ids.length, at: Object.fromEntries(ids.map((id, k) => [id, [1, k + 1, 1, 1]])), same: [ids] }) },
     // small steps always on one line (Muz)
-    { id: 'C', name: 'Small steps', items: b.backs.map(x => I('b' + x.dataset.n, x)), was: ['b5', 'b3', 'b2', 'b1'],
+    { id: 'C', name: 'Small steps', items: b.backs.slice(0, 3).map(x => I('b' + x.dataset.n, x)),
       layout: ids => ({ cols: ids.length, rows: 1, at: Object.fromEntries(ids.map((id, k) => [id, [k + 1, 1, 1, 1]])), same: [ids] }) },
     // Start, Set start, 0:00 and Fine-tune with its ✕; with no start mark Set start fills Fine-tune's place
     // with a flag: Clear flag ⚑ on the right, the height of both rows
