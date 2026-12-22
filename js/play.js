@@ -2,7 +2,7 @@
 //  Portrait: whole page fits the screen.
 //  Landscape: page at (nearly) full width; first press shows the bottom half, next press the next page.
 import { h, icon, modal, toast } from './ui.js';
-import { renderPage, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
+import { renderPage, openDoc, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById, isVideoSong, fullName } from './store.js';
 import { openVideo, videoPanel, autoNextOn, ytIcon, attachSheet, detachSheet, sheetTurned } from './youtube.js';
@@ -331,6 +331,9 @@ function leaveVideo() {
 
 async function show(animate) {
   const song = P.songs[P.si];
+  const my = ++P.token;   // a page still being drawn for an earlier press is now out of date and is ignored (v1.69.0)
+  P.loading.hidden = true;
+  clearProblem();
   const turned = P.shownSi !== P.si; P.shownSi = P.si;
   const vidOn = !!P.autoStart || !!(P.vid && P.vid.isPlaying());
   if (asVid(song)) {
@@ -357,16 +360,18 @@ async function show(animate) {
   if (P.canvasKey === key && P.canvas && Math.abs(parseFloat(P.canvas.style.width) - L.dw) < 1) {
     placeAll(animate);
   } else {
-    const my = ++P.token;
     const slow = setTimeout(() => { if (P && P.token === my) P.loading.hidden = false; }, 200);
     let canvases;
     dbg(`render p${P.pi + 1} ${Math.round(L.dw * dpr)}px`);
-    try { canvases = await Promise.all(slots.map(([s, i], k) => renderPage(s, i, layout(s, i, k).dw * dpr))); }
-    catch (e) { clearTimeout(slow); if (P) { P.loading.hidden = false; P.loading.textContent = 'Could not show this page: ' + e.message; } return; }
+    const jobs = slots.map(([s, i], k) => renderPage(s, i, layout(s, i, k).dw * dpr));
+    // 2 pages: when only the right-hand page can't be drawn, the left one still shows
+    if (jobs[1]) jobs[1] = jobs[1].catch(e => { console.warn('right page', e); return null; });
+    try { canvases = await Promise.all(jobs); }
+    catch (e) { clearTimeout(slow); if (P && P.token === my) await showProblem(song, e, my); return; }
     clearTimeout(slow);
     if (!P || P.token !== my) return;
+    canvases = canvases.filter(Boolean);
     P.loading.hidden = true;
-    P.loading.textContent = 'Loading…';
     for (const old of P.canvases || []) if (!canvases.includes(old)) { old.remove(); releaseIfUncached(old); }
     dbg(`shown ${canvases[0].width}x${canvases[0].height} · cache ${cacheInfo().pages} pages ${cacheInfo().mb} MB`);
     for (const c of canvases.slice().reverse()) { c.classList.remove('anim'); P.stage.insertBefore(c, P.stage.firstChild); }
@@ -375,6 +380,32 @@ async function show(animate) {
   }
   prefetch(dpr);
 }
+// A damaged or missing PDF: take the last song's page away, say so, and offer the next song (v1.69.0).
+// When the whole file can't be opened one pedal press goes on to the next song; when only this page
+// is bad the pedal goes through the pages as usual.
+async function showProblem(song, e, my) {
+  console.warn('page', song.name, e);
+  P.loading.hidden = true;
+  for (const c of P.canvases || []) { c.remove(); releaseIfUncached(c); }
+  P.canvases = []; P.canvas = P.canvasKey = null;
+  const more = P.si < P.songs.length - 1;
+  P.problem = h('div', { class: 'play-problem', role: 'alert' },
+    h('b', null, 'This sheet can’t be shown'),
+    h('span', null, `The PDF for “${song.name}” is damaged or missing. The other songs are not affected.`),
+    more ? h('button', { class: 'btn primary', onclick: () => goSong(P.si + 1) }, `Next song: ${P.songs[P.si + 1].name}`) : h('span', null, 'This is the last song.'),
+    h('small', null, e.message));
+  const b = P.problem.querySelector('button');
+  if (b) for (const ev of ['pointerdown', 'pointerup']) b.addEventListener(ev, x => x.stopPropagation());   // not a page-turn tap
+  P.stage.append(P.problem);
+  prefetch(Math.min(window.devicePixelRatio || 1, 2));
+  const whole = await openDoc(song.id).then(() => false, () => true);
+  if (P && P.token === my) P.badSong = whole;
+}
+function clearProblem() {
+  if (P.problem) P.problem.remove();
+  P.problem = null; P.badSong = false;
+}
+
 function placeAll(animate) {
   (P.canvases || []).forEach((c, k) => { const sl = P.slots[k]; if (sl) place(c, layout(sl[0], sl[1], k), animate && k === 0); });
 }
@@ -440,6 +471,7 @@ function pulse(el) {          // brief flash on the side the page moved towards
 function next() {
   if (!P || P.editing) return;
   const song = P.songs[P.si];
+  if (P.badSong && P.si < P.songs.length - 1) { goSong(P.si + 1); return; }   // nothing in this song can be shown
   const n = stopsFor(P.si, P.pi);
   if (P.hi < n - 1) { P.hi++; show(true); pulse(P.prevInd); return; }
   if (!asVid(song) && P.pi < song.pageCount - 1) { P.pi++; P.hi = 0; show(false); pulse(P.prevInd); return; }
@@ -453,6 +485,7 @@ function next() {
 
 function back() {
   if (!P || P.editing) return;
+  if (P.badSong) P.hi = P.pi = 0;
   if (P.hi > 0) { P.hi--; show(true); pulse(P.nextInd); return; }
   if (P.pi > 0) { P.pi--; P.hi = stopsFor(P.si, P.pi) - 1; show(false); pulse(P.nextInd); return; }
   if (P.si > 0) {
