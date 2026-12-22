@@ -245,3 +245,18 @@ test('“Find its sheet in The Pints” puts the file you pick on that video son
   await expect(page.locator('.toast')).toContainText('“Exam” now has its sheet');
   expectPintsUntouched(drive);
 });
+
+test('a damaged file from The Pints leaves the video song as it was', async ({ page }) => {
+  const data = JSON.parse(fixture('backup-v1.65.json'));
+  data.songs.find(s => s.id === 'video1').name = 'Example';
+  const drive = await fakeDrive(page);   // its “PDF” is not a real one
+  await openApp(page);
+  await restore(page, JSON.stringify(data));
+  await page.getByRole('button', { name: '+ Add songs' }).click();
+  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
+  await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();
+  await expect(page.locator('.status-err')).toContainText('Error');
+  const s = await page.evaluate(async () => { const { db } = await import('/js/db.js'); return { song: await db.get('songs', 'video1'), pdf: await db.get('pdfs', 'video1') }; });
+  expect(s.song.pageCount).toBe(0); expect(s.pdf).toBeFalsy();
+  expectPintsUntouched(drive);
+});
