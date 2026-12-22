@@ -195,6 +195,7 @@ export const HELP = [
   ] },
   { title: 'Updates', items: [
     'Tap “Update version …” at the top (iPhone: just the version number). New versions also install when you open the app. Updating never touches your songs, notes or sets.',
+    'If another device also has newer data, the update goes first and the blue “Get it” bar shows after it. Wait for “Updated to version …”.',
   ] },
   { title: 'Before a gig', items: [
     'Tap Update, then back up.',

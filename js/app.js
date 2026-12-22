@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.67.1';
+export const APP_VERSION = '1.67.2';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -771,7 +771,7 @@ async function backupNow(fileName) {
       const rs = g.runsheetId && state.runsheets.get(g.runsheetId);
       if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), oldSig: oldPdfSig(rs), notes: hasNotes(rs), make: () => exportAnnotatedPdf(rs) });
     }
-    const where = await drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; }, fileName);
+    const where = await noReload(() => drive.backupToDrive(json, edited, (msg, frac) => { label.textContent = msg; prog.firstChild.style.width = Math.round(frac * 100) + '%'; }, fileName));
     closeIt();
     tidy();
     markBackedUp();
@@ -803,7 +803,7 @@ async function restoreFromDrive() {
         list.append(h('button', { class: 'pick-row', onclick: async () => {
           close();
           if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.` + restoreWarning(f), 'Restore', true)) return;
-          try { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); setBase(f.id, f.createdTime); await afterRestore(r); hideSync(); }
+          try { await noReload(async () => { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); setBase(f.id, f.createdTime); await afterRestore(r); hideSync(); }); }
           catch (e) { toast('Restore failed: ' + e.message); }
         } }, h('b', null, f.name), h('span', { class: 'muted' }, ' · ' + f.folder + (f.createdTime ? ' · ' + whenText(Date.parse(f.createdTime)) : ''))));
       }
@@ -900,10 +900,23 @@ function restoreWarning(f) {
   if (base && f.createdTime && Date.parse(f.createdTime) < base.at - 60000) w += ' ⚠ This backup is OLDER than the data on this device now.';
   return w;
 }
-let syncEl = null, syncCheckedAt = 0, syncBusy = false;
-function hideSync() { if (syncEl) { syncEl.remove(); syncEl = null; } backupBtn.classList.remove('bk-newer'); showBackupState(); }
+// While the app is updating the bar waits, so it (and its “Get it” window) can't get in the way of the
+// update. It shows straight after: on the new version, or on this one if there was nothing to update.
+let syncEl = null, syncShown = null, syncHeld = null, syncCheckedAt = 0, syncBusy = false;
+const updateSteps = new Set();   // 'launch' and 'tap': update checks still running
+function holdSync(step) {
+  updateSteps.add(step);
+  if (syncEl) { const nw = syncShown; hideSync(); syncHeld = nw; }
+}
+function releaseSync(step) {
+  updateSteps.delete(step);
+  if (!updateSteps.size && syncHeld) showSync(syncHeld);
+}
+function hideSync() { syncHeld = syncShown = null; if (syncEl) { syncEl.remove(); syncEl = null; } backupBtn.classList.remove('bk-newer'); showBackupState(); }
 function showSync(nw) {
   hideSync();
+  if (updateSteps.size) { syncHeld = nw; return; }
+  syncShown = nw;
   backupBtn.classList.add('bk-newer');
   backupBtn.title = `Newer data from ${nw.from} (${whenText(nw.at)}). ` + backupBtn.title;
   syncEl = h('div', { class: 'sync-bar', role: 'status' },
@@ -918,11 +931,13 @@ async function getNewer(nw) {
   const f = nw.file;
   if (!await confirmBox(`Get ${nw.from}’s data?`, `Replaces the songs, notes, sets and gigs on this ${deviceName()} with ${nw.from}’s backup from ${whenText(nw.at)} (“${f.name}”).` + restoreWarning(f), 'Get it', true)) return;
   try {
-    toast('Getting the newer data…');
-    const r = await restoreBackup(await drive.downloadDriveBackup(f.id));
-    setBase(f.id, f.createdTime);
-    hideSync();
-    await afterRestore(r);
+    await noReload(async () => {
+      toast('Getting the newer data…');
+      const r = await restoreBackup(await drive.downloadDriveBackup(f.id));
+      setBase(f.id, f.createdTime);
+      hideSync();
+      await afterRestore(r);
+    });
   } catch (e) {
     if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('settings') });
     else toast('Could not get it: ' + e.message);
@@ -998,7 +1013,7 @@ function renderSettings() {
         const [f] = await pickFiles('application/json,.json', false);
         if (!f) return;
         if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
-        try { await afterRestore(await restoreBackup(await f.text())); } catch (e) { toast(e.message); }
+        try { await noReload(async () => afterRestore(await restoreBackup(await f.text()))); } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
     h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);
@@ -1133,33 +1148,49 @@ function buildId() {
   });
 }
 
+// The app reloads when a new version takes over, but never part way through a restore or backup.
+let saving = 0, reloadWanted = false;
+function reloadApp() { if (saving) reloadWanted = true; else location.reload(); }
+async function noReload(fn) {
+  saving++;
+  try { return await fn(); }
+  finally { if (!--saving && reloadWanted) setTimeout(reloadApp, 1500); }   // time to read the “Restored” message
+}
+
+// Wait until a new version has finished downloading (or failed), however slow the internet is.
+const downloaded = w => new Promise(res => {
+  const done = () => { if (w.state !== 'installing') { w.removeEventListener('statechange', done); res(); } };
+  w.addEventListener('statechange', done);
+  done();
+});
+const UPDATED_FROM = 'mpt.updatedFrom';   // sessionStorage: the version you tapped Update on
+
 async function checkForUpdate(btn) {
   const label = btn === headerUpdateBtn ? UPDATE_LABEL : btn.textContent;
   if (!swReg) { toast('Updates work once the app is opened from its web address'); return; }
   if (!navigator.onLine) { toast('No internet right now. Try again when you are online.'); return; }
+  const reset = () => { btn.disabled = false; btn === headerUpdateBtn ? setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION) : (btn.textContent = label); releaseSync('tap'); };
   btn.disabled = true; btn.textContent = 'Checking…';
+  holdSync('tap');
   try {
     await swReg.update();
-    let w = swReg.waiting || swReg.installing;
-    if (w && w.state !== 'installed' && w.state !== 'activated') {
-      btn.textContent = 'Downloading update…';
-      await new Promise(res => {
-        const done = () => { if (w.state === 'installed' || w.state === 'redundant' || w.state === 'activated') res(); };
-        w.addEventListener('statechange', done);
-        setTimeout(res, 60000);
-      });
-      w = swReg.waiting;
-    }
-    if (w) {
-      btn.textContent = 'Updating…';
-      w.postMessage('skipWaiting'); // page reloads when the new version takes over
-    } else {
+    const w = swReg.installing || swReg.waiting;
+    if (w && w.state === 'installing') { btn.textContent = 'Downloading update…'; await downloaded(w); }
+    if (!w) {
       toast(`You have the latest version (${APP_VERSION})`);
-      btn.disabled = false; btn === headerUpdateBtn ? setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION) : (btn.textContent = label);
+      reset();
+    } else if (w.state === 'redundant') {
+      toast('The update did not finish downloading. Check the internet and try again.');
+      reset();
+    } else {
+      btn.textContent = 'Updating…';
+      sessionStorage.setItem(UPDATED_FROM, APP_VERSION);
+      w.postMessage('skipWaiting'); // page reloads when the new version takes over
+      setTimeout(reloadApp, 10000); // in case the browser never says it has
     }
   } catch (e) {
     toast('Could not check for updates: ' + e.message);
-    btn.disabled = false; btn === headerUpdateBtn ? setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION) : (btn.textContent = label);
+    reset();
   }
 }
 
@@ -1199,6 +1230,11 @@ async function redrawStandards() {
 
 // ---------------- start-up ----------------
 async function start() {
+  // Any update found at launch goes first; a newer backup is offered after it.
+  holdSync('launch');
+  setTimeout(() => releaseSync('launch'), 15000);
+  const from = sessionStorage.getItem(UPDATED_FROM);
+  sessionStorage.removeItem(UPDATED_FROM);
   const r = drive.handleRedirect();
   await loadAll();
   seedFrom([...state.songs.map(x => ['songs', x]), ...state.allSetlists.map(x => ['setlists', x]), ...state.gigs.map(x => ['setlists', x])]);
@@ -1212,6 +1248,7 @@ async function start() {
   else if (r && r.pending === 'runsheet') { go('library'); openRunSheet(); chooseRunSheet(); }
   else go('library');
   if (r && !r.error && r.pending !== 'backup') toast('Google Drive connected');
+  if (from && from !== APP_VERSION) toast(`Updated to version ${APP_VERSION}`);
   setTimeout(findKeys, 1500);
   setTimeout(() => checkSync(true), 2500);
   setTimeout(redrawStandards, 4000);
@@ -1228,19 +1265,20 @@ async function start() {
       });
       // At launch nothing is in progress, so install any waiting update straight away.
       const launchedAt = Date.now();
-      const applyIfFresh = w => { if (w && Date.now() - launchedAt < 15000 && !isPlaying() && !editor) w.postMessage('skipWaiting'); };
+      const applyIfFresh = w => { if (w && Date.now() - launchedAt < 15000 && !isPlaying() && !editor && !document.querySelector('.modal-back')) w.postMessage('skipWaiting'); };
       if (navigator.serviceWorker.controller) {
         applyIfFresh(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const w = reg.installing;
           w && w.addEventListener('statechange', () => { if (w.state === 'installed') applyIfFresh(w); });
         });
-        reg.update().catch(() => {});
-      }
+        // Nothing new: the newer-backup bar can show now. Otherwise it waits for the new version (15 s at most).
+        reg.update().catch(() => {}).then(() => { if (!reg.installing && !reg.waiting) releaseSync('launch'); });
+      } else releaseSync('launch');
       let reloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
-    } catch (e) { console.warn('Service worker', e); }
-  }
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; reloadApp(); } });
+    } catch (e) { releaseSync('launch'); console.warn('Service worker', e); }
+  } else releaseSync('launch');
 }
 
 start();
