@@ -1,6 +1,6 @@
 // Gig picker: choose, add, duplicate, rename, archive and delete gigs.
 // The base gig ("Basic Set") is the master: it can be renamed but never deleted or archived.
-import { h, icon, toast, modal, confirmBox } from './ui.js';
+import { h, icon, toast, modal, confirmBox, actionHead } from './ui.js';
 import { state, setCurrentGig, saveGig, duplicateGig, deleteGig, newEmptyGig } from './store.js';
 
 export function gigLabel(g) {
@@ -29,12 +29,10 @@ function gigForm(title, { name = '', date = '', practice = false } = {}, okLabel
       const prIn = h('input', { type: 'checkbox', 'aria-label': 'Practice' }); prIn.checked = !!practice;
       const ok = () => { const n = nameIn.value.trim(); if (!n) { nameIn.focus(); return; } done = true; resolve({ name: n, date: dateIn.value, practice: prIn.checked }); close(); };
       nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
-      box.append(h('div', { class: 'modal-head' }, h('h2', null, title)),
+      box.append(actionHead(title, close, h('button', { class: 'btn primary', onclick: ok }, okLabel)),
         h('label', { class: 'field' }, h('span', null, 'Name (venue)'), nameIn),
         h('label', { class: 'field' }, h('span', null, 'Date (optional)'), dateIn),
-        h('label', { class: 'check-row' }, prIn, h('span', null, 'Practice (not a real gig): marked “Practice” in the list')),
-        h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-          h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: ok }, okLabel)));
+        h('label', { class: 'check-row' }, prIn, h('span', null, 'Practice (not a real gig): marked “Practice” in the list')));
       setTimeout(() => nameIn.focus(), 50);
     }, { onClose: () => { if (!done) resolve(null); } });
   });

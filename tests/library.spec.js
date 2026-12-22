@@ -93,3 +93,25 @@ test('a gig with no sets has a “+ New set” button', async ({ page }) => {
   await expect(page.locator('.sl-name')).toHaveValue('Set 1');
   await expect(page.locator('.lib-row')).toHaveCount(3);
 });
+
+test('the main button is top right beside Cancel, and Cancel changes nothing', async ({ page }) => {
+  await open(page);
+  const top = async name => {
+    const box = await page.locator('.modal').last().boundingBox(), b = await page.locator('.modal-head').last().getByRole('button', { name, exact: true }).boundingBox();
+    expect(b.y - box.y).toBeLessThan(60); expect(box.x + box.width - b.x - b.width).toBeLessThan(40);
+  };
+  await row(page, 'Example Video').getByRole('button', { name: /^More for/ }).click();
+  await page.locator('.modal').getByRole('button', { name: 'Song name and artist' }).click();
+  await top('Save');
+  await page.locator('.modal input').first().fill('Something else');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  await expect(row(page, 'Example Video')).toHaveCount(1);
+  await page.getByRole('button', { name: '+ Add songs' }).click();
+  await page.locator('.add-tile', { hasText: 'From YouTube' }).click();
+  await top('Add');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  await sets(page);
+  await page.getByText('Change gig').click();
+  await page.getByRole('button', { name: /New practice gig/ }).click();
+  await top('Create');
+});

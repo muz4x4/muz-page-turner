@@ -1,5 +1,5 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
-import { h, icon, toast, modal, confirmBox, pickFiles, alphaIndex, letterOf } from './ui.js';
+import { h, icon, toast, modal, confirmBox, actionHead, pickFiles, alphaIndex, letterOf } from './ui.js';
 import { fullName, state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet, isVideoSong } from './store.js';
 import { ytButton, editLink, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel } from './gigs.js';
@@ -128,7 +128,7 @@ function startBackup() {
     }
     if (drive.isSignedIn()) drive.listBackupFolders().then(l => { folders = l; path.textContent = drive.backupFolderPath(); draw(); })
       .catch(() => tiles.replaceChildren(h('span', { class: 'hint' }, drive.backupFolderName())));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Back up to Google Drive')),
+    box.append(actionHead('Back up to Google Drive', close, h('button', { class: 'btn primary', onclick: go1 }, icon('cloud'), 'Back up now')),
       h('p', { class: 'bk-status bk-' + bl.level }, bl.text + (last ? ` Last backup: ${new Date(last).toLocaleString('en-AU')}.` : '')),
       otherDevices(),
       h('p', null, 'Saves all songs, notes, sets and gigs online in the cloud, in your Google Drive: ', path, '.'),
@@ -136,10 +136,7 @@ function startBackup() {
       space,
       h('label', { class: 'bk-name-row' }, h('span', null, 'Backup file name'), h('span', { class: 'bk-name-box' }, name, h('span', { class: 'muted' }, '.json'))),
       h('p', { class: 'hint' }, 'The time is updated to when the file is saved. Backups with the standard name: the 10 newest are kept. If you change the name, that backup is kept until you delete it in Google Drive.'),
-      h('p', { class: 'bk-warn' }, '⚠ Keep the app open with the screen on until it says “Backed up”.'),
-      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-        h('button', { class: 'btn', onclick: close }, 'Cancel'),
-        h('button', { class: 'btn primary', onclick: go1 }, icon('cloud'), 'Back up now')));
+      h('p', { class: 'bk-warn' }, '⚠ Keep the app open with the screen on until it says “Backed up”.'));
     if (drive.isSignedIn()) showSpace(space);
   });
 }
@@ -812,11 +809,8 @@ function askFileName(title, value) {
     const input = h('input', { type: 'text', class: 'bk-name', value, maxlength: 100, enterkeyhint: 'done', 'aria-label': 'File name',
       onkeydown: e => { if (e.key === 'Enter') ok(); } });
     const ok = () => { const n = input.value.replace(/\.json$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim(); res(n || value); close(); };
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, title)),
-      h('label', { class: 'bk-name-row' }, h('span', null, 'File name'), h('span', { class: 'bk-name-box' }, input, h('span', { class: 'muted' }, '.json'))),
-      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-        h('button', { class: 'btn', onclick: () => { res(null); close(); } }, 'Cancel'),
-        h('button', { class: 'btn primary', onclick: ok }, 'Save')));
+    box.append(actionHead(title, () => { res(null); close(); }, h('button', { class: 'btn primary', onclick: ok }, 'Save')),
+      h('label', { class: 'bk-name-row' }, h('span', null, 'File name'), h('span', { class: 'bk-name-box' }, input, h('span', { class: 'muted' }, '.json'))));
   }, { onClose: () => res(null) }));
 }
 

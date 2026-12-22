@@ -1,6 +1,6 @@
 // One YouTube link per song, played in a floating window with big practice buttons:
 // play/pause, back 1/2/3/5/10 seconds and playback speed. Needs internet (YouTube streams it).
-import { h, icon, toast, modal, confirmBox } from './ui.js';
+import { h, icon, toast, modal, confirmBox, actionHead } from './ui.js';
 import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetlist } from './store.js';
 import { createFloatWin } from './floatwin.js';
 import { controlLayout } from './ytlayout.js';
@@ -168,7 +168,7 @@ export function editLink(song, onChanged) {
     const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
       try { input.value = (await navigator.clipboard.readText()).trim(); } catch { toast('Tap and hold in the box, then Paste'); }
     } }, 'Paste') : null;
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'YouTube link'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+    box.append(actionHead('YouTube link', close, h('button', { class: 'btn primary', onclick: save }, 'Save')),
       h('p', { class: 'hint' }, `One video for “${song.name}”. In YouTube tap Share › Copy link, then paste it here.`),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err,
       h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
@@ -176,8 +176,7 @@ export function editLink(song, onChanged) {
           delete song.youtube; delete song.ytRate; await saveSong(song);
           if (cur && cur.song === song) cur.win.close();
           close(); toast('YouTube link removed'); onChanged && onChanged();
-        } }, 'Remove link') : null,
-        h('button', { class: 'btn primary', onclick: save }, 'Save')));
+        } }, 'Remove link') : null));
     setTimeout(() => input.focus(), 50);
   });
 }
@@ -787,7 +786,7 @@ export function addFromYouTube(onChanged, toSet) {
     const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
       try { const c = (await navigator.clipboard.readText()).trim(); input.value = (input.value.trim() ? input.value.trim() + '\n' : '') + c; input.dispatchEvent(new Event('input')); } catch { toast('Tap and hold in the box, then Paste'); }
     } }, 'Paste') : null;
-    const showErr = m => { err.hidden = false; err.textContent = m; status.textContent = ''; addBtn.disabled = false; };
+    const showErr = m => { err.hidden = false; err.textContent = m; status.textContent = ''; addBtn.disabled = listBtn.disabled = oneBtn.disabled = false; };
     input.addEventListener('input', () => {
       const many = videoLinks(input.value).length > 1;
       const both = !many && !!(playlistId(input.value) && ytId(input.value.trim()));
@@ -819,7 +818,7 @@ export function addFromYouTube(onChanged, toSet) {
       const n = await intoSet([song]);
       close();
       toast(toSet ? (have ? `${song.name} was already in your library` : `Added ${song.name}`) + (n ? ` and put it in “${toSet.name}”` : ` (already in “${toSet.name}”)`)
-        : `Added ${song.name}` + (title ? '' : ' (tap the pencil to name it)'));
+        : `Added ${song.name}` + (title ? '' : ' (tap ⋯ to name it)'));
       onChanged && onChanged();
     }
     // Several video links: read every title, then the same tick list as a playlist.
@@ -870,12 +869,12 @@ export function addFromYouTube(onChanged, toSet) {
         const c = items.filter(it => it.cb.checked).length;
         count.textContent = `${c} of ${items.length} ticked`;
         const what = `${c} song${c === 1 ? '' : 's'}`;
-        addSel.textContent = !c ? 'Tick at least one' : makeSet ? `Add ${what} and make the set` : toSet ? `Add ${what} to “${toSet.name}”` : `Add ${what} to the library`;
+        addSel.textContent = !c ? 'Tick at least one' : `Add ${what}`;
         addSel.disabled = !c;
       }
       const all = v => { items.forEach(it => { it.cb.checked = v; }); upd(); };
       box.replaceChildren(
-        h('div', { class: 'modal-head' }, h('h2', null, 'Pick the videos to add'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        actionHead('Pick the videos to add', close, addSel),
         list ? h('div', { class: 'yr-pl' }, h('b', null, plTitle || 'Playlist'), h('span', null, ` · ${items.length} video${items.length === 1 ? '' : 's'} · ID ${list}`)) : null,
         h('p', { class: 'hint' }, (list ? 'Check this is the playlist you meant. ' : '') + 'Untick any you don’t want. Nothing is added until you tap Add. ' +
           (makeSet ? 'The ticked videos become songs and a new set in this gig, in playlist order.'
@@ -884,8 +883,7 @@ export function addFromYouTube(onChanged, toSet) {
         h('div', { class: 'yr-bar' }, h('button', { class: 'btn small', onclick: () => all(true) }, 'Select all'),
           h('button', { class: 'btn small', onclick: () => all(false) }, 'Select none'), count),
         h('div', { class: 'yr-list' }, ...rows),
-        makeSet ? h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName) : null,
-        h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, addSel));
+        makeSet ? h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName) : null);
       upd();
       async function commit() {
         addSel.disabled = true; addSel.textContent = 'Adding…';
@@ -909,12 +907,12 @@ export function addFromYouTube(onChanged, toSet) {
         onChanged && onChanged();
       }
     }
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, toSet ? `Add YouTube to “${toSet.name}”` : 'Add from YouTube'), h('button', { class: 'btn', onclick: close }, 'Close')),
+    box.append(actionHead(toSet ? `Add YouTube to “${toSet.name}”` : 'Add from YouTube', close, addBtn),
       h('p', { class: 'hint' }, (toSet ? `Adds to your library and to the end of “${toSet.name}”. ` : 'For practice songs with no chord sheet. ') +
         'Paste one video link, or several (one per line) to tick which to add. ' + (toSet ? 'A playlist link adds the videos you tick. ' : 'A playlist link adds every video in it and makes a new set in the current gig. ') +
         'In YouTube tap Share › Copy link. Playlists must be public or unlisted. Needs internet.'),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err, status,
-      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, oneBtn, listBtn, addBtn));
+      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, oneBtn, listBtn));
     setTimeout(() => input.focus(), 50);
   });
 }

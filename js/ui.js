@@ -84,6 +84,11 @@ export function modal(build, { onClose } = {}) {
   return close;
 }
 
+// The top of a window that changes something: the main button is always top right, with Cancel beside it (v1.70.0).
+// Yes/No questions (confirmBox) keep their buttons under the question.
+export const actionHead = (title, onCancel, ...main) => h('div', { class: 'modal-head' }, h('h2', null, title),
+  h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: onCancel }, 'Cancel'), ...main));
+
 export function confirmBox(title, text, okLabel = 'OK', danger = false) {
   return new Promise(resolve => {
     modal((box, close) => {
