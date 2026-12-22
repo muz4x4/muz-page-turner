@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { test, expect } from './helpers.js';
+import { test, expect, fixture } from './helpers.js';
 
 test.use({ serviceWorkers: 'allow' });
 test.skip(({ browserName }) => browserName !== 'chromium', 'Installing app updates can only be tested reliably in Chrome');
@@ -8,12 +8,13 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'Installing app updat
 const other = 'Newer data from iPhone';
 
 // Serves the app like the real site, and can "release" a new version of it. Each test has its own site.
-const site = { newVersion: false, slow: 0, url: '', server: null };
+const site = { newVersion: false, slow: 0, missing: '', url: '', server: null };
 test.beforeEach(async () => {
-  Object.assign(site, { newVersion: false, slow: 0 });
+  Object.assign(site, { newVersion: false, slow: 0, missing: '' });
   site.server = createServer(async (req, res) => {
     const path = req.url.split('?')[0], from = await fetch('http://127.0.0.1:8099' + path);
     let body = Buffer.from(await from.arrayBuffer());
+    if (site.newVersion && site.missing && path === site.missing) { res.writeHead(503).end('busy'); return; }
     if (site.newVersion) {
       if (path === '/js/play.js' && site.slow) await new Promise(r => setTimeout(r, site.slow));
       if (path === '/sw.js') body = body + '\n// new version';
@@ -100,4 +101,64 @@ test('a slow download is never called “the latest version”', async ({ page }
   await page.waitForTimeout(4000);
   await expect(page.locator('#updateBtn')).toHaveText('Downloading update…');
   await expect(page.getByText('Updated to version 99.0.0')).toBeVisible();
+});
+
+// v1.69.0: an update that loses even one file used to replace the good version, leaving a blank app offline.
+test('an update with a missing file changes nothing, and the app still opens offline', async ({ page, context }) => {
+  await openInstalled(page);
+  Object.assign(site, { newVersion: true, missing: '/js/play.js' });
+  await page.locator('#updateBtn').click();
+  await expect(page.locator('.toast')).toContainText('did not finish downloading', { timeout: 15000 });
+  await expect(page.locator('#updateBtn')).not.toContainText('99.0.0');
+  expect((await page.evaluate(() => caches.keys())).filter(k => k.includes('newversion'))).toEqual([]);
+  site.server.closeAllConnections();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('main')).toContainText('Song library');
+  await expect(page.locator('#updateBtn')).not.toContainText('99.0.0');
+  await context.setOffline(false);
+  site.missing = '';   // the internet is better: trying again works
+  await page.locator('#updateBtn').click();
+  await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
+});
+
+test('an update waits until Play is closed', async ({ page }) => {
+  await openInstalled(page);
+  await page.evaluate(async () => {
+    const { addYouTubeSong } = await import('/js/store.js');
+    await addYouTubeSong('Example One', 'abcdefghijk'); await addYouTubeSong('Example Two', 'abcdefghijl');
+  });
+  Object.assign(site, { newVersion: true, slow: 1500 });
+  await page.locator('#updateBtn').click();
+  await page.locator('#playBtn').click();
+  await page.locator('.modal .pick-row', { hasText: 'Whole library' }).click();
+  await expect(page.locator('.play')).toBeVisible();
+  await page.waitForTimeout(4000);
+  await expect(page.locator('.play'), 'the song must stay up').toBeVisible();
+  expect(await page.evaluate(() => caches.keys()), 'and its files stay on the device').toHaveLength(2);
+  await page.locator('.play-exit').click();
+  await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
+});
+
+for (const what of ['Paste chords', 'Edit Song']) test(`an update waits until ${what} is closed`, async ({ page }) => {
+  await openInstalled(page);
+  Object.assign(site, { newVersion: true, slow: 1500 });
+  if (what === 'Edit Song') {
+    await page.evaluate(async t => {
+      await (await import('/js/backup.js')).restoreBackup(t);
+      await (await import('/js/store.js')).loadAll();
+      document.querySelector('.tabbar [data-view=library]').click();
+    }, fixture('backup-v1.65.json'));
+    await page.locator('#updateBtn').click();
+    await page.locator('.song-row', { hasText: 'Example Song One' }).locator('.edit-song-btn').click();
+  } else {
+    await page.locator('#updateBtn').click();
+    await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
+    await page.locator('.pc-text').fill('[Am]made up words');
+  }
+  const open = page.locator(what === 'Edit Song' ? '.ed' : '.pc-modal');
+  await page.waitForTimeout(4000);
+  await expect(open).toBeVisible();
+  await open.getByRole('button', { name: what === 'Edit Song' ? 'Done' : 'Cancel' }).click();
+  await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
 });

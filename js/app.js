@@ -1150,13 +1150,23 @@ function buildId() {
   });
 }
 
-// The app reloads when a new version takes over, but never part way through a restore or backup.
-let saving = 0, reloadWanted = false;
-function reloadApp() { if (saving) reloadWanted = true; else location.reload(); }
+// A new version takes over and the app reloads only when nothing is going on: never in Play, Edit Song,
+// an open window (it may hold typing), or part way through a restore or backup (v1.69.0).
+let saving = 0, quietAt = 0;
+const busy = () => saving > 0 || Date.now() < quietAt || isPlaying() || !!editor || !!document.querySelector('.modal-back, .ck-overlay, .play-edit');
+const whenFree = fn => { if (!busy()) fn(); else setTimeout(() => whenFree(fn), 500); };
+function reloadApp() { whenFree(() => location.reload()); }
+function takeUpdate(w) {   // the page reloads once the new version is in charge
+  whenFree(() => {
+    sessionStorage.setItem(UPDATED_FROM, APP_VERSION);
+    w.postMessage('skipWaiting');
+    setTimeout(reloadApp, 10000);   // in case the browser never says it has
+  });
+}
 async function noReload(fn) {
   saving++;
   try { return await fn(); }
-  finally { if (!--saving && reloadWanted) setTimeout(reloadApp, 1500); }   // time to read the “Restored” message
+  finally { if (!--saving) quietAt = Date.now() + 1500; }   // time to read the “Restored” message
 }
 
 // Wait until a new version has finished downloading (or failed), however slow the internet is.
@@ -1182,13 +1192,11 @@ async function checkForUpdate(btn) {
       toast(`You have the latest version (${APP_VERSION})`);
       reset();
     } else if (w.state === 'redundant') {
-      toast('The update did not finish downloading. Check the internet and try again.');
+      toast(`The update did not finish downloading, so you still have version ${APP_VERSION} and it works as before. Check the internet and try again.`, { label: 'OK', fn: () => {} });
       reset();
     } else {
       btn.textContent = 'Updating…';
-      sessionStorage.setItem(UPDATED_FROM, APP_VERSION);
-      w.postMessage('skipWaiting'); // page reloads when the new version takes over
-      setTimeout(reloadApp, 10000); // in case the browser never says it has
+      takeUpdate(w);
     }
   } catch (e) {
     toast('Could not check for updates: ' + e.message);
@@ -1259,7 +1267,7 @@ async function start() {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
       swReg = reg;
-      const prompt = w => { markUpdateReady(); toast('A new version of the app is ready.', { label: 'Update', fn: () => w.postMessage('skipWaiting') }); };
+      const prompt = w => { markUpdateReady(); toast('A new version of the app is ready.', { label: 'Update', fn: () => takeUpdate(w) }); };
       if (reg.waiting && navigator.serviceWorker.controller) prompt(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;
