@@ -135,7 +135,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 
 /* ---------- tabs ---------- */
 .tabbar {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   padding: 10px 14px calc(10px + var(--sab));
   border-top: 1px solid var(--line);
 }
@@ -345,7 +345,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .set-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .set-tile { min-height: 64px; padding: 8px 10px; }
   .set-tile b { font-size: 14px; }
-  .lib-colhead { display: none; }
   .row { flex-wrap: wrap; }
   .sl-cols, .sl-cols.sized { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .sl-split { display: none !important; }
@@ -444,13 +443,12 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .pg-ind.pulse { animation: none; } }
 
 /* song rows: details line up in columns */
-.song-row .name-play, .song-row .name-input { flex: 0 0 var(--name-w, clamp(140px, 26vw, 320px)); min-width: 0; }
+.song-row .name-play, .song-row .name-input { flex: 0 0 clamp(140px, 32vw, 420px); min-width: 0; }
 .song-details { display: flex; align-items: center; gap: 10px; flex: 1 1 0; min-width: 0; overflow: hidden; }
 .song-details .pages-chip { min-width: 64px; text-align: center; }
 @media (max-width: 1100px) {
   .song-row { flex-wrap: wrap; row-gap: 6px; }
   .song-row .name-play, .song-row .name-input { flex: 1 1 0; }
-  .list[style*="--name-w"] .song-row .name-play, .list[style*="--name-w"] .song-row .name-input { flex: 0 0 var(--name-w); }
   .song-details { order: 10; flex: 0 0 100%; padding-left: 38px; min-height: 26px; }
 }
 .song-row .key-chip { min-width: 84px; text-align: center; }
@@ -507,10 +505,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .yr-n { color: var(--muted); min-width: 24px; text-align: right; flex: none; padding-top: 2px; }
 .yr-title { flex: 1; min-width: 0; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
 .yr-have { display: block; font-size: 13px; color: var(--muted); }
-.lib-colhead { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; }
-.lch-grip { position: absolute; top: 0; transform: translateX(-50%); width: 24px; height: 80px; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: col-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
-.lch-grip span { width: 6px; height: 72px; border-radius: 3px; background: var(--amber); opacity: .7; box-shadow: 0 0 0 2px var(--bg, #111); }
-.lch-grip.on span, .lch-grip:hover span { opacity: 1; }
 .sel-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--amber); border-radius: 12px; background: var(--panel); }
 .sel-count { font-weight: 700; margin-right: auto; }
 .sel-box { width: 26px; height: 26px; flex: none; margin: 0 4px; }
@@ -605,7 +599,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .view > .az-wrap, .view .az-wrap { flex: none; height: 80vh; }
   .view > .hint { display: none; }
 }
-@media (max-height: 500px) { .lib-colhead { display: none; } }
 @media (max-width: 700px) {
   .sf-chip { min-height: 34px; padding: 0 10px; font-size: 13px; gap: 6px; }
   .sf-chips { gap: 6px; }
@@ -647,16 +640,14 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .lib-head { gap: 6px 10px; }
   .lib-head h1 { font-size: 22px; }
   .lib-head .sub { font-size: 13px; }
-  .lib-actions, .view .sf-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
-  .lib-actions::-webkit-scrollbar, .view .sf-chips::-webkit-scrollbar { display: none; }
-  .lib-actions .btn { flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+  .view .sf-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .view .sf-chips::-webkit-scrollbar { display: none; }
   .view .sf-chip { flex: none; white-space: nowrap; }
 }
 @media (max-width: 700px) {
   .song-row { flex-wrap: wrap; row-gap: 3px; column-gap: 6px; padding-top: 8px; padding-bottom: 8px; }
   .song-row .num, .song-row .sel-box { flex: 0 0 auto; min-width: 24px; }
   .song-row .name-play, .song-row .name-input,
-  .list[style*="--name-w"] .song-row .name-play, .list[style*="--name-w"] .song-row .name-input { flex: 1 1 calc(100% - 40px); min-width: 0; }
   .song-row .btn { min-height: 38px; }
   .song-row .edit-song-btn { padding: 0 10px; font-size: 14px; }
   .song-details { order: 10; flex: 1 1 100%; padding-left: 30px; min-height: 0; gap: 6px; }
@@ -690,7 +681,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .sl-row .sl-send { font-size: 22px; font-weight: 700; }
 
 /* ===== iPhone tidy (v1.29.0). Only phone sizes: narrower than 700 or shorter than 500. iPad untouched. ===== */
-.lib-actions .add-one, .pv-ctrl .u-short { display: none; }
+.pv-ctrl .u-short { display: none; }
 .add-grid .add-tile { min-height: 96px; }
 .add-grid .add-tile b { font-size: 18px; }
 /* Sheets or YouTube play choice (sheet gigs) */
@@ -710,11 +701,6 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .sl-row.no-vid .nm::after { content: '  · skipped'; font-size: 12px; color: var(--muted); font-weight: 400; }
 
 @media (max-width: 700px), (max-height: 500px) {
-  /* Library: one "+ Add songs" button + Select */
-  .lib-actions > .btn.outline:not(:last-child) { display: none; }
-  .lib-actions .add-one { display: inline-flex; flex: 1 1 0 !important; justify-content: center; }
-  .lib-actions > .btn:last-child { flex: 1 1 0 !important; justify-content: center; }
-  .lib-actions .btn { min-height: 44px !important; font-size: 15px !important; }
   /* Play (YouTube): Prev | Play | Next, then even back buttons, then mark/time/auto, then speed */
   .pv-ctrl { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px !important; align-items: center; }
   .pv-ctrl > .yt-nav, .pv-ctrl > .pv-r2, .pv-ctrl > .pv-r3 { display: contents; }
@@ -741,7 +727,6 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
   .song-row .name-play { padding: 0 !important; min-height: 0 !important; background: none !important; border: 0 !important; font-size: 16px !important; font-weight: 700; }
   .song-row .name-play svg { display: none; }
   .song-row .name-play span { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
-  .song-row > .rename-btn { display: none; }
   .song-row .song-details { grid-column: 2; grid-row: 2; padding: 2px 0 0 !important; gap: 6px !important; font-size: 12px; flex-wrap: nowrap; min-height: 0 !important; }
   .song-row .song-details .chip { padding: 0 6px; min-height: 20px; font-size: 12px; min-width: 0 !important; }
   .song-row .song-details .key-chip.none { display: none; }
@@ -996,9 +981,8 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .mode-sw { display: flex; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; flex: none; }
 .mode-sw button { background: var(--panel2); color: var(--muted); border: 0; padding: 0 14px; min-height: 40px; font-weight: 700; font-size: 15px; }
 .mode-sw button.on { background: #2f7de1; color: #fff; }
-body.simple .lib-actions, body.simple .tidy-btn, body.simple .lib-view-hint, body.simple .lib-colhead, body.simple .rename-btn, body.simple .edit-song-btn,
+body.simple .add-one, body.simple .tidy-btn, body.simple .lib-view-hint, body.simple .edit-song-btn,
 body.simple .song-row .btn.icon, body.simple .yt-btn.yt-none, body.simple .song-row .key-chip, body.simple .song-row .pages-chip, body.simple .sf-chips,
-body.simple .tabbar button[data-view="import"],
 body.simple .sl-cols > :not(:first-child), body.simple .sl-hintrow, body.simple .sl-row .handle, body.simple .sl-send, body.simple .sl-row .btn.icon.danger,
 body.simple .dropzone, body.simple .sl-actions, body.simple .sl-name, body.simple .set-tile.all .st-sub { display: none !important; }
 .simple-only { display: none !important; } body.simple .simple-only { display: block !important; }
@@ -1266,7 +1250,6 @@ body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
 
 /* ===== Library: Original / Standard sheet word (v1.61.0, Muz chose A) ===== */
 .sheet-kind { flex: none; display: inline-flex; align-items: center; margin-right: 2px; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 2px 7px; letter-spacing: .02em; white-space: nowrap; line-height: 1.3; }
-.sheet-kind.orig { border: 1.5px solid #8a8f98; color: #c9ccd2; }
 .sheet-kind.std { background: var(--amber); color: var(--amber-ink); border: 1.5px solid var(--amber); }
 .song-details .sheet-kind { display: none; }
 @media (max-width: 700px), (max-height: 500px) {
@@ -1299,7 +1282,6 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 .pc-names .clr-wrap { flex: 1; width: auto; }
 /* Amber drag bars (v1.68.7, Muz): the bars themselves are wider/taller instead of an invisible area that
    spilled over the scroll bars and video slider next to them (v1.65.0 did that). Same look. */
-.lch-grip { width: 40px; }
 @media (min-width: 701px) {
   .sl-cols { grid-template-columns: minmax(0, 1.15fr) 28px minmax(0, 1fr); gap: 4px; }
   .sl-cols.sized { grid-template-columns: minmax(0, 1fr) 28px var(--sl-lib); }
@@ -1308,7 +1290,7 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 .pv-split { height: 30px; }
 @media (orientation: landscape) { .pv-split { width: 30px; height: auto; } }
 .ytl-bar { height: 30px; }
-.lch-grip:active span, .sl-split:active span, .pc-splitter:active span, .pv-split:active span { opacity: 1; box-shadow: 0 0 0 4px rgba(245,166,35,.45); }
+.sl-split:active span, .pc-splitter:active span, .pv-split:active span { opacity: 1; box-shadow: 0 0 0 4px rgba(245,166,35,.45); }
 
 /* ===== Edit Song from Play (v1.67.0): above Play, below the floating video and Run Sheet ===== */
 .play-edit { position: fixed; inset: 0; z-index: 60; }
@@ -1390,3 +1372,9 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 /* ===== Find any song from the song list in Play (v1.70.0) ===== */
 .jump-find { flex: none; }
 .pick-none { padding: 14px; }
+
+/* ===== Simpler Library (v1.70.0) ===== */
+.lib-head .add-one { margin-left: auto; flex: none; }
+.lib-head { flex-wrap: nowrap; }
+.lib-head .sub { min-width: 0; }
+@media (max-width: 700px) { .lib-head .sub { display: none; } .lib-head h1 { white-space: nowrap; } }

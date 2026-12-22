@@ -210,7 +210,7 @@ function go(v) {
   if (editor) { editor.cleanup(); editor = null; }
   setPedalHandler(null);
   view = v;
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'import' ? 'library' : v)));   // The Pints search belongs to the Library
   render();
 }
 
@@ -265,7 +265,6 @@ function renderLibrary() {
   const sr = searchRow('library', { value: libFilter, onText: v => { libFilter = v; fill(); }, onArtist: () => fill() });
   const count = h('span', { class: 'sub' });
   const chips = filterChips('library', () => fill());
-  const nameCol = nameColumn(listEl);
   const selCount = h('span', { class: 'sel-count' });
   const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('x'), 'Delete selected');
   const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, '👤 Set artist…');
@@ -300,7 +299,6 @@ function renderLibrary() {
     for (const x of songs) await deleteSong(x.id);
     selected.clear(); toast(`Deleted ${songs.length} song${songs.length === 1 ? '' : 's'}`); render();
   }
-  const colHead = nameCol.head;
   // "Tidy names…" sits on the search line, right of the artist box (Muz, v1.39.1).
   if (!selMode && state.songs.length) sr.el.append(h('button', { class: 'btn outline tidy-btn', onclick: () => tidyArtists(render), 'aria-label': 'Tidy names' }, h('span', { class: 't-long' }, 'Tidy names…'), h('span', { class: 't-short' }, 'Tidy…')));
   const fill = () => {
@@ -312,98 +310,32 @@ function renderLibrary() {
     songs.forEach((s, i) => listEl.append(songRow(s, i, selMode && { on: selected.has(s.id), toggle: () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); fill(); } }, () => shown)));
     listEl.classList.toggle('selecting', selMode);
     updSel();
-    nameCol && nameCol.place();
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
-        h('p', null, 'Tap “+ From YouTube” to add songs from video links, import from The Pints, add PDFs saved on this iPad, or paste chords from a website.')));
+        h('p', null, 'Tap “+ Add songs” to add them from YouTube, The Pints, a chord website or PDFs on this device.')));
     } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
   fill();
   main.replaceChildren(h('div', { class: 'view' },
-    h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count),
-    h('div', { class: 'view-head lib-actions' },
-      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ From YouTube'),
-      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ From The Pints'),
-      h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
-      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
+    // one button for every way to add songs (v1.70.0); the choices are in addMenu
+    h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count,
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
     selMode ? null : resumeBar(),
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
-    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
+    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. ⋯ changes its name, artist and more.'),
     chips.el,
     sr.el,
     selBar,   // under the search box, just above the list (Muz, v1.50.1)
-    (() => { const w = alphaIndex(listEl); w.append(colHead); return w; })()));
-  nameCol.place();
+    alphaIndex(listEl)));
 }
 
-// Name column width in the Library: drag the handle; remembered per orientation.
-const NAME_W = () => 'mpt.nameW.' + (innerHeight > innerWidth ? 'p' : 'l');
-function nameColumn(listEl) {
-  // A thin amber bar on the edge of the name column, like the Setlists divider (no extra row).
-  const grip = h('button', { class: 'lch-grip', title: 'Drag to change the name width', 'aria-label': 'Drag to change the name column width. Double tap to reset.' }, h('span'));
-  const head = h('div', { class: 'lib-colhead' }, grip);
-  const apply = () => {
-    const w = +localStorage.getItem(NAME_W());
-    if (w) listEl.style.setProperty('--name-w', w + 'px'); else listEl.style.removeProperty('--name-w');
-  };
-  const nameEl = () => listEl.querySelector('.song-row .name-play, .song-row .name-input');
-  const place = () => requestAnimationFrame(() => {
-    const n = nameEl();
-    head.hidden = !n;
-    if (!n) return;
-    const hb = head.getBoundingClientRect(), nb = n.getBoundingClientRect(), lb = listEl.getBoundingClientRect();
-    grip.style.left = (nb.right - hb.left + 5) + 'px';
-    grip.style.top = Math.max(0, Math.min(lb.height, listEl.clientHeight) / 2 - 40) + 'px';
-  });
-  const maxW = () => {
-    const n = nameEl(); if (!n) return 600;
-    const row = n.parentElement, cs = getComputedStyle(row);
-    const kids = [...row.children].filter(k => k !== n);
-    const wrapped = getComputedStyle(row).flexWrap === 'wrap';
-    let used = 0;
-    for (const k of kids) if (!(wrapped && k.classList.contains('song-details'))) used += k.classList.contains('song-details') ? 170 : k.getBoundingClientRect().width;
-    const gap = parseFloat(cs.columnGap) || 10;
-    return Math.max(140, row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - used - gap * kids.length - 4);
-  };
-  let drag = null;
-  grip.addEventListener('pointerdown', e => {
-    const n = nameEl(); if (!n) return;
-    e.preventDefault(); grip.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, w: n.getBoundingClientRect().width, max: maxW() };
-    grip.classList.add('on');
-  });
-  grip.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const w = Math.round(Math.min(drag.max, Math.max(120, drag.w + e.clientX - drag.x)));
-    listEl.style.setProperty('--name-w', w + 'px'); drag.cur = w; place();
-  });
-  const end = () => {
-    if (!drag) return;
-    if (drag.cur) { localStorage.setItem(NAME_W(), drag.cur); toast('Name width saved'); }
-    drag = null; grip.classList.remove('on');
-  };
-  grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-  grip.addEventListener('dblclick', () => { localStorage.removeItem(NAME_W()); apply(); place(); toast('Name width reset'); });
-  apply();
-  const ro = new ResizeObserver(() => { apply(); place(); });
-  ro.observe(listEl);
-  return { head, place };
-}
-
-function sheetKind(s) {
-  if (isVideoSong(s)) return null;
-  return (s.chordpro || (s.std && s.std.on))
-    ? h('span', { class: 'sheet-kind std', title: 'Standard sheet' }, 'Standard')
-    : h('span', { class: 'sheet-kind orig', title: 'Original PDF' }, 'Original');
-}
+const sheetKind = s => (!isVideoSong(s) && (s.chordpro || (s.std && s.std.on)) ? h('span', { class: 'sheet-kind std', title: 'Standard sheet' }, 'Standard') : null);
 
 function songRow(s, i, sel, list) {
-  // Tap the name to play the song (practice). The pencil renames it. In select mode a tap ticks it.
+  // Tap the name to play the song (practice). ⋯ renames it. In select mode a tap ticks it.
   const name = h('button', { class: 'name-input name-play', 'aria-label': (sel ? 'Select ' : 'Play ') + s.name, onclick: () => sel ? sel.toggle() : play([s.id], s.name) },
     icon('play'), h('span', null, ...nameParts(s)));
   const startRename = () => editSongName(s, render);
-  const renameBtn = h('button', { class: 'btn icon rename-btn', 'aria-label': 'Change name or artist of ' + s.name, onclick: startRename }, icon('pencil'));
   const { strokes, texts } = annCount(s);
   const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
@@ -413,7 +345,7 @@ function songRow(s, i, sel, list) {
     hasB ? h('span', { class: 't' }, s.banner.text.replace(/\n/g, ' · ')) : null,
     marks ? h('span', { class: 'chip' }, marks) : null);
   const row = h('div', { class: 'row song-row' + (sel && sel.on ? ' sel' : ''), 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) sel ? sel.toggle() : play([s.id], s.name); } },
-    sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
+    sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name,
     // Video songs (most of the library) show no tag; songs with a sheet get a small grey page mark (Muz, v1.41.0).
     h('span', { class: 'song-details' + (isVideoSong(s) && !hasB && !marks ? ' sd-empty' : '') },
     sheetKind(s),
@@ -421,7 +353,7 @@ function songRow(s, i, sel, list) {
     isVideoSong(s) ? null : h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
       !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
     preview),
-    // Original / Standard word so Muz sees which sheets still need a standard (v1.61.0, option A).
+    // Only a standard sheet is labelled (v1.70.0).
     // Two copies: phone Full mode shows the one inside the details line, everything else the one beside YouTube.
     sheetKind(s),
     ytButton(s, render, list),
@@ -487,7 +419,7 @@ function addMenu() {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'set-grid add-grid' },
         tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
-        tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),
+        tile('From The Pints', 'Search the band’s Drive folder', () => go('import')),
         tile('Paste chords', 'Copy a song from a chord website, paste it here. Also opens ChordPro files.', () => pasteChords(() => render())),
         tile('PDFs from Files', 'PDFs saved on this device', importFromFiles)));
   });
@@ -704,12 +636,7 @@ let pintsTerm = '';
 const convertStatus = new Map(); // driveId -> text
 
 function renderImport() {
-  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Import')));
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'From YouTube (practice songs)'),
-    h('p', null, 'A video link adds a song with no chord sheet: in Play its video fills the screen. A playlist link adds every video and makes a new set. Needs internet. You can attach a PDF to the song later.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: () => addFromYouTube(() => toast('Find it in the Library or Setlists')) }, '+ Add from YouTube'))));
-
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Add from The Pints'), h('button', { class: 'btn', onclick: () => go('library') }, '‹ Library')));
   const pints = h('div', { class: 'card' });
   v.append(pints);
   const head = h('div', { class: 'view-head' }, h('h2', null, `From ${drive.getPintsName()} (Google Drive)`),
@@ -758,14 +685,6 @@ function renderImport() {
     pints.append(h('label', { class: 'search' }, icon('search'), input), status, results);
     if (pintsResults) fillResults(); else run();
   }
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'Paste chords (chord websites, ChordPro files)'),
-    h('p', null, 'Copy a song from a chord website in Safari and paste it in. The app makes a tidy standard sheet: same font and chord colour on every song. A key change rewrites the chords on the sheet. Also opens ChordPro (.cho / .pro) files.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: () => pasteChords(() => toast('Find it in the Library')) }, '+ Paste chords'))));
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'From this iPad (Files app)'),
-    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
   main.replaceChildren(v);
 }
 
