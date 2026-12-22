@@ -130,6 +130,7 @@ function startBackup() {
       .catch(() => tiles.replaceChildren(h('span', { class: 'hint' }, drive.backupFolderName())));
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Back up to Google Drive')),
       h('p', { class: 'bk-status bk-' + bl.level }, bl.text + (last ? ` Last backup: ${new Date(last).toLocaleString('en-AU')}.` : '')),
+      otherDevices(),
       h('p', null, 'Saves all songs, notes, sets and gigs online in the cloud, in your Google Drive: ', path, '.'),
       h('div', { class: 'bk-pick' }, h('span', { class: 'bk-pick-l' }, 'Backup folder'), tiles, newRow),
       space,
@@ -142,6 +143,13 @@ function startBackup() {
     if (drive.isSignedIn()) showSpace(space);
   });
 }
+// Has another device backed up something newer? The backup window says what is known.
+function otherDevices() {
+  const unseen = notChecked();
+  if (!unseen) return syncSeenAt && !syncShown ? h('p', { class: 'hint bk-others' }, `Checked for newer data from your other devices at ${whenText(syncSeenAt)}: none found.`) : null;
+  return h('div', { class: 'bk-others not' }, h('span', null, h('b', null, 'Not checked: '), 'another device may have backed up newer data. ', navigator.onLine ? 'Connect Google to find out.' : 'There is no internet right now.'),
+    navigator.onLine ? h('button', { class: 'btn small', onclick: () => drive.signIn('') }, 'Connect Google') : null);
+}
 // Fill a <p> with the Drive space line, coloured green / yellow / red.
 async function showSpace(el) {
   try { const sp = drive.spaceLevel(await drive.driveSpace()); el.textContent = sp.text; el.className = 'bk-space bk-status bk-' + sp.level; }
@@ -151,12 +159,26 @@ async function showSpace(el) {
 const backupBtn = document.getElementById('backupBtn');
 const bkDot = h('span', { class: 'bk-dot', 'aria-hidden': 'true' });
 backupBtn.append(bkDot);
+// The “newer data” bar can only appear after a look at Google Drive. When that hasn't happened, say so
+// on the button instead of staying silent (v1.69.0).
+const bkNote = h('span', { class: 'bk-note' });
+{ const lbl = backupBtn.querySelector('.lbl'), words = h('span', { class: 'bk-words' }); lbl.replaceWith(words); words.append(lbl, bkNote); }
+let syncSeenAt = 0;   // when this device last managed to look
+function notChecked() {
+  if (!drive.isConfigured() || !state.songs.length || syncSeenAt) return '';
+  if (!navigator.onLine) return 'Not checked, no internet';
+  return drive.isSignedIn() ? '' : 'Not checked, connect Google';
+}
 function showBackupState() {
   const b = backupLevel(state.songs.length);
   backupBtn.classList.remove('bk-green', 'bk-yellow', 'bk-red');
   backupBtn.classList.add('bk-' + b.level);
   backupBtn.title = b.text;
-  backupBtn.setAttribute('aria-label', 'Back up to my Drive. ' + b.text);
+  const unseen = notChecked();
+  backupBtn.classList.toggle('bk-unseen', !!unseen);
+  bkNote.textContent = unseen;
+  if (unseen) backupBtn.title += ' Other devices: ' + unseen + '.';
+  backupBtn.setAttribute('aria-label', 'Back up to my Drive. ' + b.text + (unseen ? ` Other devices: ${unseen}.` : ''));
   const st = document.querySelector('.bk-status'); if (st) { st.textContent = b.text; st.className = 'bk-status bk-' + b.level; }
 }
 document.addEventListener('backup-state', showBackupState);
@@ -792,6 +814,7 @@ async function backupNow(fileName) {
     toast('Drive backup needs the one-time Google setup. For now you can save a backup file to this iPad.', { label: 'Settings', fn: () => go('settings') });
     return;
   }
+  if (!await okIfEmpty('An empty backup would become the newest one in your Drive, and other devices would offer to get it.')) return;
   if (!drive.isSignedIn()) { drive.signIn('backup'); return; }
   // Another device backed up newer data: backing up now would make this device's (older) data the newest.
   try {
@@ -876,6 +899,12 @@ function askFileName(title, value) {
         h('button', { class: 'btn', onclick: () => { res(null); close(); } }, 'Cancel'),
         h('button', { class: 'btn primary', onclick: ok }, 'Save')));
   }, { onClose: () => res(null) }));
+}
+
+// An empty app must never quietly become the newest backup (v1.69.0). true = go ahead.
+async function okIfEmpty(where) {
+  if (state.songs.length) return true;
+  return confirmBox('There are no songs to back up', `This ${deviceName()} has 0 songs. ${where} If you expected to see your songs here, tap Cancel and don’t back up. Restore an older backup instead: Settings › Backup.`, 'Back up 0 songs anyway', true);
 }
 
 // Choose which folder Drive backups go to. All are new folders the app makes inside
@@ -996,12 +1025,12 @@ async function checkSync(force) {
   if (syncBusy || !navigator.onLine || !drive.isConfigured() || !drive.isSignedIn()) return;
   if (!force && Date.now() - syncCheckedAt < 5 * 60 * 1000) return;
   syncBusy = true; syncCheckedAt = Date.now();
-  try { const nw = newerElsewhere(await drive.listDriveBackups()); if (nw) showSync(nw); else hideSync(); }
+  try { const nw = newerElsewhere(await drive.listDriveBackups()); syncSeenAt = Date.now(); showBackupState(); if (nw) showSync(nw); else hideSync(); }
   catch { /* offline or signed out: say nothing */ }
   finally { syncBusy = false; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !isPlaying()) checkSync(); });
-window.addEventListener('online', () => checkSync());
+for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { showBackupState(); checkSync(); });
 
 async function afterRestore(r) {
   clearRenderCache();
@@ -1053,6 +1082,7 @@ function renderSettings() {
     h('p', null, 'Saves one backup file on this iPad, not online. In the box that opens, tap “Save to Files” and pick a folder, for example On My iPad › Downloads. The app can’t see which folder you picked, so remember it. If you pick iCloud Drive instead, the file goes to the cloud too.'),
     h('div', { class: 'view-head' },
       h('button', { class: 'btn', onclick: async () => {
+        if (!await okIfEmpty('The backup file would be empty.')) return;
         const n = await askFileName('Save backup file to this iPad', 'Muz Page Turner backup ' + drive.localStamp());
         if (!n) return;
         try { toast('Preparing backup file…'); await saveFile(n + '.json', await makeBackup(), 'application/json'); }
@@ -1061,8 +1091,13 @@ function renderSettings() {
       h('button', { class: 'btn', onclick: async () => {
         const [f] = await pickFiles('application/json,.json', false);
         if (!f) return;
-        if (!await confirmBox('Replace everything?', 'Songs, notes and setlists on this device will be replaced by the backup file.', 'Restore', true)) return;
-        try { await noReload(async () => afterRestore(await restoreBackup(await f.text()))); } catch (e) { toast(e.message); }
+        try {
+          const text = await f.text();
+          let made = '', nm = 0;   // when the file was made and how many songs it holds; a wrong file is refused by restoreBackup below
+          try { const d = JSON.parse(text); made = d.exportedAt || ''; nm = (d.songs || []).filter(s => s && s.kind !== 'runsheet').length; } catch {}
+          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”${made ? `, saved ${whenText(Date.parse(made))} with ${nm} song${nm === 1 ? '' : 's'}` : ''}.` + restoreWarning({ createdTime: made }), 'Restore', true)) return;
+          await noReload(async () => afterRestore(await restoreBackup(text)));
+        } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
     h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);

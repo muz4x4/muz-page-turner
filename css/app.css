@@ -1078,6 +1078,14 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 .pc-conv { margin: 0; }
 
 /* Backup sync (v1.46.0): newer data from another device */
+.bk-note { display: none; }
+#backupBtn.bk-unseen .bk-note { display: block; font-size: 11px; line-height: 1.2; font-weight: 600; text-align: left; white-space: nowrap; color: #ffd98a; }
+#backupBtn .bk-words { display: block; text-align: left; line-height: 1.2; }
+@media (max-width: 1000px) { #backupBtn.bk-unseen .bk-note { width: 74px; white-space: normal; line-height: 1.1; } #backupBtn.bk-unseen { gap: 6px; padding: 0 8px; } }
+@media (max-width: 1130px) { .brand span.long { display: none; } }   /* or Play is pushed off the side at 1024 */
+@media (max-width: 819px), (max-height: 500px) { #backupBtn.bk-unseen { padding: 0 12px; } #backupBtn.bk-unseen .bk-note { display: none; } #backupBtn.bk-unseen::after { content: '?'; position: absolute; right: -5px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #111; font: 700 12px/16px system-ui; } }
+.bk-others.not { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; } .bk-others.not span { flex: 1; } .bk-others.not .btn { flex: none; } .bk-others.hint { margin: 0; }
+@media (max-width: 700px) { .bk-others.not { flex-direction: column; align-items: stretch; } }
 #backupBtn.bk-newer { border-color: #4da3ff; box-shadow: 0 0 0 2px rgba(77,163,255,.45); }
 #backupBtn.bk-newer .bk-dot { background: #4da3ff; animation: bk-pulse 1.6s ease-in-out infinite; }
 .sync-bar { position: fixed; z-index: 250; top: calc(72px + var(--sat, 0px)); left: 50%; transform: translateX(-50%); width: min(680px, calc(100vw - 20px));
