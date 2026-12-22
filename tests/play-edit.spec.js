@@ -99,3 +99,28 @@ test('Simple has no Edit Song button in Play', async ({ page }) => {
   await playAll(page, { mode: 'simple' });
   await expect(editBtn(page)).toBeHidden();
 });
+
+// v1.68.3 (Muz): zoomed out to the whole page in landscape, the next page must not jump back to full width.
+test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await playAll(page);
+  await editBtn(page).click();
+  await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
+  const scale = () => ed(page).locator('.page-wrap').evaluate(w => +(/scale\(([\d.]+)\)/.exec(w.style.transform) || [0, 1])[1]);
+  expect(await scale()).toBe(1);   // landscape opens at full width
+  await ed(page).locator('.ed-stage').evaluate(s => {
+    const r = s.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) s.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, ctrlKey: true, clientX: r.left + 100, clientY: r.top + 100, bubbles: true, cancelable: true }));
+  });
+  const whole = () => ed(page).locator('.ed-stage').evaluate(s =>
+    s.querySelector('.page-wrap').getBoundingClientRect().height <= s.getBoundingClientRect().height + 1);
+  expect(await scale()).toBeLessThan(1);
+  expect(await whole()).toBe(true);
+  await press(page, 'ArrowRight');
+  await expect(ed(page).locator('.rail-page')).toHaveText('2/2');
+  expect(await scale()).toBeLessThan(1);
+  expect(await whole()).toBe(true);
+  await ed(page).locator('.ed-bigpg').first().click();   // the big ‹ button too
+  await expect(ed(page).locator('.rail-page')).toHaveText('1/2');
+  expect(await whole()).toBe(true);
+});
