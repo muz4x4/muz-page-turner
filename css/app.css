@@ -531,6 +531,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .play-vid.pv-closed .pv-tog { left: auto; right: 2px; transform: translateY(-50%); height: 48px; }
 }
 .yt-set { border-color: rgba(245,166,35,.7); color: var(--amber); font-weight: 800; }
+/* Edit Song › Use original asks first (v1.68.2) */
+.ask-orig-btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 6px; }
 /* Start padlock (Muz, v1.65.0) */
 .btn.yt-set.yt-locked { background: #3a2f17; border: 2px solid var(--amber); color: #ffd27a; }
 .btn.yt-set.yt-unlocked { background: #16301c; border: 2px solid #4cd964; color: #b8f5c4; box-shadow: 0 0 0 3px rgba(76,217,100,.3); }

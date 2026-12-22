@@ -3,7 +3,7 @@
 //  One finger: move the page.  Two fingers: zoom.  Apple Pencil: draws (or erases / adds text).
 //  "Finger draws" toggle lets a finger draw too.
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
-import { h, icon, confirmBox } from './ui.js';
+import { h, icon, confirmBox, modal } from './ui.js';
 import { renderPage, pageSize } from './pdfrender.js';
 import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { saveSong } from './store.js';
@@ -96,7 +96,19 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     : (song.std && song.std.on) || song.chordpro ? 'edit' : song.std && song.std.cp ? 'standard' : 'make';
   const stdBtn = stdWhat ? railBtn('std', { edit: 'Edit standard', standard: 'Use standard', make: 'Make standard' }[stdWhat], () => { endEdit(); flush().then(() => { cleanup(); onSheet(stdWhat); }); }) : null;
   // Back to the original PDF right here (v1.59.0, Muz): the standard sheet is kept, "Use standard" switches again.
-  const origBtn = stdWhat === 'edit' && song.std && song.std.on ? railBtn('std', 'Use original', () => { endEdit(); flush().then(() => { cleanup(); onSheet('original'); }); }, { aria: 'Use the original sheet' }) : null;
+  // v1.68.2 (Muz): ask first, because "Use original" looked like a quick peek but kept the song on the original.
+  const askOriginal = go => modal((box, close) => {
+    const pick = what => { close(); go(what); };
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Show the original sheet?')),
+      h('p', { class: 'hint' }, 'Just compare shows the original beside the standard sheet. The song stays on the standard sheet.'),
+      h('p', { class: 'hint' }, 'Use original from now on plays the original PDF until you switch back (⋯ › Use the standard sheet). The standard sheet is kept.'),
+      h('div', { class: 'ask-orig-btns' },
+        h('button', { class: 'btn', onclick: close }, 'Cancel'),
+        h('button', { class: 'btn ask-orig-use', onclick: () => pick('original') }, 'Use original from now on'),
+        h('button', { class: 'btn primary ask-orig-cmp', onclick: () => pick('compare') }, 'Just compare')));
+  });
+  const goSheet = what => { endEdit(); flush().then(() => { cleanup(); onSheet(what); }); };
+  const origBtn = stdWhat === 'edit' && song.std && song.std.on ? railBtn('std', 'Use original', () => askOriginal(goSheet), { aria: 'Use the original sheet' }) : null;
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
@@ -270,7 +282,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   function sheetRow() {
     if (!onSheet || song.kind === 'runsheet') return '';
     const go = what => { endEdit(); flush().then(() => { cleanup(); onSheet(what); }); };
-    if (song.std && song.std.on) return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'This is the standard sheet. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => go('original') }, 'Switch back to the original sheet'));
+    if (song.std && song.std.on) return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'This is the standard sheet. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => askOriginal(go) }, 'Switch back to the original sheet'));
     if (song.std && song.std.cp) return h('div', { class: 'ed-std' }, h('button', { class: 'btn', onclick: () => go('standard') }, 'Use the standard sheet'));
     if (song.chordpro) return '';
     return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'Standard sheet: same font, sizes and chord colour as every other song, and a key change rewrites the chords. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => go('make') }, 'Make standard sheet…'));
