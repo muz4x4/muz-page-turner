@@ -1,0 +1,32 @@
+import { test, expect, openApp, restore, fixture } from './helpers.js';
+
+// The top bar, the big ‹ › buttons and the song list in Play (v1.70.0).
+const back = page => page.getByRole('button', { name: 'Back (left pedal)' }), next = page => page.getByRole('button', { name: 'Next (right pedal)' });
+const press = async (page, key = 'ArrowRight') => { await page.keyboard.press(key); await page.waitForTimeout(300); };
+async function play(page, ids = ['song1', 'song2'], more = {}) {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.evaluate(async ([i, m]) => (await import('/js/play.js')).startPlay(i, { title: 'Example Set', ...m }), [ids, more]);
+  await expect(page.locator('.play-stage > canvas')).toHaveCount(1);
+  await page.waitForTimeout(300);
+}
+
+test('the blue ‹ › hide once the pedal is used, come back at a touch, and hide where there is no page', async ({ page }) => {
+  await play(page);
+  await expect(back(page)).toBeHidden();   // first page of the set
+  await expect(next(page)).toBeVisible();
+  await next(page).click();
+  await expect(page.locator('.play')).toContainText('Example Song One');
+  await expect(back(page)).toBeVisible();
+  await expect(back(page)).toHaveCSS('opacity', '1');
+
+  await press(page);   // the pedal
+  await expect(page.locator('.play')).toContainText('Example Song Two');
+  await expect(back(page)).toHaveCSS('opacity', '0');
+  await page.locator('.play-stage').click({ position: { x: 100, y: 100 } });   // a tap still turns the page, and they are back
+  await expect(back(page)).toHaveCSS('opacity', '1');
+  await expect(page.locator('.play')).toContainText('Example Song One');
+  await next(page).click();
+  await expect(next(page)).toBeHidden();   // last page of the set
+  await expect(page.locator('.play-bar')).not.toContainText(/Tap zones|Buttons/);
+});

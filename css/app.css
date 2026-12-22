@@ -297,7 +297,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .zone-hint span { background: rgba(0,0,0,.85); color: #fff; font-weight: 700; padding: 10px 16px; border-radius: 10px; font-size: 18px; }
 .zone-hint .zn span { color: var(--amber); }
 .play-btn { position: absolute; bottom: calc(12px + var(--sab)); min-width: 96px; min-height: 56px; border-radius: 14px; border: 0; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
-.play.no-btns .play-btn { display: none; }
 .play-btn small { font-weight: 500; font-size: 11px; }
 .play-btn.back { left: calc(8px + var(--sal)); }
 .play-btn.next { right: calc(8px + var(--sar)); }
@@ -622,7 +621,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .st-sub { flex-wrap: wrap; gap: 4px 6px; font-size: 12px; }
   .st-yt { font-size: 11px; padding: 0 5px; }
   .play-bar { gap: 6px; }
-  .play-bar .next-up, .play-bar .pg, .play-bar .zones-btn { display: none; }
+  .play-bar .next-up, .play-bar .pg { display: none; }
   .play-bar .title { flex: 1 1 auto; }
   .play-bar .btn.play-exit { flex: none; min-width: 0; padding: 0 10px; font-size: 15px; }
   .play-bar .btn { padding: 0 8px; }
@@ -778,7 +777,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
   .set-tile { min-height: 52px !important; padding: 6px 10px !important; } .set-tile b { font-size: 14px !important; } .st-sub { font-size: 11px !important; }
   .pv-ctrl .yt-skip, .pv-ctrl .yt-play { min-height: 42px !important; }
   .pv-ctrl .btn { min-height: 34px !important; }
-  .play-bar .next-up, .play-bar .zones-btn { display: none; }
+  .play-bar .next-up { display: none; }
 }
 
 /* ===== Arrangeable YouTube buttons (v1.30.0) ===== */
@@ -880,7 +879,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .ytl-in > .yt-fine .yt-mark-t { font-size: .8em; }
 .ytl-in > .yt-fine .yt-fine-t { white-space: normal; text-align: center; }
 .ytl-in > .btn.yt-mark-x { padding: 0 !important; width: auto; height: auto; border-radius: 11px; color: var(--red); font-size: 1.2em; }
-.zones-btn[hidden], .play-bar .btn[hidden] { display: none !important; }
+.play-bar .btn[hidden] { display: none !important; }
 .ytl-in > .yt-play { flex-direction: column; gap: .1em; }
 .yt-play .yt-g-play, .yt-play .yt-g-pause { width: 1.15em; height: 1.15em; }
 .yt-play .yt-play-w { font-size: .62em; }
@@ -1129,7 +1128,7 @@ body.simple .search-row .sel-icon { display: none !important; }
 .play-bar .view-sw .btn.on { background: var(--amber); color: #1a1a1a; border-color: var(--amber); }
 @media (max-width: 700px), (max-height: 500px) { .play-bar .view-sw .btn:not(.on) { display: none; } }
 .play-bar .btn svg { width: 18px; height: 18px; flex: none; }
-.play-bar .zones-btn, .play-bar > .btn { gap: 6px; }
+.play-bar > .btn { gap: 6px; }
 /* Paste window (v1.50.0): text size, page-by-page preview */
 .pc-size { display: flex; align-items: center; gap: 8px; margin-bottom: -4px; }
 .pc-size .lbl { color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -1315,10 +1314,7 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
 .play-edit { position: fixed; inset: 0; z-index: 60; }
 body.simple .play-bar .edit-song-btn { display: none !important; }
 .play-bar .edit-song-btn { flex: none; }
-/* Room for the song title: portrait iPad shows Tap zones and Buttons as pictures only, iPhone all but Exit */
-@media (max-width: 1000px) and (orientation: portrait) {
-  .play-bar .zones-btn, .play-bar .btns-btn { font-size: 0; gap: 0; min-width: 44px; justify-content: center; }
-}
+/* Room for the song title on an iPhone: pictures only */
 @media (max-width: 700px) {
   .play-bar .edit-song-btn .es-lbl { display: none; }
   .play-bar .play-yt { font-size: 0; gap: 0; }
@@ -1370,3 +1366,8 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .ck-overlay.zoomed .ck-col { overflow: hidden; touch-action: none; }
 .ck-overlay.zoomed .ck-colhead { position: relative; z-index: 2; background: var(--bg, #0f1115); }
 .ck-overlay.zoomed .ck-bigpg { display: none; }
+
+/* ===== Play: the big ‹ › keep out of the way (v1.70.0) ===== */
+.play .play-btn.gone { display: none; }
+.play .play-btn.pg-big { transition: opacity .2s; }
+.play.by-pedal .play-btn.pg-big { opacity: 0; pointer-events: none; }

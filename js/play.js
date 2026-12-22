@@ -41,13 +41,6 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   P.pgEl = h('span', { class: 'pg' });
   P.nextEl = h('span', { class: 'next-up' });
   P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
-  const zonesBtn = P.zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, icon('tapzones'), 'Tap zones');
-  const btnsBtn = P.btnsBtn = h('button', { class: 'btn btns-btn', onclick: () => {
-    const hide = localStorage.getItem('mpt.hideButtons') !== '1';
-    localStorage.setItem('mpt.hideButtons', hide ? '1' : '0');
-    root.classList.toggle('no-btns', hide);
-  } }, icon('buttons'), 'Buttons');
-  root.classList.toggle('no-btns', localStorage.getItem('mpt.hideButtons') === '1');
   P.ytBtn = h('button', { class: 'btn play-yt', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, ytIcon(), 'YouTube');
   // Edit the song on show without leaving the set (Muz, v1.67.0). Hidden by Simple, like every other Edit Song button.
   P.editBtn = h('button', { class: 'btn edit-song-btn', hidden: !onEdit, onclick: editSong, 'aria-label': 'Edit Song' }, icon('editsong'), h('span', { class: 'es-lbl' }, 'Edit Song'));
@@ -58,12 +51,13 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
       const cur = landView();
       setLandView(v === cur ? VIEWS[(VIEWS.findIndex(x => x[0] === cur) + 1) % VIEWS.length][0] : v);
     } }, label)));
-  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, P.editBtn, zonesBtn, btnsBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
+  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, P.editBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
 
   // ----- on-screen buttons -----
   // Same big blue ‹ › as Edit Song and Check, on the middle of each edge (v1.61.0, Muz)
-  const backBtn = h('button', { class: 'play-btn back pg-big', 'aria-label': 'Back (left pedal)' }, '‹');
-  const nextBtn = h('button', { class: 'play-btn next pg-big', 'aria-label': 'Next (right pedal)' }, '›');
+  // They fade once the pedal is used and come back at a touch; each hides when there is no page that way (v1.70.0)
+  const backBtn = P.backBtn = h('button', { class: 'play-btn back pg-big', 'aria-label': 'Back (left pedal)' }, '‹');
+  const nextBtn = P.nextBtn = h('button', { class: 'play-btn next pg-big', 'aria-label': 'Next (right pedal)' }, '›');
   for (const [b, fn] of [[backBtn, back], [nextBtn, next]]) {
     b.addEventListener('pointerdown', e => e.stopPropagation());
     b.addEventListener('pointerup', e => { e.stopPropagation(); fn(); });
@@ -112,7 +106,10 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   stage.addEventListener('contextmenu', e => e.preventDefault());
 
   setPedalHandler(turn);
+  root.addEventListener('pointerdown', () => root.classList.remove('by-pedal'), true);
   P.unseen = onPedalSeen(() => {
+    if (P.editing) return;
+    root.classList.add('by-pedal');
     P.dotEl.classList.add('seen', 'flash');
     setTimeout(() => P && P.dotEl.classList.remove('flash'), 180);
   });
@@ -487,11 +484,12 @@ function updateBar(L) {
   notePlace({ songs: P.songs, title: P.title, setId: P.setId, mode: P.yt ? 'yt' : 'sheets', si: P.si, pi: P.pi, hi: P.hi,
     end: P.si === P.songs.length - 1 && (!L || (P.pi >= song.pageCount - 1 && P.hi >= nStops - 1)) });
   P.ytBtn.hidden = !song.youtube || asVid(song);
-  P.zonesBtn.hidden = P.btnsBtn.hidden = asVid(song);   // page-turn helpers only for sheet music
   const lastView = !L || (P.pi === song.pageCount - 1 && P.hi === nStops - 1);
   const nextSong = P.songs[P.si + 1];
   P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
   const firstView = P.pi === 0 && P.hi === 0;
+  P.backBtn.classList.toggle('gone', firstView && P.si === 0);
+  P.nextBtn.classList.toggle('gone', lastView && !nextSong);
   P.prevInd.hidden = firstView;
   P.nextInd.hidden = lastView;
   P.songTag.hidden = !lastView;
