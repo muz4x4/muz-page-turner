@@ -121,7 +121,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         getStdBytes: async () => (await sheetOut()).bytes,
         onEdit: (x, page) => {
           ckPage = page; editing = x; editFrom = ta.value;
-          checkBtn.textContent = 'Save & back to compare'; checkBtn.classList.add('primary');
+          checkBtn.textContent = 'Save & back to compare';
           if (x && x.find) selectLine(x.find, x.occ || 0);
         },
         onUse: () => save(),

@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.69.0';
+export const APP_VERSION = '1.70.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1096,9 +1096,7 @@ function renderHelp() {
     h('div', { class: 'hi-thumbs' }, ...I.thumbs.map(t => h('button', { class: 'hi-thumb', onclick: () => { const el = document.getElementById(secId(t.sec)); if (el) el.scrollIntoView({ block: 'start' }); } },
       h('img', { src: t.src, alt: t.cap, loading: 'lazy' }), h('span', null, t.cap)))),
     h('h2', null, 'Why you’ll like it'),
-    h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t))),
-    h('h2', null, 'Main features'),
-    h('ol', { class: 'help-list hi-feat' }, ...I.features.map(t => h('li', null, t)))), jump);
+    h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t)))), jump);
   HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('div', { class: 'help-sechead' }, h('h2', null, sec.title), h('button', { class: 'btn small', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu')),
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
