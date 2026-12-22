@@ -23,6 +23,11 @@ export function hasBanner(song, i) {
   return !!(b && b.text && b.text.trim() && (b.allPages || i === 0));
 }
 
+// True if anything of Muz's own is on the sheet: a banner, a drawing or a text box.
+export function hasNotes(song) {
+  return hasBanner(song, 0) || Object.values(song.ann || {}).some(a => a && ((a.strokes || []).length || (a.texts || []).length));
+}
+
 // Shared by the screen renderer and the PDF exporter so they match.
 // measure(text, fontPx) -> width in the same units as W.
 export function bannerLayout(song, W, measure) {
