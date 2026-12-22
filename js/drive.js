@@ -410,42 +410,56 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
   onProgress('Uploading backup file…', 0);
   const up = await uploadNew({ name: cleanBackupName(fileName), parents: [folder], mimeType: 'application/json', appProperties: backupTags() },
     backupJson, 'application/json');
+  // The standard name carries the time the file was saved, not when the window opened or the upload began.
+  // The backup is already safe here, so a failed rename just leaves the start time in the name.
+  const savedName = cleanBackupName(fileName);
+  if (savedName !== up.name) try {
+    ownWrite(up.id);
+    await call(`${API}/files/${up.id}?supportsAllDrives=true&fields=id`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: savedName }),
+    });
+  } catch (e) { console.warn('Backup name', e); }
   backupToDrive.lastFile = { id: up.id, at: Date.now() };
   await pruneBackups(folder);
   // The backup file above is complete from here on (Drive only creates a file once all of it has arrived).
-  // If the PDFs-with-notes step stops part way, say so: the data backup itself is safe.
+  // If the song PDFs step stops part way, say so: the data backup itself is safe.
   // Only songs whose notes, banner, key or name changed since the last backup to this folder get a
   // new PDF (or ones missing in Drive). That is what makes backups quick.
-  let k = 0, made = 0;
+  // Each PDF in Drive is tagged with the fingerprint of the song it was made from (v1.66.2), so a new
+  // install or another device knows it is up to date. The list on this device covers PDFs without a tag.
+  let k = 0, made = 0, noted = 0;
   const sigKey = 'mpt.pdfSigs.' + folder;
   let sigs = {}; try { sigs = JSON.parse(localStorage.getItem(sigKey)) || {}; } catch {}
   if (editedPdfs && editedPdfs.length) try {
     // Default folder keeps the old place (Muz Page Turner › Edited PDFs); other folders get their own.
     const pdfFolder = await ensureFolder(PDF_FOLDER_NAME, isDefault ? work : folder);
-    const existing = await list(`'${pdfFolder}' in parents and trashed = false and mimeType = 'application/pdf'`, 'files(id,name)');
+    const existing = await list(`'${pdfFolder}' in parents and trashed = false and mimeType = 'application/pdf'`, 'files(id,name,appProperties)');
     for (k = 0; k < editedPdfs.length; k++) {
       const item = editedPdfs[k];
       const fname = item.name.replace(/[\\/]/g, '-') + '.pdf';
       const prev = existing.find(f => f.name === fname);
-      if (prev && item.sig && sigs[fname] === item.sig) continue;   // unchanged and already in Drive
-      if (prev && item.oldSig && sigs[fname] === item.oldSig) { sigs[fname] = item.sig; localStorage.setItem(sigKey, JSON.stringify(sigs)); continue; }   // unchanged since a backup made before v1.54.0
-      onProgress(`PDF with notes: ${item.name} (${k + 1} of ${editedPdfs.length})`, (k + 1) / editedPdfs.length);
+      const tag = prev && prev.appProperties && prev.appProperties.mptSig;
+      if (prev && item.sig && (tag || sigs[fname]) === item.sig) continue;   // unchanged and already in Drive
+      if (prev && !tag && item.oldSig && sigs[fname] === item.oldSig) { sigs[fname] = item.sig; localStorage.setItem(sigKey, JSON.stringify(sigs)); continue; }   // unchanged since a backup made before v1.54.0
+      onProgress(`Song PDF${item.notes ? ' with notes' : ''}: ${item.name} (${k + 1} of ${editedPdfs.length})`, (k + 1) / editedPdfs.length);
       let bytes = item.bytes;
       if (!bytes) { try { bytes = await item.make(); } catch { continue; } }
+      const tags = item.sig ? { appProperties: { mptSig: item.sig } } : {};
       if (prev) {
         ownIds.add(prev.id); // inside our own folder
         ownWrite(prev.id);
-        await call(`${UPLOAD}/files/${prev.id}?uploadType=media&supportsAllDrives=true`, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: bytes,
+        const m = multipart(tags, bytes, 'application/pdf');
+        await call(`${UPLOAD}/files/${prev.id}?uploadType=multipart&supportsAllDrives=true`, {
+          method: 'PATCH', headers: { 'Content-Type': m.type }, body: m.body,
         });
       } else {
-        await uploadNew({ name: fname, parents: [pdfFolder], mimeType: 'application/pdf' }, bytes, 'application/pdf');
+        await uploadNew({ name: fname, parents: [pdfFolder], mimeType: 'application/pdf', ...tags }, bytes, 'application/pdf');
       }
-      made++;
+      made++; if (item.notes) noted++;
       if (item.sig) { sigs[fname] = item.sig; localStorage.setItem(sigKey, JSON.stringify(sigs)); }
     }
   } catch (e) { e.dataSaved = true; e.pdfsDone = k; e.pdfsTotal = editedPdfs.length; throw e; }
-  backupToDrive.lastMade = made;
+  backupToDrive.lastMade = made; backupToDrive.lastNoted = noted;
   return backupFolderPath();
 }
 

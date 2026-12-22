@@ -34,13 +34,17 @@ async function fakeDrive(page) {
       return route.fulfill({ status: 200, headers: cors, contentType: 'application/pdf', body: '%PDF-1.4 pretend' });
     }
     const body = (req.postDataBuffer() || '').toString(), meta = /\{[\s\S]*?"parents":\["([^"]*)"\]/.exec(body);
-    const change = { method, id, action, parent: meta ? meta[1] : null, add: url.searchParams.get('addParents') };
+    const change = { method, id, action, parent: meta ? meta[1] : null, add: url.searchParams.get('addParents'), upload: url.pathname.startsWith('/upload/') };
     changes.push(change);
+    const tags = /"appProperties":(\{[^}]*\})/.exec(body), appProperties = tags ? JSON.parse(tags[1]) : undefined;
     if (method === 'POST') {
       const nameM = /"name":"([^"]*)"/.exec(body), typeM = /"mimeType":"([^"]*)"/.exec(body);
-      return json(add({ id: 'own' + ++n, name: nameM ? nameM[1] : 'x', mimeType: typeM ? typeM[1] : '', parents: [change.parent || 'unknown'] }));
+      return json(add({ id: 'own' + ++n, name: nameM ? nameM[1] : 'x', mimeType: typeM ? typeM[1] : '', parents: [change.parent || 'unknown'], createdTime: new Date().toISOString(), appProperties }));
     }
     if (method === 'DELETE') { files.splice(files.findIndex(f => f.id === id), 1); return route.fulfill({ status: 204, headers: cors }); }
+    const f = files.find(x => x.id === id), newName = /^\{"name":"([^"]*)"\}$/.exec(body);
+    if (f && newName) f.name = newName[1];
+    if (f && appProperties) f.appProperties = { ...f.appProperties, ...appProperties };
     return json({ id });
   });
   await page.addInitScript(() => {
@@ -105,5 +109,62 @@ test('the safety guard refuses to move files into or out of The Pints', async ({
     return out;
   });
   for (const m of messages) expect(m).toContain('Blocked');
+  expectPintsUntouched(drive);
+});
+
+test('a reinstalled app does not send unchanged song PDFs again', async ({ page }) => {
+  const drive = await fakeDrive(page);
+  await openApp(page);
+  const backup = (sig, forget) => page.evaluate(async ([sig, forget]) => {
+    if (forget) for (const k of Object.keys(localStorage)) if (k.startsWith('mpt.pdfSigs.')) localStorage.removeItem(k);
+    const d = await import('/js/drive.js');
+    await d.backupToDrive('{"app":"muz-page-turner","songs":[]}', [{ name: 'Example', sig, bytes: new Uint8Array([1, 2, 3]) }]);
+    return d.backupToDrive.lastMade;
+  }, [sig, forget]);
+  expect(await backup('a'), 'first backup').toBe(1);
+  expect(await backup('a', true), 'same song, new install').toBe(0);
+  expect(await backup('b', true), 'changed song').toBe(1);
+  expect(await backup('b', true), 'unchanged after the change').toBe(0);
+  expect(drive.files.filter(f => f.name === 'Example.pdf')).toHaveLength(1);
+  expectPintsUntouched(drive);
+});
+
+test('only songs with a banner, drawing or text box are called “with notes”', async ({ page }) => {
+  const drive = await fakeDrive(page);
+  await openApp(page);
+  const r = await page.evaluate(async () => {
+    const { hasNotes } = await import('/js/annot.js'), d = await import('/js/drive.js');
+    const songs = [
+      { name: 'Plain', banner: { text: ' ' }, ann: { 0: { strokes: [], texts: [] } } },
+      { name: 'Banner', banner: { text: 'Capo 2' }, ann: {} },
+      { name: 'Drawing', ann: { 1: { strokes: [{ p: [0, 0, 1, 1] }] } } },
+      { name: 'Text', ann: { 0: { texts: [{ t: 'x' }] } } },
+    ];
+    const said = [];
+    await d.backupToDrive('{}', songs.map(s => ({ name: s.name, sig: s.name, notes: hasNotes(s), bytes: new Uint8Array([1]) })), m => said.push(m));
+    return { said, noted: d.backupToDrive.lastNoted };
+  });
+  expect(r.said.slice(1).map(m => m.replace(/ \(.*/, ''))).toEqual(['Song PDF: Plain', 'Song PDF with notes: Banner', 'Song PDF with notes: Drawing', 'Song PDF with notes: Text']);
+  expect(r.noted).toBe(3);
+  expectPintsUntouched(drive);
+});
+
+test('the backup file name has the time it was saved; a typed name is kept', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 22, 10, 5));   // before the pretend sign-in, so it hasn't expired
+  const drive = await fakeDrive(page);
+  // The upload finishes three minutes after it starts.
+  await page.route(/\/upload\/drive\/v3\/files\?/, async route => { await page.clock.setFixedTime(new Date(2026, 11, 22, 10, 8)); return route.fallback(); });
+  await openApp(page);
+  const backUp = async typed => {
+    await page.locator('#backupBtn').click();
+    if (typed) await page.locator('.bk-file').fill(typed);
+    await page.getByRole('button', { name: 'Back up now' }).click();
+    await expect(page.getByText(/^Backed up 0 songs/).last()).toBeVisible();
+  };
+  const names = () => drive.files.filter(f => f.name.endsWith('.json')).map(f => f.name);
+  await backUp();
+  expect(names()).toEqual([expect.stringMatching(/^Muz Page Turner backup 2026-12-22 10\.08 - .+\.json$/)]);
+  await backUp('Before the gig');
+  await expect.poll(() => names()[1]).toBe('Before the gig.json');
   expectPintsUntouched(drive);
 });
