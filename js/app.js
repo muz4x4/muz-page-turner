@@ -991,7 +991,7 @@ function renderSettings() {
     spaceP,
     h('div', { class: 'view-head' },
       h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: () => startBackup() }, icon('cloud'), 'Back up to my Drive'),
-      h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
+      h('button', { class: 'btn full-only', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
     h('p', { class: 'hint' }, 'Each Drive backup also saves every sheet song as a PDF, with any notes drawn in. Only songs that changed are sent again. The 10 newest standard-named backups are kept in each folder; older ones go to the Drive bin.'),
     h('h3', { class: 'bk-h' }, icon('ipad'), 'On this device (local file)'),
     h('p', null, 'Saves one backup file on this iPad, not online. In the box that opens, tap “Save to Files” and pick a folder, for example On My iPad › Downloads. The app can’t see which folder you picked, so remember it. If you pick iCloud Drive instead, the file goes to the cloud too.'),
@@ -1003,7 +1003,7 @@ function renderSettings() {
         try { toast('Preparing backup file…'); await saveFile(n + '.json', await makeBackup(), 'application/json'); }
         catch (e) { toast('Could not save: ' + e.message); }
       } }, 'Save backup file to this iPad'),
-      h('button', { class: 'btn', onclick: async () => {
+      h('button', { class: 'btn full-only', onclick: async () => {
         const [f] = await pickFiles('application/json,.json', false);
         if (!f) return;
         try {
@@ -1014,6 +1014,7 @@ function renderSettings() {
           await noReload(async () => afterRestore(await restoreBackup(text)));
         } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
+    h('p', { class: 'hint simple-only' }, 'Restore and Delete everything are hidden in Simple, so nobody can wipe your songs by accident. Tap Full at the top to see them.'),
     h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, sets, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);
 
@@ -1054,7 +1055,7 @@ function renderSettings() {
     onchange: e => localStorage.setItem('mpt.debug', e.target.checked ? '1' : '0') });
   v.append(h('div', { class: 'card' }, h('h2', null, 'Troubleshooting'),
     h('label', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, dbgBox, 'Show debug info in Play (screen sizes and page drawing, for reporting problems)')));
-  v.append(h('div', { class: 'card' }, h('h2', null, 'Start again'),
+  v.append(h('div', { class: 'card full-only' }, h('h2', null, 'Start again'),
     h('p', null, 'Deletes every song, note and set on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
       if (!await confirmBox('Delete everything on this device?', 'All songs, notes and sets on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;

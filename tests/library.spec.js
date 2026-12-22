@@ -135,3 +135,20 @@ test('one name for each thing: Sets, My usual sets and Video note, with the stor
   expect(names).toEqual(['Basic Set']);
   for (const v of ['library', 'setlists', 'settings']) { await page.evaluate(() => document.querySelectorAll('.modal-back').forEach(m => m.remove())); await page.locator(`.tabbar [data-view=${v}]`).click(); await expect(page.locator('main')).not.toContainText(/setlist|basic set/i); }
 });
+
+test('Simple hides Restore and Delete everything, and Full brings them back', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('mpt.uiMode', 'simple'));
+  await page.reload();
+  await page.locator('.tabbar [data-view=settings]').click();
+  const b = name => page.locator('main').getByRole('button', { name });
+  await expect(b('Save backup file to this')).toBeVisible();
+  await expect(b(/Restore/)).toHaveCount(0);
+  await expect(b('Delete everything')).toHaveCount(0);
+  await sets(page);
+  await expect(b(/More for this set|out of this set/)).toHaveCount(0);
+  await page.locator('#modeSw').getByRole('button', { name: 'Full' }).click();
+  await page.locator('.tabbar [data-view=settings]').click();
+  await expect(b(/Restore/)).toHaveCount(2);
+  await expect(b('Delete everything')).toHaveCount(1);
+});
