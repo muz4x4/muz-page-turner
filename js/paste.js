@@ -7,7 +7,9 @@ import { applyStandard, isStandard, ORIG } from './standard.js';
 import { db } from './db.js';
 import { openBytes } from './pdfrender.js';
 import { keyName } from './transpose.js';
-import { previewPdf, resetPreviewWorker } from './pdfrender.js';
+import { previewPdf, resetPreviewWorker, drawPage } from './pdfrender.js';
+import { sheetSpot, moveSpot } from './taptext.js';
+import { sheetZoom } from './sheetzoom.js';
 import { openCheck, makeIssues } from './checkview.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
@@ -32,6 +34,7 @@ function siteRow() {
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
 export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null) {
   const cs = conv && conv.song;
+  let shut = () => {};
   modal((box, close) => {
     box.classList.add('pc-modal');
     const opts = song ? { size: 'fit', cols: 1, inline: false, ...song.chordpro.opts } : loadOpts();
@@ -51,10 +54,15 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const curBefore = h('span', { class: 'pc-cur-before' }), curBar = h('span', { class: 'pc-cur-bar' });
     const curLine = h('div', { class: 'pc-cur-line', hidden: true }, curBefore, curBar);
     const taWrap = h('div', { class: 'pc-tawrap' }, ta, h('div', { class: 'pc-cur', 'aria-hidden': 'true' }, curLine));
+    let placed = false;
     const lineH = () => parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;
     function markCursor() {
       const at = ta.selectionStart;
-      curLine.hidden = document.activeElement !== ta || at !== ta.selectionEnd || !ta.value;
+      const on = document.activeElement;
+      if (on === ta) placed = true;
+      // putting the iPad keyboard away leaves the mark, dimmed; typing in another box takes it off (v1.68.0)
+      curLine.hidden = !placed || (on !== ta && /^(INPUT|TEXTAREA)$/.test(on && on.tagName)) || at !== ta.selectionEnd || !ta.value;
+      curLine.classList.toggle('dim', on !== ta);
       if (curLine.hidden) return;
       const before = ta.value.slice(0, at), start = before.lastIndexOf('\n') + 1, cs = getComputedStyle(ta);
       curBefore.textContent = before.slice(start);
@@ -71,10 +79,11 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       const x = curBefore.offsetWidth, room = ta.clientWidth - 60;
       if (x > room) ta.scrollLeft = x - room / 2;
       markCursor();
+      taWrap.scrollIntoView({ block: 'nearest' });   // iPhone: the sheet is under the words, so the box may be off the screen
     }
     for (const ev of ['input', 'scroll', 'focus', 'blur', 'keyup', 'click', 'select']) ta.addEventListener(ev, markCursor);
     // Safari says the cursor is at 0 while the box is being selected again, and may not report the real spot: look again after.
-    ta.addEventListener('focus', () => setTimeout(markCursor));
+    for (const ev of ['focus', 'blur']) ta.addEventListener(ev, () => setTimeout(markCursor));
     // (moving the cursor by a long press or arrow keys only shows up here)
     const onSel = () => { if (ta.isConnected) markCursor(); else document.removeEventListener('selectionchange', onSel); };
     document.addEventListener('selectionchange', onSel);
@@ -106,48 +115,15 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         onUse: () => save(),
         onCancel: () => cancel() });
     }
-    function tapSheet(map, pi, e, c) {
-      if (!map) return;
-      const r = c.getBoundingClientRect();
-      const px = (e.clientX - r.left) / r.width * map.W, py = (e.clientY - r.top) / r.height * map.H;
-      const rows = map.pages[pi] || [];
-      let row = rows.find(x => py >= x.top && py < x.bot);
-      if (!row) row = rows.reduce((b, x) => !b || Math.abs((x.top + x.bot) / 2 - py) < Math.abs((b.top + b.bot) / 2 - py) ? x : b, null);
-      if (!row || !row.text.trim()) return;
-      // the same words earlier on the sheet: this is the nth copy
-      const n = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
-      let occ = 0;
-      // (a chord row and its words count once)
-      let last = '', stop = false;
-      for (let p = 0; p <= pi && !stop; p++) for (const x of map.pages[p]) {
-        const t = n(x.text);
-        if (p === pi && x === row) { stop = true; break; }
-        if (t && t === n(row.text) && t !== last) occ++;
-        last = t;
-      }
-      if (n(row.text) === last && occ) occ--;
-      const col = Math.max(0, Math.round((px - row.x0) / map.cw));
-      caretAt(row.text, occ, col);
-    }
-    // Put the cursor in the line with these words, at the letter in column col (chords in [ ] don't count)
-    function caretAt(find, occ, col) {
-      const n = t => t.toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
-      const k = n(find).slice(0, 40);
-      const lines = ta.value.split('\n'); let at = 0;
-      for (const l of lines) {
-        if (k && n(l).includes(k) && occ-- <= 0) {
-          let pos = 0, seen = 0;
-          while (pos < l.length && seen < col) {
-            if (l[pos] === '[') { const e2 = l.indexOf(']', pos); if (e2 > 0) { pos = e2 + 1; continue; } }
-            if (l[pos] === '<') { const e2 = l.indexOf('>', pos); if (e2 > 0 && /^<\/?[a-z]+>$/.test(l.slice(pos, e2 + 1))) { pos = e2 + 1; continue; } }
-            pos++; seen++;
-          }
-          ta.focus(); ta.setSelectionRange(at + pos, at + pos);
-          showCursor();
-          return;
-        }
-        at += l.length + 1;
-      }
+    // Tap the sheet: the cursor goes to that letter or chord in the words (v1.61.5, exact since v1.68.0, Muz)
+    function tapSheet(c, cx, cy) {
+      if (!drawnFrom) return;
+      const { map, from, raw } = drawnFrom, r = c.getBoundingClientRect();
+      const spot = sheetSpot(map, from, raw, pgi, (cx - r.left) / r.width * map.W, (cy - r.top) / r.height * map.H);
+      if (spot == null) return;
+      const pos = moveSpot(spot, raw, ta.value);
+      ta.focus(); ta.setSelectionRange(pos, pos);
+      showCursor();
     }
     function selectLine(find, occ = 0) {
       const n = t => t.toLowerCase().replace(/<\/?[a-z]+>/g, '').replace(/\[[^\]]*\]/g, '').replace(/[^a-z0-9]+/g, '');
@@ -188,13 +164,28 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const pgLbl = h('b', { class: 'pc-pglbl' });
     const pgNav = h('div', { class: 'pc-pgnav', hidden: true }, pgPrev, pgLbl, pgNext);
     // tell people the sheet can be tapped (Muz, v1.61.6)
-    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, '👆 Tap the sheet to put the cursor at that spot in the words');
+    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, '👆 Tap the sheet to put the cursor at that spot in the words. Pinch to zoom.');
+    // Zoom the sheet to tap the exact letter; another page starts at normal size (v1.68.0, Muz)
+    let drawnFrom = null, sheetDoc = null;
+    const zoomPct = h('button', { class: 'btn small pc-zpct', 'aria-label': 'Back to normal size', onclick: () => zoom.reset() }, '100%');
+    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true },
+      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, '−'), zoomPct,
+      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, '+'));
+    const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { zoomPct.textContent = Math.round(z * 100) + '%'; },
+      sharpen: async w => {
+        const d = drawnFrom; if (!d) return null;
+        const doc = sheetDoc || (sheetDoc = await openBytes(d.bytes));
+        if (d !== drawnFrom) return null;
+        return (await drawPage(doc, pgi + 1, w)).canvas;
+      } });
+    const closeDoc = () => { const d = sheetDoc; sheetDoc = null; if (d) d.loadingTask.destroy(); };
     // Big blue ‹ › on the preview's edges, the same as every other PDF screen (v1.61.0, Muz)
     const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', hidden: true, onclick: () => showPg(pgi - 1) }, '‹');
     const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', hidden: true, onclick: () => showPg(pgi + 1) }, '›');
-    function showPg(i) {
+    function showPg(i, redrawn = false) {
+      const was = pgi;
       pgi = Math.max(0, Math.min(pgs.length - 1, i));
-      pgs.forEach((c, k) => { c.hidden = k !== pgi; });
+      if (pgs[pgi]) zoom.show(pgs[pgi], redrawn && was === pgi);   // typing keeps the zoom, another page does not
       pgNav.hidden = pgs.length < 2;
       pgLbl.textContent = `Page ${pgi + 1} of ${pgs.length}`;
       pgPrev.disabled = pgi <= 0; pgNext.disabled = pgi >= pgs.length - 1;
@@ -204,7 +195,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const SPLIT_KEY = 'mpt.pcSplit';
     let frac = Math.min(.75, Math.max(.25, +localStorage.getItem(SPLIT_KEY) || .5));
     const splitter = h('div', { class: 'pc-splitter', role: 'separator', 'aria-label': 'Drag to change the widths' }, h('span'));
-    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, taWrap, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, tapHint, pgNav, prev), bigPrev, bigNext));
+    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, taWrap, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, h('div', { class: 'pc-prev-top' }, prevHead, zoomBtns), tapHint, pgNav, prev), bigPrev, bigNext));
     const setFrac = f => { frac = Math.min(.75, Math.max(.25, f)); splitEl.style.setProperty('--pcl', frac + 'fr'); splitEl.style.setProperty('--pcr', (1 - frac) + 'fr'); };
     setFrac(frac);
     splitter.addEventListener('pointerdown', e => {
@@ -231,7 +222,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     function later(ms = 450) { clearTimeout(timer); timer = setTimeout(update, ms); }
     async function update() {
       const raw = ta.value;
-      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; pgNav.hidden = true; tapHint.hidden = true; bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
+      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; drawnFrom = null; closeDoc(); pgNav.hidden = true; tapHint.hidden = zoomBtns.hidden = true; bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
       const info = toChordPro(raw, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) });
       if (!nameTyped && info.name) name.value = info.name;
       if (!artistTyped && info.artist) artist.value = info.artist;
@@ -263,14 +254,13 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         step = 'drawing the pages';
         let w = Math.max(260, Math.min(prev.clientWidth - 24, 620));
         // side by side on iPad: the whole page fits the height (no scrolling to see the bottom)
-        if (getComputedStyle(splitEl).display === 'grid') { const ph = prev.parentNode.clientHeight - prevHead.offsetHeight - 68 - 24; if (ph > 300) w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
+        if (getComputedStyle(splitEl).display === 'grid') { const ph = prev.parentNode.clientHeight - Math.max(prevHead.offsetHeight, 40) - 76 - 24; if (ph > 300) w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
-        prev.replaceChildren(...pages);
-        // tap the sheet: the cursor goes to that spot in the words (v1.61.5, Muz)
-        pages.forEach((c, i) => { c.style.cursor = 'text'; c.addEventListener('click', e => tapSheet(out.map, i, e, c)); });
-        tapHint.hidden = false;
-        pgs = pages; showPg(pgi);   // stays on the page you were looking at
+        prev.replaceChildren(zoom.el);
+        closeDoc(); drawnFrom = { map: out.map, from: info.from, raw, bytes: out.bytes };
+        tapHint.hidden = zoomBtns.hidden = false;
+        pgs = pages; showPg(pgi, true);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
         if (conv && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison
       } catch (e) {
@@ -335,6 +325,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         close(); toast(`Added “${nm}”`); onDone && onDone(s);
       } catch (e) { addBtn.disabled = false; toast('Could not save: ' + e.message); }
     }
+    shut = () => { job++; clearTimeout(timer); zoom.reset(); closeDoc(); };
     setTimeout(update, 0);   // after the window is on screen, so the preview knows its width
-  }, { onClose });
+  }, { onClose: () => { shut(); onClose && onClose(); } });
 }
