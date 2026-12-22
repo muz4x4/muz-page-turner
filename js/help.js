@@ -164,7 +164,7 @@ export const HELP = [
   ] },
   { title: 'Edit Song', items: [
     'Library › Edit Song (or Edit Song in Play) opens the song full screen. Done is at the top right (the end of the tool row in portrait, top right of the panel in landscape). “Use original” (on a standard sheet) asks first: Just compare, or use the original PDF from now on. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.',
-    'One finger moves the page, two fingers zoom, the Apple Pencil draws. “Finger draw” lets a finger draw too.',
+    'One finger moves the page, two fingers zoom (the dark “🤏 Pinch to zoom in” label at the bottom is the reminder; it goes while zoomed in), the Apple Pencil draws. “Finger draw” lets a finger draw too.',
     'Big blue ‹ and › buttons on the left and right edges of the page go to the previous and next page (each shows only when there is a page that way). The small Page buttons in the tools still work.',
     'Draw, Text (tap the page to add a box; tap to select, drag to move, tap again to type, 🗑 deletes), Erase and Undo. Everything saves by itself.',
     'Banner: your stage note in its own strip above the music, any colour and size, first page or every page.',

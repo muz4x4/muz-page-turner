@@ -236,6 +236,9 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .panel-body { display: flex; flex-direction: column; gap: 10px; }
 .ed-hint-pop { position: absolute; z-index: 4; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 10px; pointer-events: none; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
 .ed-hint-pop[hidden] { display: none; }
+.ed-zcue { position: absolute; z-index: 3; left: 50%; bottom: 14px; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 80%; text-align: center;
+  background: rgba(20,22,26,.82); color: var(--amber); font-weight: 700; font-size: 14px; padding: 7px 14px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.ed-zcue[hidden] { display: none; }
 @media (orientation: landscape) {
   .ed { flex-direction: row; }
   .ed-rail { order: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--line); width: clamp(260px, 25vw, 360px); padding: 8px 10px; gap: 8px; overflow-y: auto; overflow-x: hidden; }

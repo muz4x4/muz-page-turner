@@ -110,12 +110,19 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
   const scale = () => ed(page).locator('.page-wrap').evaluate(w => +(/scale\(([\d.]+)\)/.exec(w.style.transform) || [0, 1])[1]);
   await ed(page).getByRole('button', { name: 'Fit width or whole page' }).click();   // whole page is the start (v1.68.5): go to full width first
   expect(await scale()).toBe(1);
+  await expect(ed(page).locator('.ed-zcue')).toBeVisible();
+  await ed(page).locator('.ed-stage').evaluate(s => {
+    const r = s.getBoundingClientRect();
+    s.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, ctrlKey: true, clientX: r.left + 100, clientY: r.top + 100, bubbles: true, cancelable: true }));
+  });
+  await expect(ed(page).locator('.ed-zcue')).toBeHidden();   // zoomed in: the label goes
   await ed(page).locator('.ed-stage').evaluate(s => {
     const r = s.getBoundingClientRect();
     for (let i = 0; i < 6; i++) s.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, ctrlKey: true, clientX: r.left + 100, clientY: r.top + 100, bubbles: true, cancelable: true }));
   });
   const whole = () => ed(page).locator('.ed-stage').evaluate(s =>
     s.querySelector('.page-wrap').getBoundingClientRect().height <= s.getBoundingClientRect().height + 1);
+  await expect(ed(page).locator('.ed-zcue')).toBeVisible();   // the page says it zooms (v1.68.6)
   expect(await scale()).toBeLessThan(1);
   expect(await whole()).toBe(true);
   await press(page, 'ArrowRight');
