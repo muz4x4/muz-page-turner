@@ -85,3 +85,11 @@ test('adding a song that is already in the set asks first', async ({ page }) => 
   await page.locator('.lib-row', { hasText: 'Example Video' }).getByRole('button', { name: 'Add to' }).click();   // a new song: no question
   await expect.poll(() => inSet(page)).toHaveLength(before.length + 2);
 });
+
+test('a gig with no sets has a “+ New set” button', async ({ page }) => {
+  await open(page, d => { d.setlists = d.setlists.filter(x => x.kind === 'gig'); });
+  await sets(page);
+  await page.locator('.empty').getByRole('button', { name: '+ New set' }).click();
+  await expect(page.locator('.sl-name')).toHaveValue('Set 1');
+  await expect(page.locator('.lib-row')).toHaveCount(3);
+});

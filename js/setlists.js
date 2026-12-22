@@ -28,10 +28,13 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const tabs = setTilesRow({ sets: state.setlists, currentId, title: 'All sets in this gig', onNew: newSet,
     onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender(); } });
 
+  const importSet = () => importDialog(async () => { await loadAll(); rerender(); });
   const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
 
   if (!sl) {
-    view.append(h('div', { class: 'empty' }, h('h2', null, 'No setlists yet'), h('p', null, 'This gig has no sets yet. Tap “+ New setlist”, then drag songs in from the library.')));
+    view.append(h('div', { class: 'empty' }, h('h2', null, 'No sets yet'), h('p', { class: 'simple-only' }, 'Tap Full at the top to make one.'),
+      h('p', { class: 'full-only' }, 'Make a set, then add songs to it.'),
+      h('div', { class: 'full-only empty-btns' }, h('button', { class: 'btn primary', onclick: newSet }, '+ New set'), h('button', { class: 'btn', onclick: importSet }, 'Import a set or gig…'))));
     container.replaceChildren(view);
     return;
   }
@@ -100,7 +103,6 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const nVid = sl.songIds.map(songById).filter(x => x && x.youtube).length;
   const playBtn = h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist');
   // Everything for the whole set sits under one ⋯ (v1.70.0)
-  const importSet = () => importDialog(async () => { await loadAll(); rerender(); });
   const delSet = async () => {
     if (!await confirmBox('Delete this set?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete set', true)) return;
     await deleteSetlist(sl.id); currentId = null; rerender();

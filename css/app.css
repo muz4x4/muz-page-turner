@@ -1377,3 +1377,5 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .lib-head { flex-wrap: nowrap; }
 .lib-head .sub { min-width: 0; }
 @media (max-width: 700px) { .lib-head .sub { display: none; } .lib-head h1 { white-space: nowrap; } }
+body.simple .full-only { display: none !important; }
+.empty-btns { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
