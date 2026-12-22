@@ -28,11 +28,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
   const tabs = setTilesRow({ sets: state.setlists, currentId, title: 'All sets in this gig', onNew: newSet,
     onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender(); } });
 
-  // Send sets or gigs to a friend, and import what a friend sent (v1.43.0)
-  const sendRow = h('div', { class: 'snd-row' },
-    h('button', { class: 'btn outline snd-send', onclick: () => sendDialog(state.setlists.find(s => s.id === currentId)) }, '📤 Send to a friend…'),
-    h('button', { class: 'btn outline', onclick: () => importDialog(async () => { await loadAll(); rerender(); }) }, '📥 Import set or gig…'));
-  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), sendRow, tabs);
+  const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Setlists'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);
 
   if (!sl) {
     view.append(h('div', { class: 'empty' }, h('h2', null, 'No setlists yet'), h('p', null, 'This gig has no sets yet. Tap “+ New setlist”, then drag songs in from the library.')));
@@ -99,21 +95,31 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
 
   const nVid = sl.songIds.map(songById).filter(x => x && x.youtube).length;
   const playBtn = h('button', { class: 'btn primary', disabled: !sl.songIds.length || (ytMode && !nVid), onclick: () => onPlay(sl) }, icon('play'), ytMode ? 'Play YouTube' : 'Play setlist');
+  // Everything for the whole set sits under one ⋯ (v1.70.0)
+  const importSet = () => importDialog(async () => { await loadAll(); rerender(); });
+  const delSet = async () => {
+    if (!await confirmBox('Delete this set?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete set', true)) return;
+    await deleteSetlist(sl.id); currentId = null; rerender();
+  };
+  const moreBtn = h('button', { class: 'btn icon sl-more', 'aria-label': 'More for this set', onclick: () => modal((box, close) => {
+    const item = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: () => { close(); fn(); } }, label);
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, sl.name), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('div', { class: 'menu-list' },
+        item('Send to a friend…', () => sendDialog(sl)),
+        item('Import a set or gig…', importSet),
+        item('Copy to another gig…', () => sendTo(false)),
+        item('Move to another gig…', () => sendTo(true)),
+        item('Merge into another set…', () => mergeInto()),
+        item('Delete set', delSet, 'danger')));
+  }) }, icon('more'));
   const left = h('div', { class: 'sl-col' },
-    h('div', { class: 'sl-namerow' }, selBtn, h('label', { class: 'sl-name-wrap', title: 'Set name: tap to rename' }, h('span', { class: 'sl-name-lbl' }, 'Set name'), nameInput), nameSave, nameCancel, playBtn),
+    h('div', { class: 'sl-namerow' }, selBtn, h('label', { class: 'sl-name-wrap', title: 'Set name: tap to rename' }, h('span', { class: 'sl-name-lbl' }, 'Set name'), nameInput), nameSave, nameCancel, playBtn, moreBtn),
     hasPlayChoice() ? h('div', { class: 'pm-row' }, playModeSwitch(rerender),
       ytMode ? h('span', { class: 'pm-note' }, `${nVid} of ${sl.songIds.length} have a video`) : null) : null,
     h('div', { class: 'sl-hintrow' }, h('p', { class: 'hint' }, selecting ? 'Tick songs, then ⇄ Move / Copy… to send them to another set, 👤 Set artist… to give them one artist, or ⇄ Swap song/artist to swap the two. Tap Done to finish.' : `${sl.songIds.length} songs · tap a song to play from there · drag the dots to reorder`)),
     selBar, setList,
     h('div', { class: 'sl-actions' },
-      h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube'),
-      h('button', { class: 'btn small', onclick: () => sendTo(false) }, 'Copy to gig…'),
-      h('button', { class: 'btn small', onclick: () => sendTo(true) }, 'Move to gig…'),
-      h('button', { class: 'btn small', onclick: () => mergeInto() }, 'Merge into…'),
-    h('button', { class: 'btn danger small', onclick: async () => {
-      if (!await confirmBox('Delete this setlist?', `“${sl.name}” will be removed. The songs stay in your library.`, 'Delete setlist', true)) return;
-      await deleteSetlist(sl.id); currentId = null; rerender();
-    } }, 'Delete setlist')));
+      h('button', { class: 'btn small outline sl-ytadd', onclick: () => addFromYouTube(rerender, sl) }, '+ Add YouTube')));
 
   // Move or copy songs (indexes into from.songIds) to another set in this gig, added to the end. Undo straight after.
   function sendSongs(from, idxs) {

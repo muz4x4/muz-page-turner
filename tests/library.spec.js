@@ -34,3 +34,26 @@ test('Library: one add button with every way in, three filters, and rename under
   await page.locator('.modal').getByRole('button', { name: 'Song name and artist' }).click();
   await expect(page.locator('.modal input').first()).toHaveValue('Example Video');
 });
+
+const sets = page => page.locator('.tabbar [data-view=setlists]').click();
+const inSet = page => page.locator('.sl-row:not(.sl-pick) .nm-play').allInnerTexts();
+const more = async (page, item) => { await page.getByRole('button', { name: 'More for this set' }).click(); await page.locator('.modal').getByRole('button', { name: item }).click(); };
+
+test('Sets: send, import, copy, move, merge and delete are under one ⋯', async ({ page }) => {
+  await open(page);
+  await sets(page);
+  await page.getByRole('button', { name: 'More for this set' }).click();
+  await expect(page.locator('.menu-list .btn')).toHaveText(['Send to a friend…', 'Import a set or gig…', 'Copy to another gig…', 'Move to another gig…', 'Merge into another set…', 'Delete set']);
+  await page.locator('.modal').getByRole('button', { name: 'Close' }).click();
+  await more(page, 'Copy to another gig…');
+  await expect(page.locator('.modal h2')).toContainText('Copy “Example Set” to');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  await more(page, 'Delete set');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  expect(await inSet(page)).toHaveLength(2);
+  await more(page, 'Delete set');
+  await page.locator('.modal').getByRole('button', { name: 'Delete set' }).click();
+  await expect(page.locator('.sl-row')).toHaveCount(0);
+  await page.locator('.tabbar [data-view=library]').click();
+  expect(await songs(page)).toHaveLength(3);   // the songs stay
+});
