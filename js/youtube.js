@@ -265,7 +265,7 @@ export function detachSheet() {
   sheet = null;
   if (!cur) return;
   cur.parked = false;
-  if (cur.blank) cur.win.close(); else cur.showNav();
+  cur.win.close();   // leaving the set closes the video too (Muz, v1.66.1); it is paused and its place kept
 }
 // The sheet moved to another song: load its video, playing only if the last one was.
 // inPage: this song is shown as a big video by Play itself, so the floating one steps aside until the next sheet.

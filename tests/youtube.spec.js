@@ -179,3 +179,13 @@ test('editing a song in Play leaves the floating video playing, and the set cann
   await nextSong(page);
   await expect(title(page)).toContainText('Tune B');
 });
+
+for (const mini of [true, false]) test(`leaving the set closes the video (${mini ? 'Mini' : 'big window'}) and keeps its place`, async ({ page }) => {
+  await start(page, ['a', 'b'], { mini });
+  await page.evaluate(() => { window.players[0].t = 60; });
+  await page.locator('.play-exit').click();
+  await expect(page.locator('.play')).toHaveCount(0);
+  await expect(page.locator('.yt-win')).toBeHidden();
+  expect(await playing(page)).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mpt.ytPos')).aaaaaaaaaaa)).toBe(60);
+});

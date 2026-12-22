@@ -185,10 +185,11 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 7. “▭ Mini” shrinks the video to a small window above Back / Next with just « 5s, Play, time and 10s » — listen while you read the music. “⤢ Big” brings all the buttons back. The video must stay on screen: YouTube doesn’t allow sound only.
 8. Playing a set with the video window open: turn to the next (or previous) song and its video loads by itself. If the last video was playing, the new one plays; if it was paused, it waits. Turning early cuts the current video off. A song with no video shows “No video for this song”, and the video picks up again at the next song that has one. Each song keeps its own start flag and speed.
 9. In Mini with Auto-next on, a video that finishes turns the sheet to the next song too. To stop that, tap “⤢ Big” and turn Auto off. The big window never turns the sheet when a video ends.
-10. “⚙ Arrange” changes the button layout: drag the blue borders between panels (they snap and line up), ✕ hides a panel, Grow/Spread, drag a button onto another to swap. Save layout, Cancel or Reset layout. Drag the bar above the buttons to make the button area bigger or smaller.
-11. Opened from a set (or the Library) the window goes through that list: ⏮ Previous / Next ⏭; with Auto-next on, the next video starts when one ends.
-12. Change or remove the link: “Link” at the top of the video window, or Library › ⋯.
-13. Needs internet. YouTube Premium (no ads): sign in at youtube.com in Safari and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking, then fully close and reopen the app. Leave it off.
+10. Exit from Play closes the video window too. Resume remembers where you were.
+11. “⚙ Arrange” changes the button layout: drag the blue borders between panels (they snap and line up), ✕ hides a panel, Grow/Spread, drag a button onto another to swap. Save layout, Cancel or Reset layout. Drag the bar above the buttons to make the button area bigger or smaller.
+12. Opened from a set (or the Library) the window goes through that list: ⏮ Previous / Next ⏭; with Auto-next on, the next video starts when one ends.
+13. Change or remove the link: “Link” at the top of the video window, or Library › ⋯.
+14. Needs internet. YouTube Premium (no ads): sign in at youtube.com in Safari and turn off Settings › Apps › Safari › Prevent Cross-Site Tracking, then fully close and reopen the app. Leave it off.
 
 ## Practice songs from YouTube
 
