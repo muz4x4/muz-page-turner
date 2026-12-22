@@ -205,6 +205,7 @@ initUiMode(simple => {
 function go(v) {
   if (isSimple() && v === 'import') v = 'library';
   if (editor) { editor.cleanup(); editor = null; }
+  if (v !== 'import') pintsFor = null;
   setPedalHandler(null);
   view = v;
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'import' ? 'library' : v)));   // The Pints search belongs to the Library
@@ -407,7 +408,8 @@ function videoSongEditor(s, inPlay = null) {
       ta, sw(),
       h('div', { class: 'menu-list' },
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, refresh); } }, 'Change the YouTube link'),
-        h('button', { class: 'btn', onclick: async () => { close(); if (await replacePdf(s)) refresh(); } }, icon('doc'), 'Attach a PDF (makes it a normal song)')));
+        h('button', { class: 'btn', onclick: async () => { close(); if (await replacePdf(s)) refresh(); } }, icon('doc'), 'Attach a PDF (makes it a normal song)'),
+        inPlay ? null : h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in The Pints')));
   }, { onClose: refresh });
 }
 
@@ -437,6 +439,7 @@ function songMenu(s, rename) {
         isStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, false); } }, icon('doc'), 'Switch back to the original sheet') : null,
         canUseStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, true); } }, icon('doc'), 'Use the standard sheet') : null,
         isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
+        isVideoSong(s) ? h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in The Pints') : null,
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF…'),
         h('button', { class: 'btn danger', onclick: async () => {
           close();
@@ -501,20 +504,23 @@ async function replacePdf(s) {
   const [file] = await pickFiles('application/pdf,.pdf', false);
   if (!file) return;
   try {
-    const buf = await file.arrayBuffer();
-    const { inspectPdf } = await import('./pdfrender.js');
-    const info = await inspectPdf(buf);
     const was = isVideoSong(s);
-    const next = { ...s, pageCount: info.pageCount, pageSizes: info.pageSizes, key: s.key ? { ...s.key, to: null } : s.key, updatedAt: Date.now() };
-    const gone = ['chordMap', 'std', 'chordpro'];   // a new PDF: any standard sheet and kept original go
-    for (const k of gone) delete next[k];
-    await db.batch([['pdfs', { id: s.id, data: buf }], ['pdfs', null, ORIG(s.id)], ['songs', next]]);
-    forgetDoc(s.id);
-    for (const k of gone) delete s[k];
-    Object.assign(s, next);
+    await putPdf(s, await file.arrayBuffer());
     render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
     return true;
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
+}
+// Give a song this PDF; name, artist, banner, YouTube link and sets stay.
+async function putPdf(s, buf, more = {}) {
+  const { inspectPdf } = await import('./pdfrender.js');
+  const info = await inspectPdf(buf);
+  const next = { ...s, ...more, pageCount: info.pageCount, pageSizes: info.pageSizes, key: s.key ? { ...s.key, to: null } : s.key, updatedAt: Date.now() };
+  const gone = ['chordMap', 'std', 'chordpro'];   // a new PDF: any standard sheet and kept original go
+  for (const k of gone) delete next[k];
+  await db.batch([['pdfs', { id: s.id, data: buf }], ['pdfs', null, ORIG(s.id)], ['songs', next]]);
+  forgetDoc(s.id);
+  for (const k of gone) delete s[k];
+  Object.assign(s, next);
 }
 
 async function importFromFiles() {
@@ -632,10 +638,15 @@ function chooseRunSheet() {
 // ---------------- Import (YouTube, The Pints, then Files: Muz's order of use) ----------------
 let pintsResults = null;
 let pintsTerm = '';
+let pintsFor = null;   // the video song a sheet is being looked for, if any (v1.70.0)
+// The video-only song a Pints file belongs to: the one asked for, or one with the same name.
+const plainName = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const videoFor = base => (pintsFor && isVideoSong(pintsFor) && state.songs.includes(pintsFor) ? pintsFor : state.songs.find(s => isVideoSong(s) && plainName(s.name) === plainName(base)));
+function findSheetFor(s) { pintsFor = s; pintsTerm = s.name; pintsResults = null; go('import'); }
 const convertStatus = new Map(); // driveId -> text
 
 function renderImport() {
-  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Add from The Pints'), h('button', { class: 'btn', onclick: () => go('library') }, '‹ Library')));
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, pintsFor ? `Find a sheet for “${pintsFor.name}”` : 'Add from The Pints'), h('button', { class: 'btn', onclick: () => go('library') }, '‹ Library')));
   const pints = h('div', { class: 'card' });
   v.append(pints);
   const head = h('div', { class: 'view-head' }, h('h2', null, `From ${drive.getPintsName()} (Google Drive)`),
@@ -670,10 +681,12 @@ function renderImport() {
       results.replaceChildren();
       for (const f of pintsResults || []) {
         const base = f.name.replace(/\.(docx?|pdf)$/i, '').toLowerCase();
-        const inLib = state.songs.some(s => (s.source && s.source.driveId === f.id) || s.name.toLowerCase() === base);
+        const inLib = state.songs.some(s => !isVideoSong(s) && ((s.source && s.source.driveId === f.id) || s.name.toLowerCase() === base));
+        const vid = videoFor(base);
         const st = convertStatus.get(f.id);
         let right;
         if (st && st !== 'done') right = h('span', { class: st.startsWith('Error') ? 'status-err' : 'status-busy' }, st);
+        else if (vid && st !== 'done' && (pintsFor === vid || !inLib)) right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults, vid) }, 'Add this sheet to your video song');
         else if (inLib || st === 'done') right = h('span', { class: 'status-ok' }, 'In library');
         else right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults) }, 'Convert and add');
         results.append(h('div', { class: 'row' }, icon('doc'), h('span', { style: { flex: 1, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, f.name),
@@ -687,15 +700,18 @@ function renderImport() {
   main.replaceChildren(v);
 }
 
-async function convertOne(f, refresh) {
+// onto: a video-only song that gets the sheet, instead of a new song. The Pints file is only read either way.
+async function convertOne(f, refresh, onto = null) {
   const set = s => { convertStatus.set(f.id, s); if (view === 'import') refresh(); };
   try {
     const pdf = await drive.convertToPdf(f, step => set(step));
     set('Saving to this device…');
-    await addSongFromPdf(f.name, pdf, { type: 'drive', driveId: f.id, name: f.name });
+    const source = { type: 'drive', driveId: f.id, name: f.name };
+    if (onto) { await putPdf(onto, pdf, { source }); if (pintsFor === onto) pintsFor = null; }
+    else await addSongFromPdf(f.name, pdf, source);
     set('done');
     findKeys();
-    toast(`Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
+    toast(onto ? `“${onto.name}” now has its sheet. The video stays with it.` : `Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
     askPersist();
   } catch (e) {
     if (e instanceof drive.NeedSignIn) { convertStatus.delete(f.id); toast(e.message, { label: 'Connect', fn: () => drive.signIn('import') }); refresh(); return; }
