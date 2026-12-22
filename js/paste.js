@@ -1,7 +1,7 @@
 // "Paste chords" window: paste a song from a chord website (or open a ChordPro file), see the
 // standard sheet, then add it to the Library as a normal song (a PDF made by the app).
 import { h, toast, modal, pickFiles, clearable } from './ui.js';
-import { addSongFromPdf, saveSong } from './store.js';
+import { addSongFromPdf } from './store.js';
 import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
 import { applyStandard, isStandard, ORIG } from './standard.js';
 import { db } from './db.js';
@@ -226,7 +226,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     async function update() {
       const raw = ta.value;
       if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; drawnFrom = null; closeDoc(); pgNav.hidden = true; tapHint.hidden = zoomBtns.hidden = true; bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'PREVIEW'; return; }
-      const info = toChordPro(raw, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) });
+      const info = readBox();
       if (!nameTyped && info.name) name.value = info.name;
       if (!artistTyped && info.artist) artist.value = info.artist;
       const k = keyFor(info);
@@ -270,8 +270,12 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         if (my === job) { prevHead.textContent = 'PREVIEW'; prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the sheet: ' + e.message + ' ', h('button', { class: 'btn small', onclick: () => { resetPreviewWorker(); update(); } }, 'Try again'))); }
       } finally { clearTimeout(stall); }
     }
+    // The words box as a song. The preview, Check and Save all read it here, so what is saved is what was checked (v1.69.0).
+    function readBox() {
+      return toChordPro(ta.value, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) });
+    }
     function sheetOut(info = null, k = null) {
-      if (!info) { info = toChordPro(ta.value, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '', fromPdf: !!conv || !!(song && song.chordpro.fromPdf) }); k = keyFor(info); }
+      if (!info) { info = readBox(); k = keyFor(info); }
       const x = song || cs;
       const keyInfo = k ? { orig: k.key, to: x && x.key && x.key.orig && x.key.to != null ? x.key.to : null } : null;
       return makeSheetPdf(info.text, opts, keyInfo, { name: name.value.trim() || 'Untitled', artist: artist.value.trim(), date: song ? song.chordpro.date : conv ? 'standard sheet ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : today() });
@@ -294,23 +298,20 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       if (!cur) return;
       // Read the box and options again: a tap on an option just before Add must count.
       clearTimeout(timer);
-      { const info = toChordPro(ta.value, { name: nameTyped ? name.value.trim() : '', artist: artistTyped ? artist.value.trim() : '' });
+      { const info = readBox();
         cur = { info, k: keyFor(info), n: songChords(info.text).length, opts: { ...opts } }; }
       const nm = name.value.trim() || cur.info.name || 'Untitled';
       addBtn.disabled = true;
       try {
         if (conv) {
-          await applyStandard(cs, { text: cur.info.text, opts: cur.opts });
+          await applyStandard(cs, { text: cur.info.text, opts: cur.opts }, null, cur.k ? { orig: cur.k.key, detected: cur.k.key, to: null, set: cur.k.set } : null);
           close(); toast('Standard sheet made. Your original is kept: Library › ⋯ to switch back.'); onDone && onDone(cs);
           return;
         }
         if (song) {
-          song.name = nm; song.artist = artist.value.trim() || undefined;
-          song.chordpro = { ...song.chordpro, text: cur.info.text, opts: cur.opts };
-          if (!(song.key && song.key.set)) song.key = cur.k ? { orig: cur.k.key, detected: cur.k.key, to: song.key ? song.key.to : null, set: cur.k.set } : null;
-          song.chordMap = { v: 0, pages: [], count: cur.n };
-          await rebuildSheet(song);
-          await saveSong(song);
+          const changes = { name: nm, artist: artist.value.trim() || undefined, chordpro: { ...song.chordpro, text: cur.info.text, opts: cur.opts }, chordMap: { v: 0, pages: [], count: cur.n } };
+          if (!(song.key && song.key.set)) changes.key = cur.k ? { orig: cur.k.key, detected: cur.k.key, to: song.key ? song.key.to : null, set: cur.k.set } : null;
+          await rebuildSheet(song, changes);
           close(); toast('Sheet updated'); onDone && onDone(song);
           return;
         }
@@ -318,13 +319,10 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         const keyInfo = cur.k ? { orig: cur.k.key, to: null } : null;
         const out = await makeSheetPdf(cur.info.text, cur.opts, keyInfo, { name: nm, artist: artist.value.trim(), date });
         const bytes = out.bytes;
-        const s = await addSongFromPdf(nm, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), { type: 'paste' });
-        s.name = nm;
-        if (artist.value.trim()) s.artist = artist.value.trim();
-        s.chordpro = { v: 1, text: cur.info.text, opts: cur.opts, date };
-        if (cur.k) s.key = { orig: cur.k.key, detected: cur.k.key, to: null, set: cur.k.set };
-        s.chordMap = { v: 0, pages: [], count: cur.n };
-        await saveSong(s);
+        const extra = { name: nm, chordpro: { v: 1, text: cur.info.text, opts: cur.opts, date }, chordMap: { v: 0, pages: [], count: cur.n } };
+        if (artist.value.trim()) extra.artist = artist.value.trim();
+        if (cur.k) extra.key = { orig: cur.k.key, detected: cur.k.key, to: null, set: cur.k.set };
+        const s = await addSongFromPdf(nm, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), { type: 'paste' }, extra);
         close(); toast(`Added “${nm}”`); onDone && onDone(s);
       } catch (e) { addBtn.disabled = false; toast('Could not save: ' + e.message); }
     }

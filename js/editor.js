@@ -8,7 +8,7 @@ import { renderPage, pageSize } from './pdfrender.js';
 import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
-import { uid } from './db.js';
+import { uid, whyNotSaved } from './db.js';
 import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift, keyName } from './transpose.js';
 import { rebuildSheet } from './chordpro.js';
 
@@ -55,8 +55,20 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // Only save when something really changed (v1.54.0): opening a song and leaving it must not
   // count as a change for the backup light or the backup's PDFs with notes (Muz).
   const look = () => JSON.stringify(song, (k, v) => (k === 'updatedAt' ? undefined : v));
-  let savedLook = look();
-  const saveIfChanged = () => { const l = look(); if (l === savedLook) return Promise.resolve(); savedLook = l; return saveSong(song); };
+  let savedLook = look(), lastSaved = savedLook, sheetStale = false;
+  // Resolves to true when everything is saved. A failed save shows “Not saved” until one works (v1.69.0).
+  async function saveIfChanged() {
+    const l = look();
+    if (l === savedLook && !sheetStale) { showUnsaved(null); return true; }
+    try {
+      if (sheetStale) {   // a key change on a standard sheet: the sheet is drawn again and saved with the song
+        await rebuildSheet(song); sheetStale = false;
+        lastSaved = look(); savedLook = ''; save();   // anything done while it was being drawn is saved next
+      } else { await saveSong(song); savedLook = lastSaved = l; }
+      showUnsaved(null);
+      return true;
+    } catch (e) { console.warn('save', e); showUnsaved(e); return false; }
+  }
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); };
   const flush = () => { clearTimeout(saveTimer); return saveIfChanged(); };
   const snapshot = () => { undo.push({ pi, a: JSON.stringify(pageAnn(song, pi)) }); if (undo.length > 100) undo.shift(); refreshRail(); };
@@ -81,7 +93,31 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
   // a cue on the page that it zooms, gone while zoomed in (v1.68.6, Muz)
   const zoomCue = h('div', { class: 'ed-zcue' }, '🤏 Pinch to zoom in · one finger moves the page');
-  stage.append(wrap, bigPrev, bigNext, panelEl, hintEl, showTab, zoomCue);
+  const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
+  function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
+  let lastError = null;
+  // Before closing: everything must be saved, or the person says to drop it. false = stay in the editor.
+  async function okToLeave() {
+    endEdit();
+    if (await flush()) return true;
+    return new Promise(res => modal((box, close) => {
+      const answer = v => { res(v); close(); };
+      box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Not saved')),
+        h('p', null, `${whyNotSaved(lastError)} Your last changes to “${song.name}” are still here, but they are not saved on this device yet.`),
+        h('p', { class: 'hint' }, 'If storage is full, delete something you don’t need on this device (photos, videos or other apps), then come back here and tap Try again.'),
+        h('div', { class: 'ask-orig-btns' },
+          h('button', { class: 'btn danger', onclick: () => { drop(); answer(true); } }, 'Leave without saving'),
+          h('button', { class: 'btn', onclick: () => answer(false) }, 'Keep editing'),
+          h('button', { class: 'btn primary', onclick: async () => { if (await flush()) answer(true); } }, 'Try again')));
+    }, { onClose: () => res(false) }));
+  }
+  function drop() {   // put the song back to how it was last saved
+    clearTimeout(saveTimer);
+    for (const k of Object.keys(song)) delete song[k];
+    Object.assign(song, JSON.parse(lastSaved), { updatedAt: Date.now() });
+    savedLook = lastSaved = look(); sheetStale = false;
+  }
+  stage.append(wrap, bigPrev, bigNext, panelEl, hintEl, showTab, zoomCue, unsavedEl);
 
   const railBtn = (name, label, onclick, extra = {}) => h('button', { class: 'rail-btn', 'aria-label': extra.aria || label, onclick, ...extra }, svg(name), h('span', null, label));
   const doneBtn = h('button', { class: 'rail-btn done', onclick: done, 'aria-label': 'Done' }, svg('done'), h('span', null, 'Done'));
@@ -98,7 +134,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // Standard sheet has its own button, separate from Key (Muz, v1.51.3): Make / Edit / Use standard.
   const stdWhat = !onSheet || noBanner || song.kind === 'runsheet' ? null
     : (song.std && song.std.on) || song.chordpro ? 'edit' : song.std && song.std.cp ? 'standard' : 'make';
-  const stdBtn = stdWhat ? railBtn('std', { edit: 'Edit standard', standard: 'Use standard', make: 'Make standard' }[stdWhat], () => { endEdit(); flush().then(() => { cleanup(); onSheet(stdWhat); }); }) : null;
+  const stdBtn = stdWhat ? railBtn('std', { edit: 'Edit standard', standard: 'Use standard', make: 'Make standard' }[stdWhat], () => goSheet(stdWhat)) : null;
   // Back to the original PDF right here (v1.59.0, Muz): the standard sheet is kept, "Use standard" switches again.
   // v1.68.2 (Muz): ask first, because "Use original" looked like a quick peek but kept the song on the original.
   const askOriginal = go => modal((box, close) => {
@@ -111,7 +147,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
         h('button', { class: 'btn ask-orig-use', onclick: () => pick('original') }, 'Use original from now on'),
         h('button', { class: 'btn primary ask-orig-cmp', onclick: () => pick('compare') }, 'Just compare')));
   });
-  const goSheet = what => { endEdit(); flush().then(() => { cleanup(); onSheet(what); }); };
+  async function goSheet(what) { if (await okToLeave()) { cleanup(); onSheet(what); } }
   const origBtn = stdWhat === 'edit' && song.std && song.std.on ? railBtn('std', 'Use original', () => askOriginal(goSheet), { aria: 'Use the original sheet' }) : null;
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
@@ -285,7 +321,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // Standard sheet (v1.45.0): make one from this PDF, or switch between it and the original.
   function sheetRow() {
     if (!onSheet || song.kind === 'runsheet') return '';
-    const go = what => { endEdit(); flush().then(() => { cleanup(); onSheet(what); }); };
+    const go = goSheet;
     if (song.std && song.std.on) return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'This is the standard sheet. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => askOriginal(go) }, 'Switch back to the original sheet'));
     if (song.std && song.std.cp) return h('div', { class: 'ed-std' }, h('button', { class: 'btn', onclick: () => go('standard') }, 'Use the standard sheet'));
     if (song.chordpro) return '';
@@ -293,7 +329,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   async function keyChanged() {
     // Pasted songs: draw the sheet again in the new key (chords rewritten, nothing painted over).
-    if (song.chordpro) { try { await rebuildSheet(song); } catch (e) { console.warn('rebuild', e); } }
+    if (song.chordpro) sheetStale = true;
     await flush(); hiRes(); refreshRail(); refreshSec('key');
   }
 
@@ -377,7 +413,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const onPage = p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ed-panel, .rail-tab, .ed-hint-pop, .ed-bigpg')) return;   // no drawing starts on the page buttons
+    if (e.target.closest('.ed-panel, .rail-tab, .ed-hint-pop, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
     if (e.target.closest('.tbox .del')) return;
     const tbEl = e.target.closest('.tbox');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it
@@ -611,8 +647,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
 
   async function done() {
-    endEdit();
-    await flush();
+    if (!await okToLeave()) return;
     cleanup();
     onDone();
   }

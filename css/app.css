@@ -236,6 +236,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .panel-body { display: flex; flex-direction: column; gap: 10px; }
 .ed-hint-pop { position: absolute; z-index: 4; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 10px; pointer-events: none; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
 .ed-hint-pop[hidden] { display: none; }
+.ed-unsaved { position: absolute; z-index: 7; left: 50%; top: 10px; transform: translateX(-50%); min-height: 52px; padding: 0 20px; border: 2px solid #fff; border-radius: 26px; background: #c62f2f; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .ed-zcue { position: absolute; z-index: 3; left: 50%; bottom: 14px; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 80%; text-align: center;
   background: rgba(20,22,26,.82); color: var(--amber); font-weight: 700; font-size: 14px; padding: 7px 14px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .ed-zcue[hidden] { display: none; }
@@ -537,6 +538,7 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 }
 .yt-set { border-color: rgba(245,166,35,.7); color: var(--amber); font-weight: 800; }
 /* Edit Song › Use original asks first (v1.68.2) */
+.lose-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .ask-orig-btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 6px; }
 /* Start padlock (Muz, v1.65.0) */
 .btn.yt-set.yt-locked { background: #3a2f17; border: 2px solid var(--amber); color: #ffd27a; }

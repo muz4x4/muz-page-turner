@@ -21,7 +21,8 @@ import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts, setArtistMany, swapMany } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
-import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, dropStandard } from './standard.js';
+import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
+import { db, whyNotSaved } from './db.js';
 import { pdfToChordText } from './transpose.js';
 import { rebuildSheet } from './chordpro.js';
 import { initUiMode, isSimple } from './uimode.js';
@@ -63,6 +64,9 @@ headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn))
 function markUpdateReady() { setUpdLabel(`New version ready · tap to update (now ${APP_VERSION})`, 'Update!'); headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
+
+// Any save that fails says so, wherever it happened (v1.69.0). Edit Song has its own message.
+document.addEventListener('save-failed', e => { if (!editor) toast(`Not saved. ${whyNotSaved(e.detail)}`, { label: 'OK', ms: 20000, fn: () => {} }); });
 
 // Keep each list's scroll position when a screen is redrawn (after Edit Song, YouTube, rename, Play...).
 const scrollMem = {};
@@ -424,10 +428,13 @@ function videoSongEditor(s, inPlay = null) {
   modal((box, close) => {
     const ta = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. Capo 2 · practise the solo at 0.75×', rows: 3 });
     ta.value = s.banner.text || '';
-    ta.addEventListener('input', () => { s.banner.text = ta.value; saveSong(s); });
+    let saved = Promise.resolve(true);
+    const put = () => { saved = saveSong(s).then(() => true, () => false); return saved; };
+    const done = async () => { if (await saved || await put()) close(); };   // not saved: the window stays open
+    ta.addEventListener('input', () => { s.banner.text = ta.value; put(); });
     const sw = () => h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (s.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
-      onclick: e => { s.banner.color = c; saveSong(s); e.currentTarget.parentNode.replaceWith(sw()); } })));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: close }, 'Done')),
+      onclick: e => { s.banner.color = c; put(); e.currentTarget.parentNode.replaceWith(sw()); } })));
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: done }, 'Done')),
       h('p', { class: 'hint' }, 'This song is a YouTube video only. The note shows above the video in Play.'),
       ta, sw(),
       h('div', { class: 'menu-list' },
@@ -498,21 +505,46 @@ async function exportOne(s) {
   } catch (e) { toast('Could not make the PDF: ' + e.message); }
 }
 
+// What Replace PDF takes away on a song with a standard sheet, in words (v1.69.0).
+function replaceLoses(s) {
+  const drawn = a => { const { strokes, texts } = annCount({ ann: a || {} }); return [strokes && `${strokes} drawing${strokes === 1 ? '' : 's'}`, texts && `${texts} text box${texts === 1 ? '' : 'es'}`].filter(Boolean).join(' and '); };
+  const out = [];
+  if (isStandard(s)) {
+    out.push('The original PDF kept with this song');
+    const d = drawn(s.std.orig && s.std.orig.ann); if (d) out.push(`Your notes on the original: ${d}`);
+  }
+  if (s.chordpro || (s.std && s.std.cp)) out.push('The standard sheet and its chord text, with any corrections you made');
+  if (canUseStandard(s)) { const d = drawn(s.std.annStd); if (d) out.push(`Your notes on the standard sheet: ${d}`); }
+  return out;
+}
+const askReplace = (s, lost) => new Promise(res => modal((box, close) => {
+  const answer = v => { res(v); close(); };
+  box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Replace the PDF?')),
+    h('p', null, `A new PDF for “${s.name}” deletes these for good:`),
+    h('ul', { class: 'lose-list' }, ...lost.map(t => h('li', null, t))),
+    h('p', { class: 'hint' }, 'The name, artist, banner, YouTube link and sets stay. To keep a copy of the rest, Cancel and back up first.'),
+    h('div', { class: 'ask-orig-btns' }, h('button', { class: 'btn', onclick: () => answer(false) }, 'Cancel'),
+      h('button', { class: 'btn danger', onclick: () => answer(true) }, 'Choose the new PDF…')));
+}, { onClose: () => res(false) }));
+
 async function replacePdf(s) {
+  const lost = replaceLoses(s);
+  if (lost.length && !await askReplace(s, lost)) return;
   const [file] = await pickFiles('application/pdf,.pdf', false);
   if (!file) return;
   try {
     const buf = await file.arrayBuffer();
     const { inspectPdf } = await import('./pdfrender.js');
     const info = await inspectPdf(buf);
-    const { db } = await import('./db.js');
-    await db.put('pdfs', { id: s.id, data: buf });
-    forgetDoc(s.id);
-    s.pageCount = info.pageCount; s.pageSizes = info.pageSizes;
-    delete s.chordMap; if (s.key) s.key.to = null;
-    await dropStandard(s);   // a new PDF: any standard sheet and kept original go
     const was = isVideoSong(s);
-    await saveSong(s); render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
+    const next = { ...s, pageCount: info.pageCount, pageSizes: info.pageSizes, key: s.key ? { ...s.key, to: null } : s.key, updatedAt: Date.now() };
+    const gone = ['chordMap', 'std', 'chordpro'];   // a new PDF: any standard sheet and kept original go
+    for (const k of gone) delete next[k];
+    await db.batch([['pdfs', { id: s.id, data: buf }], ['pdfs', null, ORIG(s.id)], ['songs', next]]);
+    forgetDoc(s.id);
+    for (const k of gone) delete s[k];
+    Object.assign(s, next);
+    render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
     return true;
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
 }
@@ -1061,7 +1093,6 @@ function renderSettings() {
     h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
       if (!await confirmBox('Delete everything on this device?', 'All songs, notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
-      const { db } = await import('./db.js');
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); closeRunSheet(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
@@ -1232,7 +1263,7 @@ async function redrawStandards() {
   const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));
   let done = 0;
   for (const x of list) {
-    try { await rebuildSheet(x); await saveSong(x); forgetDoc(x.id); done++; } catch (e) { console.warn('redraw', x.name, e); }
+    try { await rebuildSheet(x); done++; } catch (e) { console.warn('redraw', x.name, e); }
   }
   localStorage.setItem(REDRAW_KEY, String(REDRAW_V));
   if (done) { clearRenderCache(); if (view === 'library' && !editor && !isPlaying()) render(); toast(`${done} standard sheet${done === 1 ? '' : 's'} redrawn with the new layout`); }

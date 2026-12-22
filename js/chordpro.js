@@ -676,17 +676,20 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   return { bytes, pageCount: pages.length, fs, map };
 }
 
-// Draw a pasted song again in its current key (after a key change).
-export async function rebuildSheet(song) {
-  const cp = song.chordpro;
+// Draw a pasted song again in its current key (after a key change) and save it. The PDF and the song
+// are saved as one step, with any other steps given, so neither can be there without the other (v1.69.0).
+// changes: new values for the song. The song itself only changes once everything is saved.
+export async function rebuildSheet(target, changes = {}, steps = []) {
+  const song = { ...target, ...changes, updatedAt: Date.now() }, cp = song.chordpro;
   const { bytes } = await makeSheetPdf(cp.text, cp.opts, song.key && song.key.orig ? song.key : null, { name: song.name, artist: song.artist, date: cp.date });
   const { db } = await import('./db.js');
   const { inspectPdf, forgetDoc } = await import('./pdfrender.js');
   const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const info = await inspectPdf(buf);
-  await db.put('pdfs', { id: song.id, data: buf });
-  forgetDoc(song.id);
   song.pageCount = info.pageCount; song.pageSizes = info.pageSizes;
+  await db.batch([...steps, ['pdfs', { id: song.id, data: buf }], ['songs', song]]);
+  forgetDoc(song.id);
+  Object.assign(target, song);
 }
 
 export { songShift, targetKey };
