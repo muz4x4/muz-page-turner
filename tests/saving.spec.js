@@ -163,3 +163,21 @@ test('Replace PDF on an ordinary song goes straight to the file picker', async (
   await row(page, 'Example Song One').getByRole('button', { name: /^More for/ }).click();
   await Promise.all([page.waitForEvent('filechooser'), page.locator('.modal .btn', { hasText: 'Replace PDF' }).click()]);
 });
+
+for (const how of ['Cancel', 'a tap outside']) test(`Paste chords: ${how} asks before dropping what was pasted, and not when nothing was`, async ({ page }) => {
+  await openApp(page);
+  const win = page.locator('.pc-modal'), words = win.locator('textarea');
+  const open = () => page.evaluate(async () => { (await import('/js/paste.js')).pasteChords(() => {}); });
+  const leave = () => (how === 'Cancel' ? win.getByRole('button', { name: 'Cancel' }).click() : page.locator('.modal-back').first().dispatchEvent('pointerdown'));
+  await open();
+  await leave();
+  await expect(win).toHaveCount(0);   // nothing typed: no question
+  await open();
+  await words.fill('C   G\nMade up words');
+  await leave();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(words).toHaveValue('C   G\nMade up words');
+  await leave();
+  await page.getByRole('button', { name: 'Drop it' }).click();
+  await expect(win).toHaveCount(0);
+});

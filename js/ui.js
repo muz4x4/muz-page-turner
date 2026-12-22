@@ -81,12 +81,13 @@ export function toast(msg, action) {
   toastTimer = setTimeout(() => el.remove(), action ? (action.ms || 10000) : 3500);
 }
 
-export function modal(build, { onClose } = {}) {
+// mayClose: asked before a tap outside closes the window (resolve false to stay).
+export function modal(build, { onClose, mayClose } = {}) {
   const back = h('div', { class: 'modal-back' });
   const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
   back.appendChild(box);
   const close = () => { back.remove(); onClose && onClose(); };
-  back.addEventListener('pointerdown', e => { if (e.target === back) close(); });
+  back.addEventListener('pointerdown', async e => { if (e.target === back && (!mayClose || await mayClose())) close(); });
   build(box, close);
   document.body.appendChild(back);
   return close;
@@ -97,14 +98,14 @@ export function modal(build, { onClose } = {}) {
 export const actionHead = (title, onCancel, ...main) => h('div', { class: 'modal-head' }, h('h2', null, title),
   h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: onCancel }, 'Cancel'), ...main));
 
-export function confirmBox(title, text, okLabel = 'OK', danger = false) {
+export function confirmBox(title, text, okLabel = 'OK', danger = false, noLabel = 'Cancel') {
   return new Promise(resolve => {
     modal((box, close) => {
       box.append(
         h('div', { class: 'modal-head' }, h('h2', null, title)),
         h('p', { style: { margin: 0, color: 'var(--muted)' } }, text),
         h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-          h('button', { class: 'btn', onclick: () => { resolve(false); close(); } }, 'Cancel'),
+          h('button', { class: 'btn', onclick: () => { resolve(false); close(); } }, noLabel),
           h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => { resolve(true); close(); } }, okLabel)),
       );
     }, { onClose: () => resolve(false) });
