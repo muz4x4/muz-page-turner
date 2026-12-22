@@ -82,3 +82,35 @@ test('Play: 2 pages zoom together', async ({ page }) => {
   expect(d.x - (c.x + c.width)).toBeCloseTo((b.x - (a.x + a.width)) * 2, 0);
   expect(c.y).toBeCloseTo(d.y, 0);
 });
+
+test('Check: a pinch zooms both sheets together, and the pedal turns their pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.evaluate(async () => {
+    const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+    const text = '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60);
+    pasteChords(() => {}, null, { song: songById('song1'), text, notes: [] });
+  });
+  const lbl = page.locator('.ck-pglbl'), both = page.locator('.ck-page > canvas');
+  await expect(lbl).toHaveText(/Page 1 of [2-9]/);
+  await expect(both).toHaveCount(2);
+  const before = await Promise.all([0, 1].map(i => both.nth(i).boundingBox()));
+  await pinch(page, '.ck-page', [before[0].x + 120, before[0].y + 150]);
+  await page.waitForTimeout(700);
+  await expect(both).toHaveCount(2);
+  const after = await Promise.all([0, 1].map(i => both.nth(i).boundingBox()));
+  for (const i of [0, 1]) expect(after[i].width).toBeCloseTo(before[i].width * 2, 0);
+  expect(after[0].x - before[0].x).toBeCloseTo(after[1].x - before[1].x, 0);
+  expect(after[0].x - before[0].x).toBeCloseTo(-120, 0);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(lbl).toHaveText(/Page 2 of/);
+  await expect.poll(async () => Math.round((await both.nth(1).boundingBox()).width)).toBe(Math.round(before[1].width));
+  await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowLeft');
+  await expect(lbl).toHaveText(/Page 1 of/);
+  // closed: the pedal is free again
+  await page.locator('.ck-overlay').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.ck-overlay')).toHaveCount(0);
+});

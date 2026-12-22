@@ -1363,3 +1363,10 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .zoom-pill { position: absolute; right: calc(16px + var(--sar)); bottom: calc(16px + var(--sab)); z-index: 6; min-height: 52px; padding: 0 20px; border: 0; border-radius: 26px; background: rgba(17,17,17,.92); color: #fff; font: 700 17px system-ui, sans-serif; }
 .zoom-pill[hidden] { display: none; }
 .play.zoomed .play-btn, .play.zoomed .song-tag { display: none; }
+
+/* ===== Pinch to zoom in Check (v1.70.0) ===== */
+.ck-col { position: relative; touch-action: pan-x pan-y; }
+.ck-page { transform-origin: 0 0; }
+.ck-overlay.zoomed .ck-col { overflow: hidden; touch-action: none; }
+.ck-overlay.zoomed .ck-colhead { position: relative; z-index: 2; background: var(--bg, #0f1115); }
+.ck-overlay.zoomed .ck-bigpg { display: none; }
