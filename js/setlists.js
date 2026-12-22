@@ -225,6 +225,9 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
     });
   }
 
+  // Some songs are played twice in a night, so ask instead of refusing (v1.70.0).
+  const okToAdd = async s => !sl.songIds.includes(s.id) || confirmBox('Already in this set. Add again?', `“${s.name}” is already in “${sl.name}”.`, 'Add again');
+
   // ----- right: library -----
   const libList = h('div', { class: 'list', 'data-sk': 'lib' });
   const chips = filterChips('setlists', () => fillLib());
@@ -240,6 +243,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
         h('button', { class: 'nm nm-play', 'aria-label': 'Play ' + s.name, onclick: () => onPlaySong(s) }, ...nameParts(s)),
         inSet ? h('span', { class: 'in-set' }, 'In set') : null,
         h('button', { class: 'btn icon', style: { color: 'var(--amber)' }, 'aria-label': 'Add to setlist', onclick: async () => {
+          if (!await okToAdd(s)) return;
           sl.songIds.push(s.id); await saveSetlist(sl); rerender(); toast(`Added ${s.name}`);
         } }, icon('plus')));
       startDrag(handle, row, s.name, { from: 'lib', id: s.id });
@@ -297,6 +301,7 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
           const [id] = sl.songIds.splice(payload.idx, 1);
           sl.songIds.splice(target > payload.idx ? target - 1 : target, 0, id);
         } else {
+          if (!await okToAdd(songById(payload.id))) return;
           sl.songIds.splice(target, 0, payload.id);
         }
         await saveSetlist(sl); rerender();

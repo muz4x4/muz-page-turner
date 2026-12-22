@@ -70,3 +70,18 @@ test('taking a song out of a set can be undone', async ({ page }) => {
   await sets(page);
   expect(await inSet(page)).toEqual(before);
 });
+
+test('adding a song that is already in the set asks first', async ({ page }) => {
+  await open(page);
+  await sets(page);
+  const before = await inSet(page), plus = page.locator('.lib-row', { hasText: 'Example Song One' }).getByRole('button', { name: 'Add to' });
+  await plus.click();
+  await expect(page.locator('.modal')).toContainText('Already in this set. Add again?');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  expect(await inSet(page)).toEqual(before);
+  await plus.click();
+  await page.locator('.modal').getByRole('button', { name: 'Add again' }).click();
+  await expect.poll(() => inSet(page)).toHaveLength(before.length + 1);
+  await page.locator('.lib-row', { hasText: 'Example Video' }).getByRole('button', { name: 'Add to' }).click();   // a new song: no question
+  await expect.poll(() => inSet(page)).toHaveLength(before.length + 2);
+});
