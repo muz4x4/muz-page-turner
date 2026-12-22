@@ -122,19 +122,21 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. Tap the title to jump to another song
 2. Open this song’s YouTube video
-3. Tap zones: shows where to tap the page
-4. Show or hide the big blue ‹ › buttons
-5. Exit Play (top right, like Close and Done everywhere)
-6. Banner: your stage note above page 1
-7. Big blue › next (‹ on the left goes back), the same as the pedal
+3. Edit Song: change this song, then Done comes back here
+4. Tap zones: shows where to tap the page
+5. Show or hide the big blue ‹ › buttons
+6. Exit Play (top right, like Close and Done everywhere)
+7. Banner: your stage note above page 1
+8. Big blue › next (‹ on the left goes back), the same as the pedal
 
 1. Pedal: right = next, left = back. At the end of a song, next goes straight into the next song.
 2. No pedal? Tap the right two-thirds of the screen (or swipe left) for next, the left third (or swipe right) for back, or use the big blue ‹ › buttons on the page edges (the same as the pedal: back and next).
-3. Top bar: the song title (tap to jump to another song), YouTube (when the song has a video), Tap zones (shows where to tap), Buttons (shows or hides the blue ‹ ›) and ✕ Exit at the top right.
-4. Portrait shows the whole page. In landscape choose Half page (top half, then bottom half: biggest music), Whole page, or 2 pages side by side (the pedal still moves one page). Remembered on this device; on iPhone tap the one shown to change it.
-5. The page shows its number (p1/2) in the top bar. On the last page an amber “NEXT SONG” tag shows what comes next (“END OF SET” on the last song).
-6. Your banner note sits in its own strip above the music, never covering it.
-7. YouTube-only songs play as a video with big Previous / Next song buttons and the set list beside it. See “Practice songs from YouTube”.
+3. Top bar: the song title (tap to jump to another song), YouTube (when the song has a video), Edit Song, Tap zones (shows where to tap), Buttons (shows or hides the blue ‹ ›) and ✕ Exit at the top right. When space is tight (portrait, iPhone) some of these show as a picture only.
+4. Edit Song (just the pencil icon on iPhone) opens the song on show, at the page you are on: notes, drawing, text, key. Done brings you back to the same place in the set. While it is open the pedal flips the pages of that song only. Not shown in Simple.
+5. Portrait shows the whole page. In landscape choose Half page (top half, then bottom half: biggest music), Whole page, or 2 pages side by side (the pedal still moves one page). Remembered on this device; on iPhone tap the one shown to change it.
+6. The page shows its number (p1/2) in the top bar. On the last page an amber “NEXT SONG” tag shows what comes next (“END OF SET” on the last song).
+7. Your banner note sits in its own strip above the music, never covering it.
+8. YouTube-only songs play as a video with big Previous / Next song buttons and the set list beside it. See “Practice songs from YouTube”.
 
 ## Gigs
 
@@ -270,7 +272,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 8. Done: save and close (top right)
 9. Big blue › next page (‹ on the left goes back)
 
-1. Library › Edit Song opens the song full screen. Done is at the top right (the end of the tool row in portrait, top right of the panel in landscape). “Use original” (on a standard sheet) switches back to your original PDF. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.
+1. Library › Edit Song (or Edit Song in Play) opens the song full screen. Done is at the top right (the end of the tool row in portrait, top right of the panel in landscape). “Use original” (on a standard sheet) switches back to your original PDF. Landscape: tools in a panel on the right with the options on show. Portrait: one row across the top; tap a tool again for its options. “Hide” tucks the tools away.
 2. One finger moves the page, two fingers zoom, the Apple Pencil draws. “Finger draw” lets a finger draw too.
 3. Big blue ‹ and › buttons on the left and right edges of the page go to the previous and next page (each shows only when there is a page that way). The small Page buttons in the tools still work.
 4. Draw, Text (tap the page to add a box; tap to select, drag to move, tap again to type, 🗑 deletes), Erase and Undo. Everything saves by itself.

@@ -1024,5 +1024,6 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     try { V.player && V.player.destroy(); } catch {}
   }
   const isPlaying = () => { try { if (!V.ready) return !!(V.want && V.want.autoplay); const st = V.player.getPlayerState(); return st === 1 || st === 3 || Date.now() < V.pend; } catch { return false; } };
-  return { el, load, destroy, isPlaying, refreshBanner: () => V.song && showBanner() };
+  const pause = () => { V.pend = 0; if (V.want) V.want.autoplay = false; try { V.ready && V.player.pauseVideo(); } catch {} };
+  return { el, load, destroy, isPlaying, pause, refreshBanner: () => V.song && showBanner() };
 }
