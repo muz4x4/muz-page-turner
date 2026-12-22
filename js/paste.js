@@ -32,7 +32,8 @@ function siteRow() {
 // song given = change the chord text of a pasted song.
 // onClose runs however the window goes away (also a tap outside it), before onDone or onCancel.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
-export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null) {
+// compare: open straight on the comparison with the kept original (Edit Song › Use original › Just compare, v1.68.2)
+export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null, { compare = false } = {}) {
   const cs = conv && conv.song;
   let shut = () => {};
   modal((box, close) => {
@@ -262,7 +263,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         tapHint.hidden = zoomBtns.hidden = false;
         pgs = pages; showPg(pgi, true);   // stays on the page you were looking at
         prevHead.textContent = `PREVIEW · ${out.pageCount} page${out.pageCount === 1 ? '' : 's'}`;
-        if (conv && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison
+        if ((conv || (compare && stdSong)) && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison
       } catch (e) {
         if (my === job) { prevHead.textContent = 'PREVIEW'; prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the sheet: ' + e.message + ' ', h('button', { class: 'btn small', onclick: () => { resetPreviewWorker(); update(); } }, 'Try again'))); }
       } finally { clearTimeout(stall); }

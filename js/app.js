@@ -29,7 +29,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.68.1';
+export const APP_VERSION = '1.68.2';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -403,6 +403,7 @@ function openSongEditor(s, inPlay = null) {
       onSheet: what => { leave();
         if (what === 'make') makeStandard(s, reopen, inPlay);
         else if (what === 'edit') pasteChords(reopen, s, null, reopen, done);
+        else if (what === 'compare') pasteChords(reopen, s, null, reopen, done, { compare: true });
         else switchSheet(s, what === 'standard', reopen); } });
     return;
   }
@@ -413,6 +414,7 @@ function openSongEditor(s, inPlay = null) {
     onSheet: what => { editor = null; render();
       if (what === 'make') makeStandard(s, () => openSongEditor(s));
       else if (what === 'edit') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s));
+      else if (what === 'compare') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s), null, { compare: true });
       else switchSheet(s, what === 'standard', () => openSongEditor(s)); } });
 }
 
