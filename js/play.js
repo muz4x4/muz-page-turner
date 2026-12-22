@@ -5,6 +5,7 @@ import { h, icon, modal, toast } from './ui.js';
 import { renderPage, openDoc, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { songById, isVideoSong, fullName } from './store.js';
+import { notePlace } from './resume.js';
 import { openVideo, videoPanel, autoNextOn, ytIcon, attachSheet, detachSheet, sheetTurned } from './youtube.js';
 
 let P = null; // current play session
@@ -14,7 +15,7 @@ export function isPlaying() { return !!P; }
 const asVid = s => !!s && ((P && P.yt) || isVideoSong(s));
 
 // mode 'yt': YouTube practice. Only songs with a YouTube link are kept (the rest are skipped) and every song plays as video.
-export function startPlay(songIds, { title = '', startSong = 0, onExit, onEdit, mode = 'sheets' } = {}) {
+export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, startStop = 0, setId = null, onExit, onEdit, mode = 'sheets' } = {}) {
   let songs = songIds.map(songById).filter(Boolean);
   const yt = mode === 'yt';
   if (yt) {
@@ -30,7 +31,7 @@ export function startPlay(songIds, { title = '', startSong = 0, onExit, onEdit, 
   if (yt) root.classList.add('yt-practice');
   document.body.appendChild(root);
 
-  P = { root, stage, bar, songs, title, yt, si: Math.min(startSong, songs.length - 1), pi: 0, hi: 0, canvas: null, onExit, onEdit, editing: false, token: 0 };
+  P = { root, stage, bar, songs, title, setId, yt, si: Math.min(startSong, songs.length - 1), pi: startPage, hi: startStop, canvas: null, onExit, onEdit, editing: false, token: 0 };
 
   // ----- top bar -----
   const exitBtn = h('button', { class: 'btn play-exit', onclick: exit, 'aria-label': 'Exit play' }, icon('x'), 'Exit');
@@ -451,6 +452,8 @@ function updateBar(L) {
   if (nStops > 2) pg += ` · part ${P.hi + 1} of ${nStops}`;
   else if (nStops > 1) pg += P.hi === 0 ? ' · top half' : ' · bottom half';
   P.pgEl.textContent = pg;
+  notePlace({ songs: P.songs, title: P.title, setId: P.setId, mode: P.yt ? 'yt' : 'sheets', si: P.si, pi: P.pi, hi: P.hi,
+    end: P.si === P.songs.length - 1 && (!L || (P.pi >= song.pageCount - 1 && P.hi >= nStops - 1)) });
   P.ytBtn.hidden = !song.youtube || asVid(song);
   P.zonesBtn.hidden = P.btnsBtn.hidden = asVid(song);   // page-turn helpers only for sheet music
   const lastView = !L || (P.pi === song.pageCount - 1 && P.hi === nStops - 1);

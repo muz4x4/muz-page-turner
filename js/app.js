@@ -11,6 +11,7 @@ import { needsAnalysis, analyseSong, keyName, isTransposed, targetKey } from './
 import { openEditor } from './editor.js';
 import { renderSetlists, setlistSongs } from './setlists.js';
 import { startPlay, isPlaying } from './play.js';
+import { placeToResume, forgetPlace } from './resume.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, setPedalHandler } from './pedal.js';
 import * as drive from './drive.js';
@@ -193,28 +194,41 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow()); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow(), { setId: sl.id }); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
 }
 
 // mode 'yt' plays only the songs with a YouTube link, as videos (practice).
-function play(ids, title, startSong = 0, mode = 'sheets') {
+function play(ids, title, startSong = 0, mode = 'sheets', more = {}) {
   if (!ids.length) { toast('Nothing to play yet'); return false; }
   if (editor) { editor.cleanup(); editor = null; }
-  if (!startPlay(ids, { title, startSong, mode, onEdit: openSongEditor, onExit: () => { render(); updateRunSheetButtons(); } })) {
+  if (!startPlay(ids, { title, startSong, mode, ...more, onEdit: openSongEditor, onExit: () => { render(); updateRunSheetButtons(); } })) {
     toast(mode === 'yt' ? 'None of these songs has a YouTube link' : 'Nothing to play yet'); return false;
   }
   updateRunSheetButtons(); // an open Run Sheet stays on top while playing
+}
+
+// “Resume Set 1, song 7”: in the Play window and at the top of the Library (v1.69.0).
+function resumeBar(before) {
+  const r = placeToResume();
+  if (!r) return null;
+  const go = () => { before && before(); if (r.setId) noteUse(r.setId); play(r.ids, r.title, r.si, r.mode, { setId: r.setId, startPage: r.pi, startStop: r.hi }); };
+  const bar = h('div', { class: 'resume-bar' },
+    h('button', { class: 'btn primary resume-btn', onclick: go }, icon('play'), h('span', null, `Resume ${r.title}, song ${r.si + 1}`)),
+    h('span', { class: 'sub' }, r.name + (r.pi ? `, page ${r.pi + 1}` : '')),
+    h('button', { class: 'btn icon', 'aria-label': 'Forget this place', onclick: () => { forgetPlace(); bar.remove(); } }, icon('x')));
+  return bar;
 }
 
 function choosePlay() {
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Play'), h('button', { class: 'btn', onclick: close }, 'Close')),
       gigBar(() => { close(); refreshRunSheet(); render(); choosePlay(); }));
-    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } if (play(setlistSongs(sl), sl.name, 0, playModeNow()) !== false) { close(); noteUse(sl.id); } };
+    const go = sl => { if (!setlistSongs(sl).length) { toast('That set has no songs yet'); return; } if (play(setlistSongs(sl), sl.name, 0, playModeNow(), { setId: sl.id }) !== false) { close(); noteUse(sl.id); } };
     const cur = localStorage.getItem('mpt.currentSetlist');
+    const rb = resumeBar(close); if (rb) box.append(rb);
     if (hasPlayChoice()) box.append(h('div', { class: 'pm-row' }, h('span', { class: 'pm-lab' }, 'Play as'), playModeSwitch()));
     box.append(h('p', { class: 'hint' }, 'Tap a set to play it. Your 5 most-used sets are here; “All sets…” shows every set. In Play: pedal, tap (left third = back, rest = next) or swipe.'),
       state.setlists.length ? setTilesRow({ sets: state.setlists, currentId: cur, onPick: go, title: 'Play which set?' }) : h('p', null, 'This gig has no sets yet.'),
@@ -291,6 +305,7 @@ function renderLibrary() {
       h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
       h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
+    selMode ? null : resumeBar(),
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
     h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
     chips.el,

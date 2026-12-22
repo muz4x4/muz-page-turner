@@ -273,6 +273,11 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .swatch.on { outline: 3px solid #fff; outline-offset: 2px; }
 .banner-text { min-height: 64px; resize: none; }
 
+.resume-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.resume-bar .sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-btn { min-width: 0; min-height: 48px; } .resume-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) { .resume-bar { gap: 8px; padding: 6px; } .resume-btn { flex: 1; } .resume-bar .sub { display: none; } }
+
 /* ---------- play ---------- */
 .play { position: fixed; inset: 0; overflow: hidden; background: #000; z-index: 50; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; }
 .play-bar { display: flex; align-items: center; gap: 10px; padding: calc(4px + var(--sat)) calc(10px + var(--sar)) 4px calc(10px + var(--sal)); background: #1b1c1f; color: #fff; min-height: 44px; font-size: 15px; flex: none; }
