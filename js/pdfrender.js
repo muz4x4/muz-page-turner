@@ -49,14 +49,20 @@ function retire(p) {
   p.gone = true;
   if (!p.uses) p.then(d => d.loadingTask.destroy()).catch(() => {});
 }
+const inUse = new Map(); // songId -> Set of the PDFs being read or drawn, including any already let go of
 export async function withDoc(songId, use) {
   for (let go = 0; ; go++) {
     const p = openDoc(songId);
     p.uses = (p.uses || 0) + 1;
+    if (!inUse.has(songId)) inUse.set(songId, new Set());
+    inUse.get(songId).add(p);
     let out;
     try { out = await use(await p); }
     catch (e) { if (!p.replaced || go >= 2) throw e; }
-    finally { p.uses--; if (p.gone) retire(p); }
+    finally {
+      if (!--p.uses) { const s = inUse.get(songId); s.delete(p); if (!s.size) inUse.delete(songId); }
+      if (p.gone) retire(p);
+    }
     if (!p.replaced || go >= 2) return out;      // replaced: the sheet was swapped meanwhile, so do it again with the new one
   }
 }
@@ -69,8 +75,7 @@ export function closeDoc(songId) {
 
 // The song's sheet was swapped or deleted: nothing drawn from the old one may be used again.
 export function forgetDoc(songId) {
-  const p = docs.get(songId);
-  if (p) p.replaced = true;
+  for (const p of inUse.get(songId) || []) p.replaced = true;
   closeDoc(songId);
   forgetTops(songId + ':');
   for (const k of [...cache.keys()]) if (k.startsWith(songId + ':')) evict(k);
