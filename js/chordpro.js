@@ -9,7 +9,7 @@ import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, PLAYER
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
 const SECTION_RE = new RegExp(String.raw`^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|(?:(?:${PLAYERS})\s+)?solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?`, 'i');
 // "Solo (guitar)", "Solo - drums", "Solo: bass", "Solo guitar": the instrument stays in the name (v1.75.0, Muz)
-const SOLO_BY = new RegExp(String.raw`^\s*[\[(]?\s*solo(\s*\d+)?\s*[\])]?\s*([:\-–—]?)\s*(\(?)(${PLAYERS})(\)?)[\])]?\s*:?\s*$`, 'i');
+const SOLO_BY = new RegExp(String.raw`^\s*[\[(]?\s*solo(\s*\d+)?\s*[\])]?\s*([:\-–—]?)\s*(\(?)((?:${PLAYERS})(?:\s*(?:&|\+|/|,|\band\b|\bthen\b)\s*(?:${PLAYERS}))*)(?![a-z])(\)?)[\])]?\s*:?\s*`, 'i');
 // Lines from chord websites that are not part of the song.
 const JUNK_RE = /★|☆|\bratings?\b|\bviews\b|\blog ?in\b|\bsign ?up\b|\bdifficulty\b|\btuning\b|\bauthor\b|\bautoscroll\b|\bprint\b|\breport bad\b|\blast update\b|\bcontributors?\b|\btabs?\b.*\bchords\b.*\bpro\b|^\s*(chords|tab|tabs|lyrics|ukulele|guitar|bass|drums|video|playlists?|transpose|font|simplify)\s*$/i;
 
@@ -77,8 +77,11 @@ function sectionLabel(full) {
   return r ? { ...s, rep: r.n, rest: s.rest.slice(m[0].length).replace(/^\s*:?\s*/, '') } : s;
 }
 function sectionAt(line) {
-  const by = SOLO_BY.exec(line);
-  if (by && !by[3] === !by[5]) return { label: `Solo${by[1] ? ' ' + by[1].trim() : ''}${by[2] === ':' ? ': ' : by[2] ? ' - ' : ' '}${by[3]}${by[4].toLowerCase()}${by[5]}`, rest: '', kind: 'part' };
+  const by = SOLO_BY.exec(line), more = by && line.slice(by[0].length).trim();
+  if (by && !by[3] === !by[5] && (!more || /^\(/.test(more) || chordOnly(more) || hasInline(more) || REP_START.test(more))) {
+    const who = by[4].toLowerCase(), colon = by[2] === ':';
+    return { label: `Solo${by[1] ? ' ' + by[1].trim() : ''}${colon ? ': ' : by[2] ? ' - ' : ' '}${by[3]}${colon && !by[3] ? who[0].toUpperCase() + who.slice(1) : who}${by[5]}`, rest: more, kind: 'part' };
+  }
   const m = SECTION_RE.exec(line);
   if (!m) return null;
   const word = m[1].replace(/\s+/g, ' ');

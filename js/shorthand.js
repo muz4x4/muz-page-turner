@@ -110,7 +110,7 @@ export const SHORTHAND = [
   { name: 'Repeat a section', how: 'x2 after its name, or any number: x3, x4. x 3, (x3) and 3x work too.', show: 'Chorus x2', add: [['Chorus x2', { line: 'Chorus x2', pick: '2' }]] },
   { name: 'Repeat a few lines', how: 'Select them, tap × Repeat above the words and choose how many times. For one line, type x3 at its end.',
     show: '{start_of_repeat: x3}\n[G]Round and [D]round\n[C]Round we [G]go\n{end_of_repeat}', add: [['× Repeat', { repeat: '| G | C | x2' }]] },
-  { name: 'Solos', how: 'Put the instrument first. Any of them works, and so does a plain Solo.', show: 'Drum solo',
+  { name: 'Solos', how: 'Any instrument works: Drum solo or Solo: Drums. A plain Solo works too.', show: 'Drum solo',
     add: ['Solo', 'Guitar solo', 'Drum solo', 'Bass solo', 'Keys solo', 'Sax solo'].map(t => [t, { line: t }]) },
   { name: 'Chord-only lines', how: '| is a bar line and % repeats the bar before it.', show: '| G | C | % | x2', add: [['| G | C | % | x2', { line: '| G | C | % | x2', pick: 'G' }]] },
   { name: 'Strumming', how: 'Start with Strum: and put accents ( > ) on the line below.', show: 'Strum: x - x x\n       >   >', add: [['Strum: x - x x', { line: 'Strum: x - x x' }]] },

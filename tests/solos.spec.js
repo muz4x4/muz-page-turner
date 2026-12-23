@@ -10,7 +10,8 @@ const bands = (page, raw) => page.evaluate(async raw => {
 test('a solo with any instrument is a section, kept as typed', async ({ page }) => {
   await openApp(page);
   for (const [typed, label, n = 0] of [['Solo', 'Solo'], ['Guitar solo', 'Guitar solo'], ['Drum solo', 'Drum solo'], ['DRUM SOLO', 'Drum solo'], ['[Bass Solo]', 'Bass solo'], ['Sax solo:', 'Sax solo'],
-    ['Lead guitar solo', 'Lead guitar solo'], ['Keys solo x4', 'Keys solo', 4], ['Piano solo 2', 'Piano solo 2'], ['Solo (guitar)', 'Solo (guitar)'], ['Solo - drums', 'Solo - drums'], ['Solo: Bass', 'Solo: bass']]) {
+    ['Lead guitar solo', 'Lead guitar solo'], ['Keys solo x4', 'Keys solo', 4], ['Piano solo 2', 'Piano solo 2'], ['Solo (guitar)', 'Solo (guitar)'], ['Solo - drums', 'Solo - drums'], ['Solo: Guitar', 'Solo: Guitar'], ['SOLO: DRUMS', 'Solo: Drums'], ['[Solo: Bass]', 'Solo: Bass'],
+    ['Solo: Guitar x2', 'Solo: Guitar', 2], ['Solo 2: Sax', 'Solo 2: Sax'], ['Solo: guitar and keys', 'Solo: Guitar and keys'], ['Solo: Guitar | G | C |', 'Solo: Guitar']]) {
     // chords straight under the name, and chords straight above it (they must not be drawn into the name)
     const s = await bands(page, `Verse 1\nHello there\nG  D\n${typed}\nEm  C\n\nOutro\nG`);
     expect(s.first, typed).toEqual([['Verse 1', 0], [label, n], ['Outro', 0]]);
