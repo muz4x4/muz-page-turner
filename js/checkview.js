@@ -111,8 +111,8 @@ export function openCheck(opts) {
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
-      h('div', { class: 'ck-nav' }, lbl, hint.btn),
-      h('div', { class: 'ck-btns' },
+      h('div', { class: 'ck-nav' }, lbl),
+      h('div', { class: 'ck-btns' }, hint.btn,
         h('button', { class: 'btn', onclick: () => { close(); opts.onEdit(null, pg); } }, 'Edit text'),
         h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
         h('button', { class: 'btn primary', onclick: () => { close(); opts.onUse(); } }, opts.useLabel || 'Use standard sheet'))),
