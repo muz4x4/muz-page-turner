@@ -22,6 +22,9 @@ async function openEditor(page, { ann = {}, banner = null, tool = 'select', page
     return s.id;
   }, { ann, banner, pages });
   await expect(page.locator('.ed .rail-page')).toHaveText(`Page 1 of ${pages}`);
+  // Reading where the first page's printing starts can hold a Safari that has only just started up for more than half a
+  // second. The banner and beats are drawn again right after it, so wait for that first.
+  await page.evaluate(async i => (await import('/js/pdfrender.js')).readyBanner(await (await import('/js/db.js')).db.get('songs', i), 0), id);
   await page.evaluate(() => new Promise(done => {      // Safari draws the page again a moment after opening
     let t = setTimeout(end, 500);
     const seen = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, 500); });

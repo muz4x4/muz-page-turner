@@ -3,7 +3,7 @@
 // blue = just so you know. Tap a highlight (or Edit) to open the song text at that line; Save
 // brings you back here on the same page.
 import { h } from './ui.js';
-import { loadPdfBytes, openBytes, drawPage } from './pdfrender.js';
+import { loadPdfBytes, openBytes, drawPage, freeCanvases } from './pdfrender.js';
 import { shownText, stripColours } from './chordpro.js';
 import { parseChord } from './transpose.js';
 import { pinchZoom } from './pinch.js';
@@ -100,9 +100,11 @@ export function openCheck(opts) {
   const list = h('div', { class: 'ck-list' });
   // Pages still being drawn. Closing waits for them before it lets the PDF go: pulling it away part way gave an error (v1.70.0).
   const drawing = new Set();
+  // Pictures no longer on show give their memory back: iPads are short of it (v1.90.1).
+  const free = (...sides) => freeCanvases(sides.map(r => r && r.canvas));
   const draw = (...a) => { const p = drawPage(...a); drawing.add(p); p.catch(() => {}).finally(() => drawing.delete(p)); return p; };
   const letGo = () => { for (const d of [origDoc, stdDoc]) if (d) d.loadingTask.destroy().catch(() => {}); };
-  const close = () => { alive = false; setPedalHandler(null); hint.hide(); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(letGo); };
+  const close = () => { alive = false; setPedalHandler(null); hint.hide(); zoom.reset(); ro && ro.disconnect(); wrap.remove(); free(cur.o, cur.s); cur = { o: null, s: null }; Promise.allSettled([...drawing]).then(letGo); };
   const hint = zoomHint(wrap, { title: 'Compare', points: () => [
     ['Both sheets', 'zoom and move together.'],
     ['Your drawings, text, beats and banner', 'show on the sheet they were put on. Change them in Edit Song.'],
@@ -204,7 +206,7 @@ export function openCheck(opts) {
       const w = parseFloat(r.canvas.style.width), want = Math.min(w * z, 2600 / dpr);   // an iPad limits how big a picture can be
       if (want * dpr <= r.canvas.width * 1.1) continue;
       const n = await draw(doc, shown[side] + 1, want, seen[side]).catch(() => null);
-      if (!alive || my !== job || !n) return;
+      if (!alive || my !== job || !n) return free(n);
       n.canvas.style.width = w + 'px'; n.canvas.style.height = r.canvas.style.height;
       r.canvas.replaceWith(n.canvas); r.canvas.width = r.canvas.height = 0;
       r.canvas = n.canvas;
@@ -249,12 +251,14 @@ export function openCheck(opts) {
     const [o, s] = await Promise.all([
       po < nOrig ? draw(origDoc, po + 1, w, seen.o) : null,
       ps < nStd ? draw(stdDoc, ps + 1, w, seen.s) : null]);
-    if (!alive || my !== job) return;
+    if (!alive || my !== job) return free(o, s);
+    const old = cur;
     cur = { o, s }; shown = { o: po, s: ps };
     headO.textContent = po < wantO ? `ORIGINAL ENDS HERE (PAGE ${po + 1})` : nameO;
     headS.textContent = ps < wantS ? `STANDARD ENDS HERE (PAGE ${ps + 1})` : nameS;
     colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (po + 1) + '.'));
     colS.replaceChildren(s ? s.canvas : h('p', { class: 'hint ck-none' }, 'The standard sheet has no page ' + (ps + 1) + '.'));
+    free(old.o, old.s);
     paintBoxes();
     placeBig();
     if (sel) scrollToSel();

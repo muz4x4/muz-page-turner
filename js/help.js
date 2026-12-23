@@ -109,6 +109,7 @@ export const HELP = [
     'Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings, text boxes or beats.',
     'Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.',
     'Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.',
+    'If it says “The sheet did not draw”, your song is still saved. Tap Try again. If that doesn’t work, close the app and open it again.',
   ] },
   { title: 'Standard sheet', items: [
     'The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”, at the top. Scanned pages (pictures) can’t be read.',

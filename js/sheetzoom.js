@@ -24,7 +24,7 @@ export function sheetZoom({ onTap, onZoom, sharpen }) {
       if (want <= sharpW * 1.1) return;
       try {
         const s = await sharpen(want);
-        if (my !== job || !s) return;
+        if (my !== job || !s) { if (s) s.width = s.height = 0; return; }
         if (sharp) { sharp.remove(); sharp.width = sharp.height = 0; }
         sharp = s; sharpW = want;
         s.style.width = w + 'px'; s.style.height = ht + 'px'; s.classList.add('pc-sharp');

@@ -25,6 +25,9 @@ async function openEditor(page, { pages = [[595, 842], [595, 842], [595, 842]], 
     return s.id;
   }, { pages, ann, banner, start });
   await expect(page.locator('.ed .rail-page')).toHaveText(`Page ${start + 1} of ${pages.length}`);
+  // Reading where the first page's printing starts can hold a Safari that has only just started up for more than half a
+  // second. The banner and beats are drawn again right after it, so wait for that first.
+  await page.evaluate(async ({ i, n }) => (await import('/js/pdfrender.js')).readyBanner(await (await import('/js/db.js')).db.get('songs', i), n), { i: id, n: start });
   // Opening draws the page again once the banner has been measured, later in Safari. Wait until it has been still for a moment.
   await page.evaluate(() => new Promise(done => {
     let t = setTimeout(end, 500);
