@@ -223,7 +223,7 @@ test('the shorthand pop-up shows every option on a real sheet, and a tap puts it
   await page.getByRole('button', { name: 'Repeat the selected lines' }).click();
   await expect(ta).toHaveValue('Verse 1 x2\nHello [D]there\nChorus x3\n');
   // every example can be put in and drawn without an error
-  for (let i = 0; i < 23; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
+  for (let i = 0; i < 40; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();
 });
 
@@ -275,6 +275,6 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
     localStorage.setItem('mpt.stdRedraw', '10');
   });
   await openApp(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('11');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('12');
   expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); return [(await db.get('songs', 'rep')).updatedAt !== 5, (await db.get('songs', 'lines')).updatedAt !== 5]; })).toEqual([false, true]);
 });

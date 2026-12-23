@@ -4,10 +4,12 @@
 // A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
 // Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
 import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
+import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, PLAYERS, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
 
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
-const SECTION_RE = /^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|solo|guitar solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?/i;
+const SECTION_RE = new RegExp(String.raw`^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|(?:(?:${PLAYERS})\s+)?solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?`, 'i');
+// "Solo (guitar)", "Solo - drums", "Solo: bass", "Solo guitar": the instrument stays in the name (v1.75.0, Muz)
+const SOLO_BY = new RegExp(String.raw`^\s*[\[(]?\s*solo(\s*\d+)?\s*[\])]?\s*([:\-–—]?)\s*(\(?)(${PLAYERS})(\)?)[\])]?\s*:?\s*$`, 'i');
 // Lines from chord websites that are not part of the song.
 const JUNK_RE = /★|☆|\bratings?\b|\bviews\b|\blog ?in\b|\bsign ?up\b|\bdifficulty\b|\btuning\b|\bauthor\b|\bautoscroll\b|\bprint\b|\breport bad\b|\blast update\b|\bcontributors?\b|\btabs?\b.*\bchords\b.*\bpro\b|^\s*(chords|tab|tabs|lyrics|ukulele|guitar|bass|drums|video|playlists?|transpose|font|simplify)\s*$/i;
 
@@ -53,6 +55,8 @@ function colourChords(l) {
 }
 // Does a sheet made before v1.72.0 look different now? Only with a repeat or a row of coloured chords.
 export const looksNew = text => /start_of_repeat/i.test(text) || text.split('\n').some(l => !!colourChords(l) || /(^|[\s(\[*{:>])([x×]\s?\d{1,2}|\d{1,2}[x×])(?=[\s)\]|}:<]|$)/i.test(l));
+// A solo that names its instrument, other than "Guitar solo", which already was a section before v1.75.0
+export const hasSolo = text => text.split('\n').some(l => { const p = stripColours(l), s = /solo/i.test(p) && !/\{\s*start_of/i.test(p) && sectionLabel(p.trim()); return !!s && /solo/i.test(s.label) && !/^(guitar )?solo( \d+)?$/i.test(s.label); });
 // Lines that are instructions, never words: {c: …}, a hidden "#" line, "=" as typed
 const notWords = l => /^\s*[{#=]/.test(l) || !!loneRep(l);
 // a strum line has x's, or dashes without slash beats ("/ G - - - / C - - -" is a chord line, v1.60.0)
@@ -73,6 +77,8 @@ function sectionLabel(full) {
   return r ? { ...s, rep: r.n, rest: s.rest.slice(m[0].length).replace(/^\s*:?\s*/, '') } : s;
 }
 function sectionAt(line) {
+  const by = SOLO_BY.exec(line);
+  if (by && !by[3] === !by[5]) return { label: `Solo${by[1] ? ' ' + by[1].trim() : ''}${by[2] === ':' ? ': ' : by[2] ? ' - ' : ' '}${by[3]}${by[4].toLowerCase()}${by[5]}`, rest: '', kind: 'part' };
   const m = SECTION_RE.exec(line);
   if (!m) return null;
   const word = m[1].replace(/\s+/g, ' ');
