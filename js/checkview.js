@@ -239,7 +239,7 @@ export function openCheck(opts) {
     pg = Math.max(0, Math.min(n - 1, i));
     zoom.reset();
     const wantO = each && each.o != null ? each.o : pg, wantS = each && each.s != null ? each.s : pg;
-    // The shorter sheet stays on its last page instead of going blank, and its heading says so (v1.73.2, Muz)
+    // The shorter sheet stays on its last page instead of going blank, and its heading says so (v1.77.0, Muz)
     const po = Math.min(wantO, Math.max(nOrig - 1, 0)), ps = Math.min(wantS, Math.max(nStd - 1, 0));
     lbl.textContent = wantO === wantS ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
     bigPrev.hidden = pg <= 0; bigNext.hidden = pg >= n - 1;

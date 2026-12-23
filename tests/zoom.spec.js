@@ -221,7 +221,7 @@ test('Edit Song and Check have one pair of page buttons', async ({ page }) => {
   await expect(page.locator('.ck-pglbl')).toHaveText(/Page 2 of/);
 });
 
-// Compare with a different number of pages: the shorter sheet stays on its last page, never blank (v1.73.2, Muz).
+// Compare with a different number of pages: the shorter sheet stays on its last page, never blank (v1.77.0, Muz).
 for (const [name, lines, shorter, longer, head] of [
   ['original', 150, 0, 1, /ORIGINAL ENDS HERE \(PAGE 2\)/],
   ['standard sheet', 1, 1, 0, /STANDARD ENDS HERE \(PAGE 1\)/],
