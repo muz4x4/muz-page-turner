@@ -151,3 +151,32 @@ test('Check: the original keeps turning when the app lets go of that song in the
   await expect(page.locator('#first-page')).toHaveCount(0);   // page 2 took its place
   await expect(original).toHaveCount(1);
 });
+
+// ‹ › stay on screen while zoomed, and pressing one turns the page at normal size (v1.71.0, Muz).
+test('Check: the blue ‹ › stay put while zoomed, turn the page and go back to normal size', async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.evaluate(async () => {
+    const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+    pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60), notes: [] });
+  });
+  const both = page.locator('.ck-page > canvas'), lbl = page.locator('.ck-pglbl'), btn = n => page.locator('.ck-overlay').getByRole('button', { name: n });
+  await expect(lbl).toHaveText(/Page 1 of [2-9]/);
+  await expect(both).toHaveCount(2);
+  await page.waitForTimeout(200);
+  const before = await both.first().boundingBox(), next = await btn('Next page').boundingBox();
+  await pinch(page, '.ck-page', [before.x + 120, before.y + 150]);
+  expect(await width(both.first())).toBeCloseTo(before.width * 2, 0);
+  await page.locator('.ck-body').evaluate(b => b.dispatchEvent(new Event('scroll')));
+  expect(await btn('Next page').boundingBox()).toEqual(next);
+  await btn('Next page').click();
+  await expect(lbl).toHaveText(/Page 2 of/);
+  expect(await width(both.first())).toBeCloseTo(before.width, 0);
+  await expect(btn('Normal size')).toBeHidden();
+  await pinch(page, '.ck-page', [before.x + 120, before.y + 150]);
+  await expect(btn('Previous page')).toBeVisible();
+  await btn('Normal size').click();
+  expect(await width(both.first())).toBeCloseTo(before.width, 0);
+  await expect(lbl).toHaveText(/Page 2 of/);
+});

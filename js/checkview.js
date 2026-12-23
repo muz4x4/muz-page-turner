@@ -88,7 +88,9 @@ export function openCheck(opts) {
   const bigPrev = h('button', { class: 'ed-bigpg ck-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pg - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg ck-bigpg right', 'aria-label': 'Next page', onclick: () => go(pg + 1) }, '›');
   function placeBig() {
-    const W = wrap.getBoundingClientRect(), a = colO.getBoundingClientRect(), b = colS.getBoundingClientRect();
+    // where the pages are at normal size, so the buttons stay put while the sheets are zoomed (v1.71.0, Muz)
+    const at = c => { const r = c.parentNode.getBoundingClientRect(), left = r.left + c.offsetLeft, top = r.top + c.offsetTop; return { left, top, right: left + c.offsetWidth, bottom: top + c.offsetHeight }; };
+    const W = wrap.getBoundingClientRect(), a = at(colO), b = at(colS);
     const top = Math.max(a.top, W.top + 60), bottom = Math.min(Math.max(a.bottom, b.bottom), W.bottom - 10);
     const y = (top + bottom) / 2 - W.top;
     bigPrev.style.left = (a.left - W.left + 6) + 'px'; bigPrev.style.top = y + 'px';
@@ -112,13 +114,14 @@ export function openCheck(opts) {
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL'), colO),
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, 'STANDARD SHEET'), colS),
       list));
-  wrap.append(bigPrev, bigNext);
+  const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => zoom.reset() }, 'Normal size');   // the same as Play
+  wrap.append(bigPrev, bigNext, normal);
   document.body.append(wrap);
   // Two fingers zoom both sheets together, one finger then moves them; another page is at normal size (v1.70.0).
   const zoom = pinchZoom([colO.parentNode, colS.parentNode], {
     at: t => { const col = t.target.closest('.ck-col') || colO.parentNode, r = col.getBoundingClientRect(), p = col.querySelector('.ck-page'); return [t.clientX - r.left - p.offsetLeft, t.clientY - r.top - p.offsetTop]; },
     size: () => [colO.offsetWidth, Math.max(colO.offsetHeight, colS.offsetHeight)],
-    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); },
+    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); normal.hidden = z <= 1; },
     onRest: sharpen });
   setPedalHandler(dir => go(pg + (dir === 'next' ? 1 : -1)));
   const ro = new ResizeObserver(() => placeBig()); ro.observe(wrap);
