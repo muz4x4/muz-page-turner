@@ -197,5 +197,5 @@ test('Play: the blue ‹ › stay while zoomed, turn the page at normal size, an
   await expect(page.locator('.play .pg')).toContainText('Page 2 of 2');
   await page.waitForTimeout(300);
   await expect(page.locator('.zoom-pill')).toBeHidden();
-  expect(await width(sheet(page))).toBeCloseTo(normal, 0);
+  expect(await sheet(page).evaluate(c => c.style.transform)).not.toContain('scale');
 });
