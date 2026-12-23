@@ -100,7 +100,7 @@ export const HELP = [
     'The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”, at the top. Scanned pages (pictures) can’t be read.',
     'The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets. The blue ‹ › buttons and the pedal turn both, back at normal size. If one sheet has fewer pages, it stays on its last page.',
     'To fix a chord, move the [chord] to the right letter. “? Shorthand” above the words shows everything you can type, with its result: tap an example to put it in at the cursor.',
-    'Repeats: type Chorus x2 and a bold ×2 shows beside the section name. For a few lines, select them and tap “× Repeat”: they get square brackets, a light background and a bold ×2 at the end. Then tap the number of times, or “No repeat” to take it off. Any number works: x3, x 3, (x3) and 3x all mean the same.',
+    'Repeats: type Chorus x2 and a bold ×2 shows beside the section name. For lines, highlight them and tap “× Repeat”: they get square brackets, a light background and a bold ×2 at the end. Then tap the number of times, or “No repeat” to take it off. Any number works: x3, x 3, (x3) and 3x all mean the same.',
     'Repeated parts stay on one page when they fit. If one is longer than a page, its brackets stay open at the page end and the ×2 comes at the real end. Smaller PDF text or 2 columns may fit it on one.',
     'Solos: type Guitar solo, Solo: Guitar, Drum solo, Bass solo and so on, on a line of its own, and it gets a grey band like Verse and Chorus. A plain Solo works too.',
     'Bold: select words and tap B.',

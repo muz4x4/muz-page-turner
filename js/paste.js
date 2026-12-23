@@ -108,9 +108,10 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       curBefore.style.marginLeft = -ta.scrollLeft + 'px';
     }
     // Bring the cursor into view: its line near the top, and sideways when the line is wider than the box.
-    function showCursor() {
-      const before = ta.value.slice(0, ta.selectionStart);
-      ta.scrollTop = Math.max(0, before.split('\n').length - 3) * lineH();
+    // top: stay at this place when the line can be seen there, so the words don't jump (v1.79.2)
+    function showCursor(top) {
+      const before = ta.value.slice(0, ta.selectionStart), y = (before.split('\n').length - 1) * lineH();
+      ta.scrollTop = top != null && y >= top && y + 2 * lineH() <= top + ta.clientHeight ? top : Math.max(0, y - 2 * lineH());
       ta.scrollLeft = 0;
       markCursor();
       const x = curBefore.offsetWidth, room = ta.clientWidth - 60;
@@ -148,6 +149,28 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     if (vv) {
       vv.addEventListener('resize', fitWords);
       for (const ev of ['focus', 'blur']) ta.addEventListener(ev, () => setTimeout(fitWords));
+    }
+    // Shift + arrows, done here instead of by Safari (v1.79.1, Muz: the whole screen flashed). When Safari's own keys
+    // stretch a highlight it forgets this window is pinned to the screen and scrolls the page under it to "show" the
+    // highlight. The same change made from here never scrolls the page, so the box is scrolled here instead.
+    ta.addEventListener('keydown', e => {
+      const way = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'backward', ArrowDown: 'forward' }[e.key], s = getSelection();
+      if (!way || !e.shiftKey || e.ctrlKey || e.isComposing || !s || !s.modify) return;
+      e.preventDefault();
+      const up = way === 'backward' || way === 'forward';
+      s.modify('extend', way, e.metaKey ? (up ? 'documentboundary' : 'lineboundary') : e.altKey ? (up ? 'paragraph' : 'word') : up ? 'line' : 'character');
+      showEnd();
+    });
+    // Scroll the box just enough to show the moving end of the highlight.
+    function showEnd() {
+      const cs = getComputedStyle(ta), at = ta.selectionDirection === 'backward' ? ta.selectionStart : ta.selectionEnd;
+      const lines = ta.value.slice(0, at).split('\n'), lh = lineH(), top = parseFloat(cs.paddingTop) + (lines.length - 1) * lh;
+      if (top < ta.scrollTop) ta.scrollTop = lines.length === 1 ? 0 : top;
+      else if (top + lh > ta.scrollTop + ta.clientHeight) ta.scrollTop = top + lh - ta.clientHeight;
+      const g = document.createElement('canvas').getContext('2d'); g.font = cs.font;
+      const x = parseFloat(cs.paddingLeft) + textInset() + g.measureText(lines.at(-1)).width;
+      if (x - 20 < ta.scrollLeft) ta.scrollLeft = x - 20;
+      else if (x + 20 > ta.scrollLeft + ta.clientWidth) ta.scrollLeft = x + 20 - ta.clientWidth;
     }
     const pills = h('div', { class: 'pc-pills' });
     const prev = h('div', { class: 'pc-prev' });
@@ -220,39 +243,59 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       h('button', { class: 'btn small', 'aria-label': 'Bigger text', onclick: () => setT(1) }, 'A+'));
     // Repeat, Bold and the shorthand pop-up (v1.72.0, Muz). They keep the words box selected, so the selection is not lost.
     let spotSel = [0, 0];
+    // What is highlighted. A box that has lost the keyboard may not say so any more in Safari: then the last highlight counts (v1.79.2).
+    let lastSel = null;
+    const sel = () => (document.activeElement === ta || !lastSel || lastSel[1] > ta.value.length ? [ta.selectionStart, ta.selectionEnd] : lastSel);
     const tool = (label, name, fn) => h('button', { class: 'btn small', type: 'button', 'aria-label': name, onpointerdown: e => e.preventDefault(), onmousedown: e => e.preventDefault(), onclick: fn }, label);
-    const words = f => { const x = f(ta.value, ta.selectionStart, ta.selectionEnd); if (x) apply(x); return !!x; };
-    function apply({ a, b, text, from, to }) {
+    const words = (f, [s, e] = sel()) => { const x = f(ta.value, s, e); if (x) apply(x); return !!x; };
+    function apply({ a, b, text, from, to, rows = 0 }) {
+      const top = Math.max(0, ta.scrollTop + rows * lineH());
       ta.focus(); ta.setSelectionRange(a, b);
       // typed in, not set, so the iPad's own Undo can take it back
       const want = ta.value.slice(0, a) + text + ta.value.slice(b);
       try { document.execCommand(text ? 'insertText' : 'delete', false, text); } catch { /* set below */ }
       if (ta.value !== want) { ta.value = want; ta.dispatchEvent(new Event('input', { bubbles: true })); }
-      ta.setSelectionRange(from, to); showCursor(); ta.setSelectionRange(from, to);
+      ta.setSelectionRange(from, to); showCursor(top); ta.setSelectionRange(from, to);
+      lastSel = [from, to];
     }
     // Repeat starts at ×2 and shows the other numbers, for lines played 3 or 4 times (v1.74.0, Muz)
-    const times = n => words((v, a, b) => repeatTimes(v, a, b, n));
+    let target = [0, 0];   // the lines the numbers are for
+    const times = (n, at) => words((v, a, b) => repeatTimes(v, a, b, n), at);
     const timesRow = h('div', { class: 'pc-times', role: 'group', 'aria-label': 'How many times', hidden: true });
     // the row moves the words box down or up: it must still stop above the on-screen keyboard
     const rowOn = on => { if (timesRow.hidden === !on) return; timesRow.hidden = !on; if (vv) fitWords(); };
     const showTimes = now => {
-      const pick = (label, name, n) => { const b = tool(label, name, () => { times(n); rowOn(false); }); b.classList.toggle('on', n === now); return b; };
+      const pick = (label, name, n) => { const b = tool(label, name, () => { rowOn(false); times(n, target); }); b.classList.toggle('on', n === now); return b; };
       timesRow.replaceChildren(...[...new Set([2, 3, 4, 5, 6, 7, 8, now])].map(n => pick('×' + n, n + ' times', n)), pick('No repeat', 'No repeat', 0));
+      target = sel();
       rowOn(true);
     };
+    // Another highlight, however it was made (the iPad's blue handles send no tap or key): the numbers were for the old one
+    let selT = 0;
+    const onPick = () => {
+      if (!ta.isConnected) { document.removeEventListener('selectionchange', onPick); return; }
+      clearTimeout(selT);
+      selT = setTimeout(() => {   // Safari may say 0 for a moment while the box is being selected again
+        if (document.activeElement !== ta) return;
+        lastSel = [ta.selectionStart, ta.selectionEnd];
+        if (lastSel[0] !== target[0] || lastSel[1] !== target[1]) rowOn(false);
+      }, 60);
+    };
+    document.addEventListener('selectionchange', onPick);
+    for (const ev of ['select', 'blur']) ta.addEventListener(ev, onPick);
     ta.addEventListener('pointerdown', () => rowOn(false));
     ta.addEventListener('keydown', () => rowOn(false));
     const toolRow = h('div', { class: 'pc-tools' },
       tool([h('b', null, '×'), ' Repeat'], 'Repeat the selected lines', () => {
         if (!timesRow.hidden) { rowOn(false); return; }
-        const now = repeatNow(ta.value, ta.selectionStart, ta.selectionEnd);
+        const now = repeatNow(ta.value, ...sel());
         if (now || times(2)) showTimes(now || 2);
-        else toast('Select the lines that repeat, or tap one line, then tap Repeat');
+        else toast('Highlight the lines that repeat, or tap one line, then tap Repeat');
       }),
       tool(h('b', null, 'B'), 'Bold', () => words((v, a, b) => wrapEdit(v, a, b, 'b', 'loud'))),
       tool('? Shorthand', 'Shorthand help', () => {
-        spotSel = [ta.selectionStart, ta.selectionEnd];
-        openShorthand(ins => { ta.setSelectionRange(...spotSel); words((v, a, b) => insertEdit(v, a, b, ins)); });
+        spotSel = sel();
+        openShorthand(ins => { words((v, a, b) => insertEdit(v, a, b, ins), spotSel); });
       }));
     setT(0);
     // The preview shows one page at a time, with buttons to go left and right (Muz, v1.50.0)

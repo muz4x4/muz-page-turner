@@ -59,6 +59,9 @@ export const looksNew = text => /start_of_repeat/i.test(text) || text.split('\n'
 export const hasBand = text => parseSong(text).items.some(it => it.type === 'tag');
 // A solo that names its instrument, other than "Guitar solo", which already was a section before v1.75.0
 export const hasSolo = text => text.split('\n').some(l => { const p = stripColours(l), s = /solo/i.test(p) && !/\{\s*start_of/i.test(p) && sectionLabel(p.trim()); return !!s && /solo/i.test(s.label) && !/^(guitar )?solo( \d+)?$/i.test(s.label); });
+// Two typed lines that make one line of the sheet: chords over their words, or strums over their accents
+export const isPair = (l, next) => !!next && !!next.trim() && !TAB_RE.test(l) && !TAB_RE.test(next) && !/[{<]/.test(l) && (/^\s*strum(?:ming)?\s*:/i.test(l) || (chordOnly(l) && isStrum(l)) ? ACCENT_RE.test(next)
+  : chordOnly(l) && !hasBar(l) && !hasInline(l) && !chordOnly(next) && !hasInline(next) && !sectionLabel(next.trim()) && !/^\s*strum/i.test(next) && !notWords(next));
 // Lines that are instructions, never words: {c: …}, a hidden "#" line, "=" as typed
 const notWords = l => /^\s*[{#=]/.test(l) || !!loneRep(l);
 // a strum line has x's, or dashes without slash beats ("/ G - - - / C - - -" is a chord line, v1.60.0)

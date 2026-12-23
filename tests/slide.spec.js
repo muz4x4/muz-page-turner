@@ -106,3 +106,46 @@ test('Edit Song: Shift with an arrow highlights in a text box, and the pedal sti
   await page.keyboard.press('ArrowRight');   // the pedal: no Shift
   await expect(at).toHaveText('Page 2 of 2');
 });
+
+// Safari scrolls the whole page when its own Shift + arrow stretches a highlight past the edge of what can be seen,
+// even though the window is pinned (v1.79.1, Muz: the screen flashed). Here the words box runs off the bottom.
+test('Shift with the arrows never moves the page, even with the last line out of sight', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  await page.evaluate(() => {
+    document.documentElement.style.cssText = document.body.style.cssText = 'overflow:visible;height:auto';
+    document.querySelector('.modal-back').style.bottom = '-700px';
+    Object.assign(document.querySelector('.pc-modal').style, { height: '1894px', maxHeight: 'none' });
+    window.moves = []; addEventListener('scroll', () => { if (scrollY) moves.push(scrollY); });
+  });
+  await select(page, SONG.length - 6, SONG.length - 6);
+  expect((await box(page)).bottom).toBeGreaterThan(1194);
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) { await page.keyboard.press('Shift+' + k); await page.waitForTimeout(60); }
+  expect(await page.evaluate(() => [scrollY, ...moves])).toEqual([0]);
+});
+
+test('Shift with the arrows highlights as before, and the words box follows the moving end', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  const at = () => page.locator(WORDS).evaluate(t => [t.selectionStart, t.selectionEnd]), press = async (k, n) => { for (let i = 0; i < n; i++) await page.keyboard.press(k); };
+  const seen = () => page.locator(WORDS).evaluate(t => {   // the line at the moving end is inside the box
+    const end = t.selectionDirection === 'backward' ? t.selectionStart : t.selectionEnd, cs = getComputedStyle(t), lh = parseFloat(cs.lineHeight);
+    const top = parseFloat(cs.paddingTop) + (t.value.slice(0, end).split('\n').length - 1) * lh - t.scrollTop;
+    return top > -1 && top + lh < t.clientHeight + 1;
+  });
+  const L = SONG.split('\n'), start = n => L.slice(0, n).join('\n').length + (n ? 1 : 0);
+  await select(page, start(3) + 4, start(3) + 4);
+  await press('Shift+ArrowRight', 3);
+  expect(await at()).toEqual([start(3) + 4, start(3) + 7]);
+  await press('Shift+ArrowLeft', 5);      // back past where it began
+  expect(await at()).toEqual([start(3) + 2, start(3) + 4]);
+  await press('Shift+ArrowRight', 2);
+  await press('Shift+ArrowDown', 50);
+  expect((await at())[0]).toBe(start(3) + 4);
+  expect(SONG.slice(0, (await at())[1]).split('\n').length).toBe(54);
+  expect(await seen()).toBe(true);
+  await press('Shift+ArrowUp', 53);
+  expect((await at())[1]).toBe(start(3) + 4);
+  expect((await at())[0]).toBeLessThan(start(1));
+  expect(await seen()).toBe(true);
+  await page.keyboard.press('ArrowRight');   // a plain arrow still ends the highlight
+  const [a, b] = await at(); expect(a).toBe(b);
+});
