@@ -261,11 +261,11 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
       if (!r) { panel = null; return drawMore(); }
       const free = k => k >= 0 && k < b.bars.length && !repeatAt(b, k), full = k => free(k) && b.bars[k].length > 0;
       const pick = (label, value, less, plus, key, by) => h('div', { class: 'bt-pick' }, h('span', null, label),
-        h('button', { class: 'btn', 'aria-label': label + ' down', disabled: !less, onclick: () => setRepeat(key, r[key] - by) }, '−'), h('b', null, value),
+        h('button', { class: 'btn', 'aria-label': label + ' down', disabled: !less, onclick: () => setRepeat(key, r[key] - by) }, '−'), h('b', { class: /^N/.test(value) ? 'word' : '' }, value),
         h('button', { class: 'btn', 'aria-label': label + ' up', disabled: !plus, onclick: () => setRepeat(key, r[key] + by) }, '+'));
       more.className = 'bt-more rep';
       more.replaceChildren(pick('From bar', String(r.a + 1), free(r.a - 1), r.a < r.z, 'a', 1), pick('To bar', String(r.z + 1), r.z > r.a, full(r.z + 1), 'z', 1),
-        pick('Times', '×' + r.n, r.n > 2, r.n < MAX_TIMES, 'n', 1), btn('btn', noRepeat, 'No repeat'));
+        pick('Times', r.n > 1 ? '×' + r.n : 'No number', r.n > 1, r.n < MAX_TIMES, 'n', 1), btn('btn', noRepeat, 'No repeat'));
     }
   }
   function drawNames() {

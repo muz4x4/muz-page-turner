@@ -6,6 +6,7 @@ const BEAT = { id: 'b1', x: 0.3, y: 0.4, s: 0.0098, c: '#ff0000', box: false, si
 
 // v1.82.0: triplets (one with a rest, one long and short, one with an accent), ties and repeats
 const BEAT82 = { ...BEAT, bars: [[{ d: 'e', tr: 1, t: 'E' }, { d: 'e', tr: 1, r: 1 }, { d: 'e', tr: 1, tie: 1 }, { d: 'q', tr: 2 }, { d: 'e', tr: 2 }, { d: 'h', tie: 1 }], [{ d: 'q', tr: 1, acc: 1 }, { d: 'q', tr: 1 }, { d: 'q', tr: 1 }, { d: 'h', tie: 1 }]], reps: [{ a: 0, z: 0, n: 3 }, { a: 1, z: 1, n: 2 }] };
+const NONUM = { ...BEAT82, reps: [{ a: 0, z: 0, n: 1 }, { a: 1, z: 1, n: 1 }] };      // v1.82.1: repeat signs with no number
 
 async function openEditor(page, { beats = [], held = [], text = 'Count in 4', pages = 2 } = {}) {
   await openApp(page);
@@ -155,7 +156,7 @@ test('a beat dropped on the banner stays on it, the banner grows, and it can be 
   await expect.poll(async () => (await saved(page, id)).banner.length).toBe(1);
 });
 
-for (const [what, beat] of [['a beat', BEAT], ['triplets, ties and repeats', BEAT82]]) test(`Play and the PDF with notes show ${what} in the same place, on the sheet and on the banner`, async ({ page }) => {
+for (const [what, beat] of [['a beat', BEAT], ['triplets, ties and repeats', BEAT82], ['repeats with no number', NONUM]]) test(`Play and the PDF with notes show ${what} in the same place, on the sheet and on the banner`, async ({ page }) => {
   await openApp(page);
   const r = await page.evaluate(async beat => {
     const { PDFDocument } = await import('/vendor/pdf-lib/pdf-lib.esm.min.js'), { addSongFromPdf } = await import('/js/store.js');
@@ -379,3 +380,23 @@ for (const [shape, size, [top, right, bottom, left]] of [['iPad', { width: 820, 
     }, [top, right, bottom, left]);
     expect(out).toEqual([]);
   });
+
+test('a repeat can show its signs with no number (Muz, v1.82.1)', async ({ page }) => {
+  const id = await newBeat(page), more = bt(page).locator('.bt-more'), numbers = bt(page).locator('.bt-strip g text');
+  const wide = () => page.evaluate(() => [document.querySelector('.bt-strip').layout.w, document.querySelector('.bt-strip').layout.signs.length]);
+  await tap(page, 'Semibreve');
+  await tap(page, 'Repeat');
+  await expect(numbers).toHaveText(['×2']);
+  const [w2] = await wide();
+  await tap(page, 'Times down');
+  await expect(more.locator('b')).toHaveText(['1', '1', 'No number']);
+  await expect(bt(page).getByRole('button', { name: 'Times down' })).toBeDisabled();
+  await expect(numbers).toHaveCount(0);
+  const [w1, signs] = await wide();
+  expect(signs, 'both signs are still there').toBe(2);
+  expect(w1, 'no gap left where the number was').toBeLessThan(w2 - 2);
+  await tap(page, 'Times up');
+  await expect(numbers).toHaveText(['×2']);
+  await tap(page, 'Times down');
+  expect((await put(page, id)).reps).toEqual([{ a: 0, z: 0, n: 1 }]);
+});

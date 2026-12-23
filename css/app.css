@@ -1481,6 +1481,7 @@ body.simple .full-only { display: none !important; }
 .bt-pick { display: flex; align-items: center; gap: 6px; }
 .bt-pick span { color: var(--muted); font-size: 14px; font-weight: 700; }
 .bt-pick b { min-width: 34px; text-align: center; font-size: 20px; }
+.bt-pick b.word { font-size: 15px; white-space: nowrap; }
 .bt-pick .btn { min-width: 44px; padding: 0 10px; }
 .bt-note { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; min-height: 92px; padding: 6px 2px 7px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); font-size: 14px; font-weight: 700; line-height: 1.15; touch-action: manipulation; }
 .bt-note.rest { background: #1e2430; }

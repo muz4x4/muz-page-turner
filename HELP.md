@@ -158,7 +158,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 5. Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.
 6. Beat: makes a few bars of rhythm. Tap notes and rests to add them, and the bar lines go in by themselves. Each bar says if it is full. Pick a time signature, or Custom for any other, and a name for under each note if you want one.
 7. Triplet: opens ready-made triplets, such as three quavers, or a crotchet and a quaver. Tap one to put it in, then tap any of its notes to change it. The triplet always stays full: a longer note takes room from the next one, and a shorter one leaves a rest. To turn notes you already have into a triplet, tap the first one, then Triplet, then “Make these notes a triplet”. “Take the 3 off” undoes it.
-8. Repeat: repeats the bars you have made, twice to start with. Pick the first bar, the last bar and how many times. Tap a repeat sign to change it later.
+8. Repeat: repeats the bars you have made, twice to start with. Pick the first bar, the last bar and how many times. Tap − at ×2 for “No number”, which shows the repeat signs on their own. Tap a repeat sign to change it later.
 9. Tie: tap a note, then Tie, to hold it into the next note. It works across bar lines, repeat signs and triplets. On the last note of a repeat at the end of the beat, it holds back into the start of the repeat.
 10. In the Beat editor, tap a note to change or delete it. With a Bluetooth keyboard or the pedal, the arrows go from note to note, and Delete removes one.
 11. On the sheet, tap a beat to select it, drag it to move it, drag its corner to change its size, and tap it again to edit it. Drop it on the banner and it stays on the banner.
