@@ -27,6 +27,15 @@ function append(el, children) {
 }
 
 const P = {
+  bin: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  person: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  send: '<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12.5V20.5h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  receive: '<path d="M12 3.5V15M7.5 10.5L12 15l4.5-4.5M5 12.5V20.5h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  toset: '<path d="M3.5 12h10M9.5 7.5L14 12l-4.5 4.5M14 4.5h6.5v15H14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  zoomin: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.5 20.5l-5-5M7.5 10.5h6M10.5 7.5v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  zoomout: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.5 20.5l-5-5M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   tapzones: '<rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4v16" stroke="currentColor" stroke-width="2" stroke-dasharray="2.5 2"/><circle cx="15" cy="12" r="2.6" fill="currentColor"/>',
   buttons: '<rect x="2.5" y="8" width="7.5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="8" width="7.5" height="8" rx="2.5" fill="currentColor"/>',
   select: '<rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12.2l2.8 2.8L16.2 9.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -72,25 +81,31 @@ export function toast(msg, action) {
   toastTimer = setTimeout(() => el.remove(), action ? (action.ms || 10000) : 3500);
 }
 
-export function modal(build, { onClose } = {}) {
+// mayClose: asked before a tap outside closes the window (resolve false to stay).
+export function modal(build, { onClose, mayClose } = {}) {
   const back = h('div', { class: 'modal-back' });
   const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
   back.appendChild(box);
   const close = () => { back.remove(); onClose && onClose(); };
-  back.addEventListener('pointerdown', e => { if (e.target === back) close(); });
+  back.addEventListener('pointerdown', async e => { if (e.target === back && (!mayClose || await mayClose())) close(); });
   build(box, close);
   document.body.appendChild(back);
   return close;
 }
 
-export function confirmBox(title, text, okLabel = 'OK', danger = false) {
+// The top of a window that changes something: the main button is always top right, with Cancel beside it (v1.70.0).
+// Yes/No questions (confirmBox) keep their buttons under the question.
+export const actionHead = (title, onCancel, ...main) => h('div', { class: 'modal-head' }, h('h2', null, title),
+  h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: onCancel }, 'Cancel'), ...main));
+
+export function confirmBox(title, text, okLabel = 'OK', danger = false, noLabel = 'Cancel') {
   return new Promise(resolve => {
     modal((box, close) => {
       box.append(
         h('div', { class: 'modal-head' }, h('h2', null, title)),
         h('p', { style: { margin: 0, color: 'var(--muted)' } }, text),
         h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-          h('button', { class: 'btn', onclick: () => { resolve(false); close(); } }, 'Cancel'),
+          h('button', { class: 'btn', onclick: () => { resolve(false); close(); } }, noLabel),
           h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => { resolve(true); close(); } }, okLabel)),
       );
     }, { onClose: () => resolve(false) });

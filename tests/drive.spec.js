@@ -3,7 +3,7 @@ import { test, expect, openApp, restore, fixture } from './helpers.js';
 const FOLDER = 'application/vnd.google-apps.folder', DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 // A small pretend Google Drive. It records every request that could change something.
-async function fakeDrive(page) {
+async function fakeDrive(page, pdf = '%PDF-1.4 pretend') {
   const files = [
     { id: 'pints', name: 'The Pints', mimeType: FOLDER, parents: ['shared'] },
     { id: 'pints-lists', name: 'Play Lists', mimeType: FOLDER, parents: ['pints'] },
@@ -31,7 +31,7 @@ async function fakeDrive(page) {
     if (method === 'GET') {
       if (url.pathname.endsWith('/about')) return json({ storageQuota: { limit: '15000000000', usage: '1000' } });
       if (!id) return json({ files: files.filter(f => match(f, url.searchParams.get('q') || '')) });
-      return route.fulfill({ status: 200, headers: cors, contentType: 'application/pdf', body: '%PDF-1.4 pretend' });
+      return route.fulfill({ status: 200, headers: cors, contentType: 'application/pdf', body: pdf });
     }
     const body = (req.postDataBuffer() || '').toString(), meta = /\{[\s\S]*?"parents":\["([^"]*)"\]/.exec(body);
     const change = { method, id, action, parent: meta ? meta[1] : null, add: url.searchParams.get('addParents'), upload: url.pathname.startsWith('/upload/') };
@@ -210,4 +210,53 @@ test('once Google Drive was looked at, the backup button stops saying “Not che
   await page.waitForTimeout(4500);   // the app looks a few seconds after it opens
   await page.locator('#backupBtn').click();
   await expect(page.locator('.bk-others')).toContainText('none found');
+});
+
+test('a Pints sheet goes onto the video song with the same name, and The Pints is only read', async ({ page }) => {
+  const data = JSON.parse(fixture('backup-v1.65.json')), pdf = Buffer.from(data.songs.find(s => s.id === 'song1').pdf, 'base64');
+  const v = data.songs.find(s => s.id === 'video1');
+  v.name = 'Example'; v.artist = 'Kept Artist'; v.banner.text = 'Capo 2';
+  const drive = await fakeDrive(page, pdf);
+  await openApp(page);
+  await restore(page, JSON.stringify(data));
+  const link = v.youtube, count = data.songs.filter(s => s.kind !== 'runsheet').length;
+  await page.getByRole('button', { name: '+ Add songs' }).click();
+  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
+  await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();   // it used to say “In library” and offer nothing
+  await expect(page.locator('.toast')).toContainText('now has its sheet');
+  await expect(page.locator('.row', { hasText: 'Example.docx' })).toContainText('In library');
+  const after = await page.evaluate(async () => { const { db } = await import('/js/db.js'); return { songs: (await db.getAll('songs')).filter(s => s.kind !== 'runsheet'), pdf: !!(await db.get('pdfs', 'video1')) }; });
+  expect(after.songs).toHaveLength(count);
+  expect(after.songs.find(s => s.id === 'video1')).toMatchObject({ name: 'Example', artist: 'Kept Artist', youtube: link, pageCount: 2, banner: { text: 'Capo 2' } });
+  expect(after.pdf).toBe(true);
+  expectPintsUntouched(drive);
+});
+
+test('“Find its sheet in The Pints” puts the file you pick on that video song', async ({ page }) => {
+  const data = JSON.parse(fixture('backup-v1.65.json')), pdf = Buffer.from(data.songs.find(s => s.id === 'song1').pdf, 'base64');
+  data.songs.find(s => s.id === 'video1').name = 'Exam';   // not the file's name
+  const drive = await fakeDrive(page, pdf);
+  await openApp(page);
+  await restore(page, JSON.stringify(data));
+  await page.getByRole('button', { name: 'More for Exam', exact: true }).click();
+  await page.getByRole('button', { name: 'Find its sheet in The Pints' }).click();
+  await expect(page.locator('main h1')).toHaveText('Find a sheet for “Exam”');
+  await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();
+  await expect(page.locator('.toast')).toContainText('“Exam” now has its sheet');
+  expectPintsUntouched(drive);
+});
+
+test('a damaged file from The Pints leaves the video song as it was', async ({ page }) => {
+  const data = JSON.parse(fixture('backup-v1.65.json'));
+  data.songs.find(s => s.id === 'video1').name = 'Example';
+  const drive = await fakeDrive(page);   // its “PDF” is not a real one
+  await openApp(page);
+  await restore(page, JSON.stringify(data));
+  await page.getByRole('button', { name: '+ Add songs' }).click();
+  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
+  await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();
+  await expect(page.locator('.status-err')).toContainText('Error');
+  const s = await page.evaluate(async () => { const { db } = await import('/js/db.js'); return { song: await db.get('songs', 'video1'), pdf: await db.get('pdfs', 'video1') }; });
+  expect(s.song.pageCount).toBe(0); expect(s.pdf).toBeFalsy();
+  expectPintsUntouched(drive);
 });

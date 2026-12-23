@@ -1,6 +1,6 @@
 // "Paste chords" window: paste a song from a chord website (or open a ChordPro file), see the
 // standard sheet, then add it to the Library as a normal song (a PDF made by the app).
-import { h, toast, modal, pickFiles, clearable } from './ui.js';
+import { h, icon, toast, modal, confirmBox, pickFiles, clearable } from './ui.js';
 import { addSongFromPdf } from './store.js';
 import { toChordPro, makeSheetPdf, originalKey, songChords, rebuildSheet } from './chordpro.js';
 import { applyStandard, isStandard, ORIG } from './standard.js';
@@ -36,6 +36,7 @@ function siteRow() {
 export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null, { compare = false } = {}) {
   const cs = conv && conv.song;
   let shut = () => {};
+  let mayDrop = async () => true;
   modal((box, close) => {
     box.classList.add('pc-modal');
     const opts = song ? { size: 'fit', cols: 1, inline: false, ...song.chordpro.opts } : loadOpts();
@@ -49,6 +50,16 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       placeholder: 'Paste the song here.\n\nIn Safari, open the song on a chord website, select the chords and words, tap Copy, then come back and tap here › Paste.\nSection names like [Verse] or Chorus:, bar lines | C#m | % | and strum lines are kept.' });
     if (song) ta.value = song.chordpro.text;
     if (conv) ta.value = conv.text;
+    // Leaving with something typed or pasted asks first, also for a tap outside the window (v1.70.0)
+    const startText = ta.value;
+    let asking = false;
+    mayDrop = async () => {
+      if (ta.value === startText) return true;
+      if (asking) return false;
+      asking = true;
+      const ok = await confirmBox(song || conv ? 'Drop your changes?' : 'Drop what you pasted?', 'It is not saved yet and can’t be brought back.', 'Drop it', true, 'Keep editing');
+      asking = false; return ok;
+    };
     ta.addEventListener('input', later);
     // The iPad's own cursor is a hair-thin line: an amber band marks its line and a thick bar its letter (v1.67.1, Muz).
     // The hidden copy of the words before the cursor puts the bar at the right spot, tabs and all.
@@ -99,7 +110,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const ckSong = cs || stdSong;
     const checkBtn = h('button', { class: 'btn ck-open', hidden: !ckSong, onclick: () => showCheck() }, 'Compare ›');
     // Cancel on Make standard sheet goes back to Edit Song for the song (Muz, v1.51.0)
-    function cancel() { close(); const f = (conv && conv.onCancel) || onCancel; f && f(); }
+    async function cancel() { if (!await mayDrop()) return; close(); const f = (conv && conv.onCancel) || onCancel; f && f(); }
     function showCheck() {
       if (!issues) return;
       if (editing && ta.value !== editFrom) editing.done = 'edited';
@@ -110,7 +121,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         getStdBytes: async () => (await sheetOut()).bytes,
         onEdit: (x, page) => {
           ckPage = page; editing = x; editFrom = ta.value;
-          checkBtn.textContent = 'Save & back to compare'; checkBtn.classList.add('primary');
+          checkBtn.textContent = 'Save & back to compare';
           if (x && x.find) selectLine(x.find, x.occ || 0);
         },
         onUse: () => save(),
@@ -165,15 +176,15 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const pgLbl = h('b', { class: 'pc-pglbl' });
     const pgNav = h('div', { class: 'pc-pgnav', hidden: true }, pgPrev, pgLbl, pgNext);
     // tell people the sheet can be tapped (Muz, v1.61.6)
-    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, '👆 Tap the sheet to put the cursor at that spot in the words. Pinch to zoom.');
+    const tapHint = h('div', { class: 'pc-taphint', hidden: true }, 'Tap the sheet to put the cursor at that spot in the words. Pinch to zoom.');
     // Zoom the sheet to tap the exact letter; another page starts at normal size (v1.68.0, Muz)
     let drawnFrom = null, sheetDoc = null;
     const zoomPct = h('button', { class: 'btn small pc-zpct', 'aria-label': 'Back to normal size', onclick: () => zoom.reset() }, '100%');
     // a cue on the sheet itself that it zooms, gone while zoomed in (v1.68.4, Muz)
-    const zoomCue = h('div', { class: 'pc-zcue' }, '🤏 Pinch to zoom in · or tap 🔍+');
-    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true }, h('span', { class: 'pc-zlbl' }, '🔍 Zoom'),
-      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, '🔍−'), zoomPct,
-      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, '🔍+'));
+    const zoomCue = h('div', { class: 'pc-zcue' }, 'Pinch to zoom in · or tap Zoom +');
+    const zoomBtns = h('div', { class: 'pc-zbtns', hidden: true }, h('span', { class: 'pc-zlbl' }, 'Zoom'),
+      h('button', { class: 'btn small', 'aria-label': 'Zoom out', onclick: () => zoom.step(-1) }, icon('zoomout')), zoomPct,
+      h('button', { class: 'btn small', 'aria-label': 'Zoom in', onclick: () => zoom.step(1) }, icon('zoomin')));
     const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { zoomPct.textContent = Math.round(z * 100) + '%'; zoomCue.hidden = z > 1; },
       sharpen: async w => {
         const d = drawnFrom; if (!d) return null;
@@ -328,5 +339,5 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     }
     shut = () => { job++; clearTimeout(timer); zoom.reset(); closeDoc(); };
     setTimeout(update, 0);   // after the window is on screen, so the preview knows its width
-  }, { onClose: () => { shut(); onClose && onClose(); } });
+  }, { mayClose: () => mayDrop(), onClose: () => { shut(); onClose && onClose(); } });
 }

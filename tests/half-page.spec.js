@@ -31,9 +31,9 @@ for (const [name, width, height, presses] of screens) for (const banner of [fals
     }
     expect(last.to, 'the bottom of the page is reached').toBeGreaterThan(0.998);
     if (!banner) expect(n).toBe(presses);
-    await expect(page.locator('.play .pg')).toContainText('p1/2');
+    await expect(page.locator('.play .pg')).toContainText('Page 1 of 2');
     await press(page, 'ArrowRight');
-    await expect(page.locator('.play .pg')).toContainText('p2/2');
+    await expect(page.locator('.play .pg')).toContainText('Page 2 of 2');
     await press(page, 'ArrowLeft');   // and back lands on the bottom of page 1
     expect((await onShow(page)).to).toBeGreaterThan(0.998);
   });

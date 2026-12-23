@@ -1,14 +1,12 @@
-// Filter chips for song lists: All, Sheets, YouTube only, Has YouTube, No YouTube.
+// Filter chips for song lists: All, Sheets, Videos.
 import { h } from './ui.js';
 import { state, isVideoSong } from './store.js';
 import { artistTest, artistSearch } from './artists.js';
 
 export const FILTERS = [
   { id: 'all', label: 'All', test: () => true },
-  { id: 'video', label: 'YouTube only', parts: ['yt', 'YouTube only'], test: s => isVideoSong(s) },
   { id: 'sheets', label: 'Sheets', parts: ['page', 'Sheets'], test: s => !isVideoSong(s) },
-  { id: 'hasyt', label: 'Sheets + YouTube', parts: ['page', 'Sheets +', 'yt', 'YouTube'], test: s => !isVideoSong(s) && !!s.youtube },
-  { id: 'noyt', label: 'Sheets, no YouTube', parts: ['page', 'Sheets, no YouTube'], test: s => !isVideoSong(s) && !s.youtube },
+  { id: 'video', label: 'Videos', parts: ['yt', 'Videos'], test: s => isVideoSong(s) },
 ];
 // Small marks on the chips (v1.41.0, Muz): the YouTube logo and the grey page mark used on Library rows.
 const SVG = {

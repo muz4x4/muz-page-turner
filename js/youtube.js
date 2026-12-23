@@ -1,9 +1,9 @@
 // One YouTube link per song, played in a floating window with big practice buttons:
 // play/pause, back 1/2/3/5/10 seconds and playback speed. Needs internet (YouTube streams it).
-import { h, icon, toast, modal, confirmBox } from './ui.js';
+import { h, icon, toast, modal, confirmBox, actionHead } from './ui.js';
 import { saveSong, state, addYouTubeSong, newSetlistWith, isVideoSong, saveSetlist } from './store.js';
 import { createFloatWin } from './floatwin.js';
-import { controlLayout } from './ytlayout.js';
+import { controlLayout, isPhone } from './ytlayout.js';
 
 // Speed ladder for − / +: 0.05 steps from 0.25× to 1.5×, then 2×, 2.5×, 3× (Muz, 19 Dec).
 const STEP_RATES = [...Array.from({ length: 26 }, (_, i) => Math.round((0.25 + i * 0.05) * 100) / 100), 2, 2.5, 3];
@@ -168,7 +168,7 @@ export function editLink(song, onChanged) {
     const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
       try { input.value = (await navigator.clipboard.readText()).trim(); } catch { toast('Tap and hold in the box, then Paste'); }
     } }, 'Paste') : null;
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'YouTube link'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+    box.append(actionHead('YouTube link', close, h('button', { class: 'btn primary', onclick: save }, 'Save')),
       h('p', { class: 'hint' }, `One video for “${song.name}”. In YouTube tap Share › Copy link, then paste it here.`),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err,
       h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
@@ -176,8 +176,7 @@ export function editLink(song, onChanged) {
           delete song.youtube; delete song.ytRate; await saveSong(song);
           if (cur && cur.song === song) cur.win.close();
           close(); toast('YouTube link removed'); onChanged && onChanged();
-        } }, 'Remove link') : null,
-        h('button', { class: 'btn primary', onclick: save }, 'Save')));
+        } }, icon('bin'), 'Remove link') : null));
     setTimeout(() => input.focus(), 50);
   });
 }
@@ -311,7 +310,7 @@ function markControls(getP, after) {
   const isLocked = () => { const s = getP().song; return !!(s && s.ytStart != null && !unlocked); };
   const relock = () => { clearTimeout(lockT); lockT = null; if (!unlocked) return; unlocked = false; show(); };
   const armLock = () => { clearTimeout(lockT); lockT = setTimeout(() => { if (fine) { armLock(); return; } relock(); }, 15000); };
-  const lockedMsg = () => toast('The start is locked. Tap 🔒 Locked first to change it.');
+  const lockedMsg = () => toast('The start is locked. Tap Locked first to change it.');
   const clearFlag = async song => {
     const was = song.ytStart; delete song.ytStart; await saveSong(song); relock(); show();
     toast('Start flag cleared: videos open at 0:00', { label: 'Undo', fn: async () => { song.ytStart = was; await saveSong(song); show(); } });
@@ -395,7 +394,7 @@ function markControls(getP, after) {
     if (song !== lockSong) { lockSong = song; if (unlocked) { unlocked = false; clearTimeout(lockT); } }
     const lk = has && !unlocked, open = has && unlocked;
     setBtn.classList.toggle('yt-locked', lk); setBtn.classList.toggle('yt-unlocked', open);
-    setLbl.textContent = lk ? '🔒 Locked' : open ? '🔓 Set start' : 'Set start'; setFlag.style.display = lk ? 'none' : '';
+    setLbl.className = 'ic-lbl'; setLbl.replaceChildren(...(lk ? [icon('lock'), 'Locked'] : open ? [icon('unlock'), 'Set start'] : ['Set start'])); setFlag.style.display = lk ? 'none' : '';
     setBtn.setAttribute('aria-label', lk ? 'Start locked: tap to unlock' : 'Set the start here');
     fineBtn.classList.toggle('yt-lk-dim', lk); clearBtn.classList.toggle('yt-lk-dim', lk);
     if (has) markLbl.textContent = fmtT(song.ytStart);
@@ -414,19 +413,20 @@ function playerGroups(b) {
   return [
     { id: 'N', name: 'Song', items: [I('pos', b.line.pos), I('title', b.line.title)],
       layout: () => ({ cols: 6, rows: 1, at: { pos: [1, 1, 1, 1], title: [2, 1, 4, 1] }, same: [['pos', 'title']] }) },
-    { id: 'A', name: 'Play ±10 s', items: [I('play', b.play, true), I('fwd10', b.fwd10), I('back10', b.back10)], was: ['play', 'back10', 'fwd10'] },
+    { id: 'A', name: 'Play', items: [I('play', b.play, true), I('back10', b.back10), I('b5', b.backs[3]), I('fwd10', b.fwd10)],
+      layout: () => ({ cols: 3, rows: 5, at: { play: [1, 1, 3, 3], back10: [1, 4, 1, 2], b5: [2, 4, 1, 2], fwd10: [3, 4, 1, 2] }, same: [['back10', 'b5', 'fwd10']] }) },
     { id: 'T', name: 'Time', items: [I('time', b.time)] },
     { id: 'B', name: 'Songs', items: [I('prev', b.prev), I('next', b.next)] },
     // Auto-next on top (half height), the Start ⚑ / ⟲ Resume switch under it (Muz, v1.42.0)
     { id: 'X', name: 'Auto-next', items: [I('auto', b.auto), I('from', b.from)],
-      layout: ids => ({ cols: 1, rows: ids.length, at: Object.fromEntries(ids.map((id, k) => [id, [1, k + 1, 1, 1]])), same: [ids] }) },
+      layout: (ids, wide) => ({ cols: wide ? ids.length : 1, rows: wide ? 1 : ids.length, at: Object.fromEntries(ids.map((id, k) => [id, wide ? [k + 1, 1, 1, 1] : [1, k + 1, 1, 1]])), same: [ids] }) },
     // small steps always on one line (Muz)
-    { id: 'C', name: 'Small steps', items: b.backs.map(x => I('b' + x.dataset.n, x)), was: ['b5', 'b3', 'b2', 'b1'],
+    { id: 'C', name: 'Small steps', items: b.backs.slice(0, 3).map(x => I('b' + x.dataset.n, x)),
       layout: ids => ({ cols: ids.length, rows: 1, at: Object.fromEntries(ids.map((id, k) => [id, [k + 1, 1, 1, 1]])), same: [ids] }) },
     // Start, Set start, 0:00 and Fine-tune with its ✕; with no start mark Set start fills Fine-tune's place
     // with a flag: Clear flag ⚑ on the right, the height of both rows
     { id: 'D', name: 'Start', items: [I('start', b.MK.startBtn), I('set', b.MK.setBtn), I('zero', b.MK.zeroBtn), I('fine', b.MK.fineBtn), I('clear', b.MK.clearBtn)],
-      layout: ids => { const f = ids.includes('fine'), st = ids.includes('start'), c = ids.includes('clear'); const C = c ? 16 : 12;
+      layout: ids => { const f = ids.includes('fine'), st = ids.includes('start'), c = ids.includes('clear'); if (!st) return { cols: 2, rows: 1, at: { zero: [1, 1, 1, 1], set: [2, 1, 1, 1] } }; const C = c ? 16 : 12;
         return { cols: C, rows: 2, at: { start: [1, 1, 6, 1], set: [7, 1, 6, f ? 1 : 2], zero: st ? [1, 2, 6, 1] : [1, 1, 6, 2], fine: [13, 1, 4, 2], clear: [7, 2, 6, 1] }, same: st ? [['start', 'zero']] : [] }; } },
     // − 1.0× + on one line, the four speeds on the next
     { id: 'E', name: 'Speed', items: [I('slower', b.slower), I('rate', b.rate), I('faster', b.faster), ...b.rateBtns.map((x, k) => I('r' + k, x))],
@@ -458,12 +458,13 @@ export function openVideo(song, list) {
   // Mini: a small video tile in a corner, so you can listen and watch while reading the sheet music (Muz, v1.48.0).
   // YouTube must stay visible to play, so it is a small picture, not sound only.
   const miniBtn = h('button', { class: 'btn rs-b yt-minib', 'aria-label': 'Make the video small', title: 'Small video in a corner', onclick: () => setMini(!isMini()) });
-  const FULL_GEO = { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } };
+  const PH = isPhone();
+  const FULL_KEY = PH ? 'youtube-ph' : 'youtube';   // iPhone: a taller window with finger-size buttons (v1.70.0)
+  const FULL_GEO = PH ? { portrait: { x: 0.02, y: 0.06, w: 0.96, h: 0.87 }, landscape: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 } } : { portrait: { x: 0.08, y: 0.08, w: 0.84, h: 0.5 }, landscape: { x: 0.02, y: 0.1, w: 0.55, h: 0.8 } };
   // default: bottom right, above the Back/Next buttons; wider on a phone
-  const PH = Math.min(innerWidth, innerHeight) < 500;
   const MINI_GEO = { portrait: PH ? { x: 0.38, y: 0.6, w: 0.6, h: 0.24 } : { x: 0.56, y: 0.62, w: 0.42, h: 0.22 }, landscape: { x: 0.7, y: 0.46, w: 0.28, h: 0.36 } };
   const win = createFloatWin({
-    key: isMini() ? 'youtube-mini' : 'youtube', title: song.name, className: 'yt-win', buttons: [miniBtn, linkBtn],
+    key: isMini() ? 'youtube-mini' : FULL_KEY, title: song.name, className: 'yt-win', buttons: [miniBtn, linkBtn],
     defaults: isMini() ? MINI_GEO : FULL_GEO,
     keepOnClose: true,
     onClose: () => { MK.closeFine(); remember(); if (cur && cur.ready) { try { cur.player.pauseVideo(); } catch {} } },
@@ -508,7 +509,7 @@ export function openVideo(song, list) {
   const nextBtn = h('button', { class: 'btn yt-skip', 'aria-label': 'Next song', onclick: () => skip(1) }, ...gl('next', 'Next', true));
   const AU = autoButton(() => { localStorage.setItem(AUTO_KEY, autoNextOn() ? '0' : '1'); showNav(); });
   const FR = fromButton(() => cur && cur.song); MK.onShow = FR.show;
-  const LY = controlLayout({ key: 'float', sizes: { p: 0.5, l: 0.5 }, groups: playerGroups({
+  const LY = controlLayout({ key: 'float', sizes: { p: PH ? 0.6 : 0.5, l: 0.5 }, groups: playerGroups({
     play: playBtn, back10, fwd10, time: timeEl, prev: prevBtn, line, next: nextBtn, auto: AU.btn, from: FR.btn, backs, MK,
     slower: h('button', { class: 'btn yt-back', 'aria-label': 'Slower', onclick: step(-0.05) }, '−'), rate: rateEl,
     faster: h('button', { class: 'btn yt-back', 'aria-label': 'Faster', onclick: step(0.05) }, '+'), rateBtns, ads: adsBtn }) });
@@ -532,7 +533,7 @@ export function openVideo(song, list) {
   }
   function setMini(m) {
     localStorage.setItem(MINI_KEY, m ? '1' : '0');
-    win.useGeo(m ? 'youtube-mini' : 'youtube', m ? MINI_GEO : FULL_GEO, m ? 200 : 300, m ? 150 : 220);
+    win.useGeo(m ? 'youtube-mini' : FULL_KEY, m ? MINI_GEO : FULL_GEO, m ? 200 : 300, m ? 150 : 220);
     showMini();
   }
   if (isMini()) win.useGeo('youtube-mini', MINI_GEO, 200, 150);
@@ -786,7 +787,7 @@ export function addFromYouTube(onChanged, toSet) {
     const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
       try { const c = (await navigator.clipboard.readText()).trim(); input.value = (input.value.trim() ? input.value.trim() + '\n' : '') + c; input.dispatchEvent(new Event('input')); } catch { toast('Tap and hold in the box, then Paste'); }
     } }, 'Paste') : null;
-    const showErr = m => { err.hidden = false; err.textContent = m; status.textContent = ''; addBtn.disabled = false; };
+    const showErr = m => { err.hidden = false; err.textContent = m; status.textContent = ''; addBtn.disabled = listBtn.disabled = oneBtn.disabled = false; };
     input.addEventListener('input', () => {
       const many = videoLinks(input.value).length > 1;
       const both = !many && !!(playlistId(input.value) && ytId(input.value.trim()));
@@ -818,7 +819,7 @@ export function addFromYouTube(onChanged, toSet) {
       const n = await intoSet([song]);
       close();
       toast(toSet ? (have ? `${song.name} was already in your library` : `Added ${song.name}`) + (n ? ` and put it in “${toSet.name}”` : ` (already in “${toSet.name}”)`)
-        : `Added ${song.name}` + (title ? '' : ' (tap the pencil to name it)'));
+        : `Added ${song.name}` + (title ? '' : ' (tap ⋯ to name it)'));
       onChanged && onChanged();
     }
     // Several video links: read every title, then the same tick list as a playlist.
@@ -869,12 +870,12 @@ export function addFromYouTube(onChanged, toSet) {
         const c = items.filter(it => it.cb.checked).length;
         count.textContent = `${c} of ${items.length} ticked`;
         const what = `${c} song${c === 1 ? '' : 's'}`;
-        addSel.textContent = !c ? 'Tick at least one' : makeSet ? `Add ${what} and make the set` : toSet ? `Add ${what} to “${toSet.name}”` : `Add ${what} to the library`;
+        addSel.textContent = !c ? 'Tick at least one' : `Add ${what}`;
         addSel.disabled = !c;
       }
       const all = v => { items.forEach(it => { it.cb.checked = v; }); upd(); };
       box.replaceChildren(
-        h('div', { class: 'modal-head' }, h('h2', null, 'Pick the videos to add'), h('button', { class: 'btn', onclick: close }, 'Cancel')),
+        actionHead('Pick the videos to add', close, addSel),
         list ? h('div', { class: 'yr-pl' }, h('b', null, plTitle || 'Playlist'), h('span', null, ` · ${items.length} video${items.length === 1 ? '' : 's'} · ID ${list}`)) : null,
         h('p', { class: 'hint' }, (list ? 'Check this is the playlist you meant. ' : '') + 'Untick any you don’t want. Nothing is added until you tap Add. ' +
           (makeSet ? 'The ticked videos become songs and a new set in this gig, in playlist order.'
@@ -883,8 +884,7 @@ export function addFromYouTube(onChanged, toSet) {
         h('div', { class: 'yr-bar' }, h('button', { class: 'btn small', onclick: () => all(true) }, 'Select all'),
           h('button', { class: 'btn small', onclick: () => all(false) }, 'Select none'), count),
         h('div', { class: 'yr-list' }, ...rows),
-        makeSet ? h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName) : null,
-        h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, addSel));
+        makeSet ? h('div', { class: 'field' }, h('label', null, 'Name of the new set'), setName) : null);
       upd();
       async function commit() {
         addSel.disabled = true; addSel.textContent = 'Adding…';
@@ -908,12 +908,12 @@ export function addFromYouTube(onChanged, toSet) {
         onChanged && onChanged();
       }
     }
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, toSet ? `Add YouTube to “${toSet.name}”` : 'Add from YouTube'), h('button', { class: 'btn', onclick: close }, 'Close')),
+    box.append(actionHead(toSet ? `Add YouTube to “${toSet.name}”` : 'Add from YouTube', close, addBtn),
       h('p', { class: 'hint' }, (toSet ? `Adds to your library and to the end of “${toSet.name}”. ` : 'For practice songs with no chord sheet. ') +
         'Paste one video link, or several (one per line) to tick which to add. ' + (toSet ? 'A playlist link adds the videos you tick. ' : 'A playlist link adds every video in it and makes a new set in the current gig. ') +
         'In YouTube tap Share › Copy link. Playlists must be public or unlisted. Needs internet.'),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err, status,
-      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, oneBtn, listBtn, addBtn));
+      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, oneBtn, listBtn));
     setTimeout(() => input.focus(), 50);
   });
 }
@@ -949,7 +949,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
   const line = songLine();
   const prevB = h('button', { class: 'btn yt-skip pv-prev', 'aria-label': 'Previous song', onclick: () => onPrev() }, ...gl('prev', 'Previous'));
   const nextB = h('button', { class: 'btn yt-skip pv-next', 'aria-label': 'Next song', onclick: () => onNext() }, ...gl('next', 'Next', true));
-  const LY = controlLayout({ key: 'panel', sizes: { p: 0.42, l: 0.5 }, groups: playerGroups({
+  const LY = controlLayout({ key: 'panel', sizes: { p: isPhone() ? 0.56 : 0.42, l: 0.5 }, groups: playerGroups({
     play: playBtn, back10, fwd10, time: timeEl, line,
     prev: prevB, next: nextB,
     auto: AU.btn, from: FR.btn, backs, MK,
@@ -982,7 +982,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
     if (at) line.set(at.i, at.n, song.name); else line.set(-1, 0, song.name);
     const n = at ? at.n : 1, i = at ? at.i : 0;
     prevB.disabled = i <= 0; nextB.disabled = i >= n - 1; AU.btn.disabled = n <= 1;
-    if (V.song && V.ready && V.song.id === song.id) { showBanner(); return; }   // same song: leave it as it is
+    if (V.song && V.ready && V.song.id === song.id) { showBanner(); if (autoplay && ![1, 3].includes(V.player.getPlayerState())) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); } return; }   // same song: leave it as it is
     if (V.song && V.ready) { try { savePos(V.song.youtube, V.player); } catch {} }
     V.song = song; V.lastSaved = 0;
     showBanner(); showRate();
@@ -1006,7 +1006,7 @@ export function videoPanel({ onEnded, onPrev, onNext }) {
         videoId: V.song.youtube, width: '100%', height: '100%',
         playerVars: { start: Math.floor(startOf(V.song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
-          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); } tick(); V.timer = setInterval(tick, 500); },
+          onReady: () => { if (V.dead) return; V.ready = true; fitted.loaded(); { const s0 = startOf(V.song); if (s0 % 1) V.player.seekTo(s0, true); } V.player.setPlaybackRate(V.song.ytRate || 1); showRate(); if (V.want && V.want.autoplay) { V.pend = Date.now() + LOAD_MS; V.player.playVideo(); setTimeout(() => { if (!V.dead && V.want.autoplay && V.pend && ![1, 3].includes(V.player.getPlayerState())) toast('Tap Play (or the video) to start it'); }, 2500); } tick(); V.timer = setInterval(tick, 500); },
           onStateChange: e => { tick(); if (e.data === 1) { V.pend = 0; fitted.playing(); } if (e.data === 0) { setPos(V.song.youtube, 0); onEnded && onEnded(); } },
           onPlaybackRateChange: () => showRate(),
           onError: () => toast('YouTube could not play this video.', { label: 'Open YouTube', fn: () => window.open('https://youtu.be/' + V.song.youtube, '_blank') }),

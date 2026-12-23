@@ -42,7 +42,7 @@ function checkBackup(data) {
       try { if (typeof p !== 'string') throw 0; fromBase64(p); } catch { return `the PDF of “${s.name || 'a song'}” can’t be read`; }
     }
   }
-  if (data.setlists != null && !Array.isArray(data.setlists)) return 'the setlists can’t be read';
+  if (data.setlists != null && !Array.isArray(data.setlists)) return 'the sets can’t be read';
   for (const sl of data.setlists || []) {
     if (!sl || typeof sl !== 'object' || !sl.id) return 'a set or gig can’t be read';
     if (sl.songIds != null && !Array.isArray(sl.songIds)) return `the set “${sl.name || ''}” can’t be read`;
@@ -54,7 +54,7 @@ async function restoreBackupInner(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That file is not a Muz Page Turner backup'); }
   if (!data || data.app !== 'muz-page-turner' || !Array.isArray(data.songs)) throw new Error('That file is not a Muz Page Turner backup');
-  if (data.share) throw new Error('That is a band share file. Use Setlists › “Import set or gig…” instead (it keeps your own songs).');
+  if (data.share) throw new Error('That is a band share file. Use Sets › ⋯ › “Import a set or gig…” instead (it keeps your own songs).');
   const damaged = checkBackup(data);
   if (damaged) throw new Error(`This backup file is damaged (${damaged}). Nothing on this device has been changed. Try another backup.`);
   try {

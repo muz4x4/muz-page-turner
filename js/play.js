@@ -4,8 +4,9 @@
 import { h, icon, modal, toast } from './ui.js';
 import { renderPage, openDoc, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
-import { songById, isVideoSong, fullName } from './store.js';
+import { state, songById, isVideoSong, fullName } from './store.js';
 import { notePlace } from './resume.js';
+import { pinchZoom } from './pinch.js';
 import { openVideo, videoPanel, autoNextOn, ytIcon, attachSheet, detachSheet, sheetTurned } from './youtube.js';
 
 let P = null; // current play session
@@ -31,7 +32,8 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   if (yt) root.classList.add('yt-practice');
   document.body.appendChild(root);
 
-  P = { root, stage, bar, songs, title, setId, yt, si: Math.min(startSong, songs.length - 1), pi: startPage, hi: startStop, canvas: null, onExit, onEdit, editing: false, token: 0 };
+  P = { root, stage, bar, songs, title, setId, yt, si: Math.min(startSong, songs.length - 1), pi: startPage, hi: startStop, canvas: null, onExit, onEdit, editing: false, token: 0,
+    autoStart: yt || isVideoSong(songs[Math.min(startSong, songs.length - 1)]) };   // the tap that opened a video song starts it (v1.70.0)
 
   // ----- top bar -----
   const exitBtn = h('button', { class: 'btn play-exit', onclick: exit, 'aria-label': 'Exit play' }, icon('x'), 'Exit');
@@ -40,13 +42,6 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   P.pgEl = h('span', { class: 'pg' });
   P.nextEl = h('span', { class: 'next-up' });
   P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
-  const zonesBtn = P.zonesBtn = h('button', { class: 'btn zones-btn', onclick: () => showZones(2500) }, icon('tapzones'), 'Tap zones');
-  const btnsBtn = P.btnsBtn = h('button', { class: 'btn btns-btn', onclick: () => {
-    const hide = localStorage.getItem('mpt.hideButtons') !== '1';
-    localStorage.setItem('mpt.hideButtons', hide ? '1' : '0');
-    root.classList.toggle('no-btns', hide);
-  } }, icon('buttons'), 'Buttons');
-  root.classList.toggle('no-btns', localStorage.getItem('mpt.hideButtons') === '1');
   P.ytBtn = h('button', { class: 'btn play-yt', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, ytIcon(), 'YouTube');
   // Edit the song on show without leaving the set (Muz, v1.67.0). Hidden by Simple, like every other Edit Song button.
   P.editBtn = h('button', { class: 'btn edit-song-btn', hidden: !onEdit, onclick: editSong, 'aria-label': 'Edit Song' }, icon('editsong'), h('span', { class: 'es-lbl' }, 'Edit Song'));
@@ -57,12 +52,13 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
       const cur = landView();
       setLandView(v === cur ? VIEWS[(VIEWS.findIndex(x => x[0] === cur) + 1) % VIEWS.length][0] : v);
     } }, label)));
-  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, P.editBtn, zonesBtn, btnsBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
+  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, P.editBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
 
   // ----- on-screen buttons -----
   // Same big blue ‹ › as Edit Song and Check, on the middle of each edge (v1.61.0, Muz)
-  const backBtn = h('button', { class: 'play-btn back pg-big', 'aria-label': 'Back (left pedal)' }, '‹');
-  const nextBtn = h('button', { class: 'play-btn next pg-big', 'aria-label': 'Next (right pedal)' }, '›');
+  // They fade once the pedal is used and come back at a touch; each hides when there is no page that way (v1.70.0)
+  const backBtn = P.backBtn = h('button', { class: 'play-btn back pg-big', 'aria-label': 'Back (left pedal)' }, '‹');
+  const nextBtn = P.nextBtn = h('button', { class: 'play-btn next pg-big', 'aria-label': 'Next (right pedal)' }, '›');
   for (const [b, fn] of [[backBtn, back], [nextBtn, next]]) {
     b.addEventListener('pointerdown', e => e.stopPropagation());
     b.addEventListener('pointerup', e => { e.stopPropagation(); fn(); });
@@ -82,8 +78,19 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
 
   // ----- touch: tap zones + swipe -----
   let down = null;
+  // Pinch zooms the sheet, a finger then moves it, and the next page turn goes back to normal size (v1.70.0).
+  // While it is zoomed a tap or swipe never turns the page; the pedal always does.
+  const pill = h('button', { class: 'zoom-pill', hidden: true, onclick: () => P.zoom.reset() }, 'Normal size');
+  for (const ev of ['pointerdown', 'pointerup']) pill.addEventListener(ev, e => e.stopPropagation());
+  stage.append(pill);
+  P.zoom = pinchZoom([stage], {
+    at: t => { const r = stage.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; },
+    size: () => { const r = stage.getBoundingClientRect(); return [r.width, r.height]; },
+    enabled: () => !!P && !!P.canvas && !P.problem && !asVid(P.songs[P.si]),
+    onZoom: z => { if (!P) return; pill.hidden = z === 1; root.classList.toggle('zoomed', z > 1); placeAll(false); },
+    onRest: sharpen });
   stage.addEventListener('pointerdown', e => {
-    if (!e.isPrimary) { down = null; return; }
+    if (!e.isPrimary || P.zoom.z > 1) { down = null; return; }
     down = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
   stage.addEventListener('pointercancel', () => { down = null; });
@@ -100,7 +107,10 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   stage.addEventListener('contextmenu', e => e.preventDefault());
 
   setPedalHandler(turn);
+  root.addEventListener('pointerdown', () => root.classList.remove('by-pedal'), true);
   P.unseen = onPedalSeen(() => {
+    if (P.editing) return;
+    root.classList.add('by-pedal');
     P.dotEl.classList.add('seen', 'flash');
     setTimeout(() => P && P.dotEl.classList.remove('flash'), 180);
   });
@@ -130,7 +140,7 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   P.onVis = () => { if (document.visibilityState === 'visible') wakeLock(); };
   document.addEventListener('visibilitychange', P.onVis);
 
-  attachSheet({ songs, at: () => P.si, goTo: i => { if (P.editing) toast('Tap Done in Edit Song first, then change songs'); else goSong(i); } });   // the floating YouTube window follows the sheet (v1.66.0, Muz)
+  followSheet();
   enterFullscreen();
   wakeLock();
   P.lastSize = Math.round(stage.getBoundingClientRect().width) + 'x' + Math.round(stage.getBoundingClientRect().height);
@@ -140,7 +150,29 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   return true;
 }
 
-const turn = dir => (dir === 'next' ? next() : back());
+// the floating YouTube window follows the sheet (v1.66.0, Muz)
+const followSheet = () => attachSheet({ songs: P.songs, at: () => P.si, goTo: i => { if (P.editing) toast('Tap Done in Edit Song first, then change songs'); else goSong(i); } });
+
+// The pedal closes the song list if it is open, then turns the page as always (v1.70.0).
+const turn = dir => { if (P && P.closeList) P.closeList(); return dir === 'next' ? next() : back(); };
+
+// A song from outside the set (v1.70.0): played by itself, then back to the same place in the set.
+// P.ret holds the set while that song is on show.
+function playExtra(song) {
+  if (!P.ret) P.ret = { songs: P.songs, si: P.si, pi: P.pi, hi: P.hi };
+  P.songs = [song]; P.shownSi = null;
+  followSheet();
+  tapSong(0, `${song.name} · then back to ${P.ret.songs[P.ret.si].name}`);
+}
+function backToSet(i = null) {
+  const r = P.ret;
+  P.ret = null; P.songs = r.songs; P.shownSi = null;
+  followSheet();
+  if (i != null) { tapSong(i); return; }
+  P.si = r.si; P.pi = r.pi; P.hi = r.hi;
+  show(false);
+  flash(`Back to ${P.si + 1}/${P.songs.length} · ${P.songs[P.si].name}`);
+}
 
 // Edit Song opens on top of Play, which stays open underneath: same set, same song, same page, and the
 // floating video carries on. onEdit gets the page on show, done() to come back to the sheet (safe to call
@@ -151,7 +183,9 @@ function editSong() {
   P.editing = true;
   if (P.vid && !isVideoSong(song)) P.vid.pause();   // YouTube practice: the editor covers this video
   setPedalHandler(null);
-  P.onEdit(song, { page: P.pi, done: () => { if (P === session) backToSheet(); }, reopen: () => { if (P === session) { P.editing = false; editSong(); } } });
+  // Half page: the editor opens as wide as the sheet being read, at the same lines (v1.70.0)
+  const L = asVid(song) ? null : layout(song, P.pi), read = L && L.stops.length > 1 ? { top: L.stops[P.hi] / L.dh } : null;
+  P.onEdit(song, { page: P.pi, read, done: () => { if (P === session) backToSheet(); }, reopen: () => { if (P === session) { P.editing = false; editSong(); } } });
 }
 function backToSheet() {
   const song = P.songs[P.si];
@@ -168,6 +202,7 @@ function exit() {
   if (!P) return;
   const { onExit } = P;
   P.ro.disconnect();
+  P.zoom.reset();
   clearTimeout(P.resizeTimer);
   window.removeEventListener('orientationchange', P.onResize);
   document.removeEventListener('visibilitychange', P.onVis);
@@ -297,7 +332,7 @@ function setListOpen(open) {
 function showVideoSong(autoplay) {
   const song = P.songs[P.si];
   if (!P.vid) {
-    P.vid = videoPanel({ onEnded: () => { if (P && !P.editing && autoNextOn() && P.si < P.songs.length - 1) { P.autoStart = true; next(); } }, onPrev: () => back(), onNext: () => next() });
+    P.vid = videoPanel({ onEnded: () => { if (P && !P.editing && autoNextOn() && (P.ret || P.si < P.songs.length - 1)) { P.autoStart = true; next(); } }, onPrev: () => back(), onNext: () => next() });
     P.vidList = h('div', { class: 'pv-list' });
     // Big open/close button on the divider (Muz, v1.43.2); one song on its own starts closed.
     const tog = h('button', { class: 'pv-tog', onclick: e => { e.stopPropagation(); setListOpen(!P.listOpen); } });
@@ -313,7 +348,7 @@ function showVideoSong(autoplay) {
     P.stage.append(P.vidWrap);
   }
   P.vidList.replaceChildren(h('div', { class: 'pv-list-head' }, P.title || 'Songs'),
-    ...P.songs.map((s, i) => h('button', { class: 'pv-item' + (i === P.si ? ' cur' : ''), onclick: () => goSong(i) },
+    ...P.songs.map((s, i) => h('button', { class: 'pv-item' + (i === P.si ? ' cur' : ''), onclick: () => tapSong(i) },
       h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, fullName(s)), isVideoSong(s) ? h('span', { class: 'yt-dot' }, '▶') : null)));
   const curEl = P.vidList.querySelector('.cur');
   if (curEl) curEl.scrollIntoView({ block: 'nearest' });
@@ -332,6 +367,7 @@ function leaveVideo() {
 
 async function show(animate) {
   const song = P.songs[P.si];
+  P.zoom.reset();
   const my = ++P.token;   // a page still being drawn for an earlier press is now out of date and is ignored (v1.69.0)
   P.loading.hidden = true;
   clearProblem();
@@ -389,11 +425,11 @@ async function showProblem(song, e, my) {
   P.loading.hidden = true;
   for (const c of P.canvases || []) { c.remove(); releaseIfUncached(c); }
   P.canvases = []; P.canvas = P.canvasKey = null;
-  const more = P.si < P.songs.length - 1;
+  const more = P.ret ? P.ret.songs[P.ret.si] : P.songs[P.si + 1];
   P.problem = h('div', { class: 'play-problem', role: 'alert' },
     h('b', null, 'This sheet can’t be shown'),
     h('span', null, `The PDF for “${song.name}” is damaged or missing. The other songs are not affected.`),
-    more ? h('button', { class: 'btn primary', onclick: () => goSong(P.si + 1) }, `Next song: ${P.songs[P.si + 1].name}`) : h('span', null, 'This is the last song.'),
+    more ? h('button', { class: 'btn primary', onclick: () => (P.ret ? backToSet() : goSong(P.si + 1)) }, `${P.ret ? 'Back to' : 'Next song'}: ${more.name}`) : h('span', null, 'This is the last song.'),
     h('small', null, e.message));
   const b = P.problem.querySelector('button');
   if (b) for (const ev of ['pointerdown', 'pointerup']) b.addEventListener(ev, x => x.stopPropagation());   // not a page-turn tap
@@ -418,7 +454,25 @@ function place(canvas, L, animate) {
   canvas.style.left = L.left + 'px';
   canvas.style.top = L.top + 'px';
   canvas.classList.toggle('anim', !!animate);
-  canvas.style.transform = `translateY(${-L.stops[P.hi]}px)`;
+  const { z, x, y } = P.zoom;
+  canvas.style.transform = (z > 1 ? `translate(${x + (z - 1) * L.left}px, ${y + (z - 1) * L.top}px) scale(${z}) ` : '') + `translateY(${-L.stops[P.hi]}px)`;
+}
+
+// Zoomed in: draw the page again with more detail once the fingers rest, so small words stay clear.
+// pdfrender.js caps the size, as an iPad limits how big a picture can be.
+async function sharpen(z) {
+  if (!P || z < 1.15 || !P.canvas) return;
+  const my = P.token, slots = P.slots, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  for (let k = 0; k < P.canvases.length; k++) {
+    const [s, i] = slots[k], old = P.canvases[k];
+    const c = await renderPage(s, i, layout(s, i, k).dw * dpr * Math.min(z, 3)).catch(() => null);
+    if (!P || P.token !== my || !c) return;
+    if (c === old || c.width <= old.width * 1.1 || P.canvases[k] !== old) continue;
+    c.classList.remove('anim');
+    old.replaceWith(c); releaseIfUncached(old);
+    P.canvases[k] = c; if (!k) P.canvas = c;
+    placeAll(false);
+  }
 }
 
 function prefetch(dpr) {
@@ -440,12 +494,13 @@ function prefetch(dpr) {
 
 function updateBar(L) {
   const song = P.songs[P.si];
-  P.posEl.textContent = `${P.si + 1}/${P.songs.length}`;
-  P.titleEl.textContent = fullName(song);
+  P.posEl.textContent = P.ret ? 'Extra' : `${P.si + 1}/${P.songs.length}`;
+  P.editBtn.setAttribute('aria-label', P.editBtn.lastChild.textContent = isVideoSong(song) ? 'Video note' : 'Edit Song');
+  P.titleEl.textContent = song.name;   // the name alone, so it can be big enough to read on a stand (v1.70.0)
   P.ytBtn.hidden = !song.youtube;
   const nStops = L ? L.stops.length : 1;
   const sameRight = P.slots && P.slots[1] && P.slots[1][0] === song;
-  let pg = L ? (sameRight ? `p${P.pi + 1}–${P.pi + 2}/${song.pageCount}` : `p${P.pi + 1}/${song.pageCount}`) : 'YouTube';
+  let pg = L ? (sameRight ? `Pages ${P.pi + 1}–${P.pi + 2} of ${song.pageCount}` : `Page ${P.pi + 1} of ${song.pageCount}`) : 'YouTube';
   P.viewSw.hidden = !L || !L.landscape;
   const lv = landView();
   P.viewSw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === lv));
@@ -455,16 +510,17 @@ function updateBar(L) {
   notePlace({ songs: P.songs, title: P.title, setId: P.setId, mode: P.yt ? 'yt' : 'sheets', si: P.si, pi: P.pi, hi: P.hi,
     end: P.si === P.songs.length - 1 && (!L || (P.pi >= song.pageCount - 1 && P.hi >= nStops - 1)) });
   P.ytBtn.hidden = !song.youtube || asVid(song);
-  P.zonesBtn.hidden = P.btnsBtn.hidden = asVid(song);   // page-turn helpers only for sheet music
   const lastView = !L || (P.pi === song.pageCount - 1 && P.hi === nStops - 1);
-  const nextSong = P.songs[P.si + 1];
-  P.nextEl.textContent = lastView ? (nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
+  const nextSong = P.ret ? P.ret.songs[P.ret.si] : P.songs[P.si + 1];
+  P.nextEl.textContent = lastView ? (P.ret ? `Back to: ${nextSong.name}` : nextSong ? `Next song: ${nextSong.name}` : 'Last song') : '';
   const firstView = P.pi === 0 && P.hi === 0;
+  P.backBtn.classList.toggle('gone', firstView && P.si === 0 && !P.ret);
+  P.nextBtn.classList.toggle('gone', lastView && !nextSong);
   P.prevInd.hidden = firstView;
   P.nextInd.hidden = lastView;
   P.songTag.hidden = !lastView;
   P.songTag.classList.toggle('end', !nextSong);
-  P.songTag.textContent = nextSong ? `NEXT SONG › ${nextSong.name}` : 'END OF SET';
+  P.songTag.textContent = nextSong ? `${P.ret ? 'BACK TO' : 'NEXT SONG'} › ${nextSong.name}` : 'END OF SET';
 }
 function pulse(el) {          // brief flash on the side the page moved towards
   if (!el || el.hidden) return;
@@ -474,6 +530,7 @@ function pulse(el) {          // brief flash on the side the page moved towards
 function next() {
   if (!P || P.editing) return;
   const song = P.songs[P.si];
+  if (P.badSong && P.ret) { backToSet(); return; }
   if (P.badSong && P.si < P.songs.length - 1) { goSong(P.si + 1); return; }   // nothing in this song can be shown
   const n = stopsFor(P.si, P.pi);
   if (P.hi < n - 1) { P.hi++; show(true); pulse(P.prevInd); return; }
@@ -483,7 +540,8 @@ function next() {
     flash(`${P.si + 1}/${P.songs.length} · ${P.songs[P.si].name}`);
     return;
   }
-  flash('End of setlist');
+  if (P.ret) { backToSet(); return; }
+  flash('End of set');
 }
 
 function back() {
@@ -498,12 +556,15 @@ function back() {
     flash(`Back to ${P.si + 1}/${P.songs.length} · ${s.name}`);
     return;
   }
-  flash('Start of setlist');
+  if (P.ret) { backToSet(); return; }
+  flash('Start of set');
 }
 
-function goSong(i) {
+// A song picked by its name: a video starts with that tap (v1.70.0). Turning to it with the pedal doesn't start it.
+function tapSong(i, msg) { P.autoStart = asVid(P.songs[i]); goSong(i, msg); }
+function goSong(i, msg = `${i + 1}/${P.songs.length} · ${P.songs[i].name}`) {
   P.si = i; P.pi = 0; P.hi = 0; show(false);
-  flash(`${i + 1}/${P.songs.length} · ${P.songs[i].name}`);
+  flash(msg);
 }
 
 function dbg(msg) {
@@ -532,14 +593,33 @@ function showZones(ms) {
   setTimeout(() => z.remove(), ms + 700);
 }
 
+// The set's song list, with a search of the whole Library above it (v1.70.0).
 function jumpList() {
   modal((box, close) => {
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, P.title || 'Songs'), h('button', { class: 'btn', onclick: close }, 'Close')));
-    const list = h('div', { class: 'list' });
-    P.songs.forEach((s, i) => list.append(
-      h('button', { class: 'pick-row' + (i === P.si ? ' cur' : ''), onclick: () => { close(); goSong(i); } },
+    P.closeList = close;
+    const set = P.ret ? P.ret.songs : P.songs, now = P.ret ? P.ret.si : P.si;
+    const inSet = i => { close(); if (P.ret) backToSet(i); else tapSong(i); };
+    const kind = s => h('span', { class: 'chip' }, asVid(s) ? '▶ YouTube' : `${s.pageCount} p`);
+    const list = h('div', { class: 'list' }, ...set.map((s, i) =>
+      h('button', { class: 'pick-row' + (i === now ? ' cur' : ''), onclick: () => inSet(i) },
         h('span', { class: 'idx', style: { color: 'var(--amber)', fontWeight: 700, width: '28px' } }, String(i + 1)),
-        h('b', null, fullName(s)), h('span', { class: 'chip' }, asVid(s) ? '▶ YouTube' : `${s.pageCount} p`))));
-    box.append(list);
-  });
+        h('b', null, fullName(s)), kind(s))));
+    const found = h('div', { class: 'list', hidden: true });
+    const box2 = h('input', { type: 'search', placeholder: 'Find any song in your Library', 'aria-label': 'Find any song in your Library', autocomplete: 'off' });
+    box2.addEventListener('input', () => {
+      const words = box2.value.toLowerCase().split(/\s+/).filter(Boolean);
+      found.hidden = !words.length; list.hidden = !!words.length;
+      if (!words.length) return;
+      const hits = state.songs.filter(s => (P.yt ? s.youtube : s.pageCount || s.youtube) && words.every(w => fullName(s).toLowerCase().includes(w)));
+      found.replaceChildren(...(hits.length ? hits.map(s => {
+        const i = set.indexOf(s);
+        return h('button', { class: 'pick-row', onclick: () => { if (i >= 0) inSet(i); else { close(); playExtra(s); } } },
+          h('b', null, fullName(s)), i >= 0 ? h('span', { class: 'chip' }, 'In this set') : null, kind(s));
+      }) : [h('p', { class: 'hint pick-none' }, 'No song matches.')]));
+    });
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, P.title || 'Songs'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('label', { class: 'search jump-find' }, icon('search'), box2),
+      h('p', { class: 'hint' }, P.ret ? 'You are playing a song from outside this set. Tap a song to go back to the set.' : 'A song from outside this set plays once, then you are back where you were.'),
+      found, list);
+  }, { onClose: () => { if (P) P.closeList = null; } });
 }

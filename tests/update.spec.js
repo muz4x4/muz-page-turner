@@ -160,5 +160,6 @@ for (const what of ['Paste chords', 'Edit Song']) test(`an update waits until ${
   await page.waitForTimeout(4000);
   await expect(open).toBeVisible();
   await open.getByRole('button', { name: what === 'Edit Song' ? 'Done' : 'Cancel' }).click();
+  if (what === 'Paste chords') await page.getByRole('button', { name: 'Drop it' }).click();   // words were typed, so it asks first (v1.70.0)
   await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
 });

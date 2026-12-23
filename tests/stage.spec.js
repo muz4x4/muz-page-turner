@@ -3,11 +3,17 @@ import { test, expect, openApp, restore, fixture } from './helpers.js';
 test('every screen opens, and nothing is sent anywhere at start-up', async ({ page, outside }) => {
   await openApp(page);
   await page.locator('#modeSw [data-m=full]').click();
-  for (const v of ['setlists', 'import', 'settings', 'help', 'library']) {
+  for (const v of ['setlists', 'settings', 'help', 'library']) {
     await page.locator(`.tabbar [data-view=${v}]`).click();
     await expect(page.locator(`.tabbar [data-view=${v}]`)).toHaveClass(/on/);
     await expect(page.locator('main')).not.toBeEmpty();
   }
+  // The Pints search has no tab of its own since v1.70.0: + Add songs opens it
+  await page.getByRole('button', { name: '+ Add songs' }).click();
+  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
+  await expect(page.locator('main h1')).toHaveText('Add from The Pints');
+  await page.getByRole('button', { name: '‹ Library' }).click();
+  await expect(page.locator('main h1')).toHaveText('Song library');
   expect(outside).toEqual([]);
 });
 

@@ -189,3 +189,38 @@ for (const mini of [true, false]) test(`leaving the set closes the video (${mini
   expect(await playing(page)).toEqual([]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mpt.ytPos')).aaaaaaaaaaa)).toBe(60);
 });
+
+test('the player shows the main buttons, and More buttons adds the rest and is remembered', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('mpt.ytl2.float.p', '{"tv":4,"size":0.6,"groups":{"A":{"hidden":true,"mode":"spread"}}}'));   // a layout saved with the old Arrange window
+  await start(page, ['a', 'b'], { mini: false });
+  const win = page.locator('.yt-win'), b = name => win.getByRole('button', { name, exact: true });
+  for (const n of ['Pause', 'Back 5 seconds', 'Back 10 seconds', 'Forward 10 seconds', 'Set the start here', 'Slower', 'Next song']) await expect(b(n)).toBeVisible();
+  for (const n of ['Back 1 seconds', 'Ads?']) await expect(b(n)).toBeHidden();
+  await page.evaluate(() => { window.players[0].t = 60; });
+  await b('Back 5 seconds').click();
+  expect(await page.evaluate(() => window.players[0].t)).toBe(55);
+  await b('More buttons').click();
+  for (const n of ['Back 1 seconds', 'Ads?', 'Back 5 seconds', 'Next song']) await expect(b(n)).toBeVisible();
+  await page.reload();
+  expect(await page.evaluate(() => [localStorage.getItem('mpt.ytMore'), !!localStorage.getItem('mpt.ytl2.float.p')])).toEqual(['1', true]);
+});
+
+test('the tap that opens a video song starts it, and the pedal does not start one by surprise', async ({ page }) => {
+  await page.addInitScript(fakeYouTube);
+  await openApp(page);
+  await restore(page, backup());
+  await page.locator('.song-row', { hasText: 'Tune D' }).locator('.name-play').click();
+  await expect.poll(() => playing(page)).toEqual([V.d]);
+  await page.locator('.play-exit').click();
+  // from a sheet, the pedal reaches a video without starting it
+  await page.evaluate(async () => { (await import('/js/play.js')).startPlay(['c', 'd'], { title: 'Example Set' }); });
+  await expect(page.locator('.play canvas').first()).toBeVisible();
+  await page.waitForTimeout(200);
+  await nextSong(page);
+  await expect(title(page)).toHaveText('Tune D');
+  await page.waitForTimeout(300);
+  expect(await playing(page)).toEqual([]);
+  // tapping its name in the list beside the video does start it
+  await page.locator('.pv-item', { hasText: 'Tune D' }).click();
+  await expect.poll(() => playing(page)).toEqual([V.d]);
+});

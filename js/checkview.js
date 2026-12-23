@@ -3,9 +3,11 @@
 // blue = just so you know. Tap a highlight (or Edit) to open the song text at that line; Save
 // brings you back here on the same page.
 import { h } from './ui.js';
-import { openDoc, openBytes, drawPage } from './pdfrender.js';
+import { loadPdfBytes, openBytes, drawPage } from './pdfrender.js';
 import { shownText, stripColours } from './chordpro.js';
 import { parseChord } from './transpose.js';
+import { pinchZoom } from './pinch.js';
+import { setPedalHandler } from './pedal.js';
 
 // Words of a text (no chords, no colour tags) and its coloured words, for comparing original and sheet (v1.61.3)
 const CT_RE = /<(\/?)(red|blue|green|orange|purple|pink)>/gi;
@@ -93,7 +95,11 @@ export function openCheck(opts) {
     bigNext.style.left = (b.right - W.left - 6 - (bigNext.offsetWidth || 64)) + 'px'; bigNext.style.right = 'auto'; bigNext.style.top = y + 'px';
   }
   const list = h('div', { class: 'ck-list' });
-  const close = () => { alive = false; ro && ro.disconnect(); wrap.remove(); stdDoc && stdDoc.loadingTask.destroy().catch(() => {}); };
+  // Pages still being drawn. Closing waits for them before it lets the PDF go: pulling it away part way gave an error (v1.70.0).
+  const drawing = new Set();
+  const draw = (...a) => { const p = drawPage(...a); drawing.add(p); p.catch(() => {}).finally(() => drawing.delete(p)); return p; };
+  const letGo = () => { for (const d of [origDoc, stdDoc]) if (d) d.loadingTask.destroy().catch(() => {}); };
+  const close = () => { alive = false; setPedalHandler(null); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(letGo); };
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
@@ -108,6 +114,13 @@ export function openCheck(opts) {
       list));
   wrap.append(bigPrev, bigNext);
   document.body.append(wrap);
+  // Two fingers zoom both sheets together, one finger then moves them; another page is at normal size (v1.70.0).
+  const zoom = pinchZoom([colO.parentNode, colS.parentNode], {
+    at: t => { const col = t.target.closest('.ck-col') || colO.parentNode, r = col.getBoundingClientRect(), p = col.querySelector('.ck-page'); return [t.clientX - r.left - p.offsetLeft, t.clientY - r.top - p.offsetTop]; },
+    size: () => [colO.offsetWidth, Math.max(colO.offsetHeight, colS.offsetHeight)],
+    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); },
+    onRest: sharpen });
+  setPedalHandler(dir => go(pg + (dir === 'next' ? 1 : -1)));
   const ro = new ResizeObserver(() => placeBig()); ro.observe(wrap);
   wrap.querySelector('.ck-body').addEventListener('scroll', placeBig, { passive: true });
 
@@ -156,6 +169,7 @@ export function openCheck(opts) {
   }
   function select(x) {
     sel = x;
+    zoom.reset();
     renderList();
     const po = where.o.get(x), ps = where.s.get(x);
     if (!po && !ps) { paintBoxes(); return; }
@@ -169,6 +183,21 @@ export function openCheck(opts) {
   }
 
   let cur = { o: null, s: null }, shown = { o: 0, s: 0 };
+  // Zoomed in: draw both pages again with more detail once the fingers rest.
+  async function sharpen(z) {
+    if (z < 1.15) return;
+    const my = job, dpr = Math.min(2, window.devicePixelRatio || 1);
+    for (const [side, doc] of [['o', origDoc], ['s', stdDoc]]) {
+      const r = cur[side]; if (!r) continue;
+      const w = parseFloat(r.canvas.style.width), want = Math.min(w * z, 2600 / dpr);   // an iPad limits how big a picture can be
+      if (want * dpr <= r.canvas.width * 1.1) continue;
+      const n = await draw(doc, shown[side] + 1, want).catch(() => null);
+      if (!alive || my !== job || !n) return;
+      n.canvas.style.width = w + 'px'; n.canvas.style.height = r.canvas.style.height;
+      r.canvas.replaceWith(n.canvas); r.canvas.width = r.canvas.height = 0;
+      r.canvas = n.canvas;
+    }
+  }
   function paintBoxes() {
     for (const [side, col] of [['o', colO], ['s', colS]]) {
       col.querySelectorAll('.ck-box, .ck-num').forEach(b => b.remove());
@@ -197,6 +226,7 @@ export function openCheck(opts) {
   async function go(i, each = null) {
     const n = Math.max(nOrig, nStd, 1);
     pg = Math.max(0, Math.min(n - 1, i));
+    zoom.reset();
     const po = each && each.o != null ? each.o : pg, ps = each && each.s != null ? each.s : pg;
     lbl.textContent = po === ps ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
     prevB.disabled = pg <= 0; nextB.disabled = pg >= n - 1;
@@ -204,8 +234,8 @@ export function openCheck(opts) {
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));
     const [o, s] = await Promise.all([
-      po < nOrig ? drawPage(origDoc, po + 1, w) : null,
-      ps < nStd ? drawPage(stdDoc, ps + 1, w) : null]);
+      po < nOrig ? draw(origDoc, po + 1, w) : null,
+      ps < nStd ? draw(stdDoc, ps + 1, w) : null]);
     if (!alive || my !== job) return;
     cur = { o, s }; shown = { o: po, s: ps };
     colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (po + 1) + '.'));
@@ -219,9 +249,9 @@ export function openCheck(opts) {
   (async () => {
     try {
       lbl.textContent = 'Loading…';
-      origDoc = opts.getOrigDoc ? await opts.getOrigDoc() : await openDoc(song.id);
+      origDoc = opts.getOrigDoc ? await opts.getOrigDoc() : await openBytes(await loadPdfBytes(song.id));   // its own copy: the app lets go of the shared one after reading a song's key, and the pages stopped turning (v1.70.0)
       stdDoc = await openBytes(await opts.getStdBytes());
-      if (!alive) return;
+      if (!alive) { letGo(); return; }   // closed while loading
       nOrig = origDoc.numPages; nStd = stdDoc.numPages;
       if (!issues.some(x => x.kind === 'pages')) issues.push(...makeIssues({ origPages: nOrig, stdPages: nStd }));
       await locate(origDoc, nOrig, 'o'); await locate(stdDoc, nStd, 's');

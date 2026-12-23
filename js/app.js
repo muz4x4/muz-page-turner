@@ -1,8 +1,8 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
-import { h, icon, toast, modal, confirmBox, pickFiles, alphaIndex, letterOf } from './ui.js';
+import { h, icon, toast, modal, confirmBox, actionHead, pickFiles, alphaIndex, letterOf } from './ui.js';
 import { fullName, state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet, isVideoSong } from './store.js';
 import { ytButton, editLink, addFromYouTube } from './youtube.js';
-import { gigBar, gigLabel } from './gigs.js';
+import { gigBar, gigLabel, gigName } from './gigs.js';
 import { initRunSheet, toggleRunSheet, openRunSheet, closeRunSheet, refreshRunSheet, updateRunSheetButtons, isRunSheetOpen } from './runsheet.js';
 import { annCount, BANNER_COLORS, hasNotes } from './annot.js';
 import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
@@ -19,7 +19,7 @@ import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
 import { clearRenderCache, forgetDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
-import { editSongName, tidyArtists, nameParts, setArtistMany, swapMany } from './artists.js';
+import { editSongName, tidyArtists, nameParts, setArtistMany } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
 import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.69.0';
+export const APP_VERSION = '1.70.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -128,7 +128,7 @@ function startBackup() {
     }
     if (drive.isSignedIn()) drive.listBackupFolders().then(l => { folders = l; path.textContent = drive.backupFolderPath(); draw(); })
       .catch(() => tiles.replaceChildren(h('span', { class: 'hint' }, drive.backupFolderName())));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Back up to Google Drive')),
+    box.append(actionHead('Back up to Google Drive', close, h('button', { class: 'btn primary', onclick: go1 }, icon('cloud'), 'Back up now')),
       h('p', { class: 'bk-status bk-' + bl.level }, bl.text + (last ? ` Last backup: ${new Date(last).toLocaleString('en-AU')}.` : '')),
       otherDevices(),
       h('p', null, 'Saves all songs, notes, sets and gigs online in the cloud, in your Google Drive: ', path, '.'),
@@ -136,10 +136,7 @@ function startBackup() {
       space,
       h('label', { class: 'bk-name-row' }, h('span', null, 'Backup file name'), h('span', { class: 'bk-name-box' }, name, h('span', { class: 'muted' }, '.json'))),
       h('p', { class: 'hint' }, 'The time is updated to when the file is saved. Backups with the standard name: the 10 newest are kept. If you change the name, that backup is kept until you delete it in Google Drive.'),
-      h('p', { class: 'bk-warn' }, '⚠ Keep the app open with the screen on until it says “Backed up”.'),
-      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-        h('button', { class: 'btn', onclick: close }, 'Cancel'),
-        h('button', { class: 'btn primary', onclick: go1 }, icon('cloud'), 'Back up now')));
+      h('p', { class: 'bk-warn' }, '⚠ Keep the app open with the screen on until it says “Backed up”.'));
     if (drive.isSignedIn()) showSpace(space);
   });
 }
@@ -208,9 +205,10 @@ initUiMode(simple => {
 function go(v) {
   if (isSimple() && v === 'import') v = 'library';
   if (editor) { editor.cleanup(); editor = null; }
+  if (v !== 'import') pintsFor = null;
   setPedalHandler(null);
   view = v;
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'import' ? 'library' : v)));   // The Pints search belongs to the Library
   render();
 }
 
@@ -265,16 +263,14 @@ function renderLibrary() {
   const sr = searchRow('library', { value: libFilter, onText: v => { libFilter = v; fill(); }, onArtist: () => fill() });
   const count = h('span', { class: 'sub' });
   const chips = filterChips('library', () => fill());
-  const nameCol = nameColumn(listEl);
   const selCount = h('span', { class: 'sel-count' });
-  const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('x'), 'Delete selected');
-  const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, '👤 Set artist…');
-  const swapBtn = h('button', { class: 'btn small sel-swap', onclick: () => swapMany(state.songs.filter(x => selected.has(x.id)), render) }, '⇄ Swap song/artist');
+  const delBtn = h('button', { class: 'btn danger', onclick: () => deleteSelected() }, icon('bin'), 'Delete selected');
+  const artBtn = h('button', { class: 'btn small', onclick: () => setArtistMany(state.songs.filter(x => selected.has(x.id)), render) }, icon('person'), 'Set artist…');
   const selBar = h('div', { class: 'sel-bar', hidden: !selMode },
     selCount,
     h('button', { class: 'btn small', onclick: () => { shown.forEach(x => selected.add(x.id)); fill(); } }, 'Select all shown'),
     h('button', { class: 'btn small', onclick: () => { selected.clear(); fill(); } }, 'Select none'),
-    artBtn, swapBtn, delBtn,
+    artBtn, delBtn,
     h('button', { class: 'btn primary', onclick: () => { selMode = false; selected.clear(); render(); } }, 'Done'));
   // Select = small ticked-square icon left of the search box (Muz, v1.47.1)
   const selBtn = h('button', { class: 'btn outline sel-icon', hidden: selMode, title: 'Select songs', 'aria-label': 'Select songs', onclick: () => { selMode = true; selected.clear(); render(); } }, icon('select'));
@@ -283,7 +279,7 @@ function renderLibrary() {
   const updSel = () => {
     for (const id of [...selected]) if (!state.songs.some(x => x.id === id)) selected.delete(id);
     selCount.textContent = `${selected.size} selected`;
-    delBtn.disabled = artBtn.disabled = swapBtn.disabled = !selected.size;
+    delBtn.disabled = artBtn.disabled = !selected.size;
   };
   async function deleteSelected() {
     const songs = state.songs.filter(x => selected.has(x.id));
@@ -291,7 +287,7 @@ function renderLibrary() {
     const used = new Map();
     for (const sl of state.allSetlists) {
       const g = state.gigs.find(x => x.id === sl.gigId);
-      for (const x of songs) if (sl.songIds.includes(x.id)) used.set(sl.id, `${sl.name}${g ? ' (' + g.name + ')' : ''}`);
+      for (const x of songs) if (sl.songIds.includes(x.id)) used.set(sl.id, `${sl.name}${g ? ' (' + gigName(g) + ')' : ''}`);
     }
     const inSets = songs.filter(x => state.allSetlists.some(sl => sl.songIds.includes(x.id))).length;
     const names = songs.slice(0, 8).map(x => x.name).join(', ') + (songs.length > 8 ? `, and ${songs.length - 8} more` : '');
@@ -300,7 +296,6 @@ function renderLibrary() {
     for (const x of songs) await deleteSong(x.id);
     selected.clear(); toast(`Deleted ${songs.length} song${songs.length === 1 ? '' : 's'}`); render();
   }
-  const colHead = nameCol.head;
   // "Tidy names…" sits on the search line, right of the artist box (Muz, v1.39.1).
   if (!selMode && state.songs.length) sr.el.append(h('button', { class: 'btn outline tidy-btn', onclick: () => tidyArtists(render), 'aria-label': 'Tidy names' }, h('span', { class: 't-long' }, 'Tidy names…'), h('span', { class: 't-short' }, 'Tidy…')));
   const fill = () => {
@@ -312,98 +307,32 @@ function renderLibrary() {
     songs.forEach((s, i) => listEl.append(songRow(s, i, selMode && { on: selected.has(s.id), toggle: () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); fill(); } }, () => shown)));
     listEl.classList.toggle('selecting', selMode);
     updSel();
-    nameCol && nameCol.place();
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
-        h('p', null, 'Tap “+ From YouTube” to add songs from video links, import from The Pints, add PDFs saved on this iPad, or paste chords from a website.')));
+        h('p', null, 'Tap “+ Add songs” to add them from YouTube, The Pints, a chord website or PDFs on this device.')));
     } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
   fill();
   main.replaceChildren(h('div', { class: 'view' },
-    h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count),
-    h('div', { class: 'view-head lib-actions' },
-      h('button', { class: 'btn outline', onclick: () => addFromYouTube(render) }, '+ From YouTube'),
-      h('button', { class: 'btn outline', onclick: () => go('import') }, '+ From The Pints'),
-      h('button', { class: 'btn outline', onclick: () => pasteChords(() => render()) }, '+ Paste chords'),
-      h('button', { class: 'btn outline', onclick: importFromFiles }, '+ PDFs from Files'),
+    // one button for every way to add songs (v1.70.0); the choices are in addMenu
+    h('div', { class: 'view-head lib-head' }, h('h1', null, 'Song library'), count,
       h('button', { class: 'btn primary add-one', onclick: () => addMenu() }, '+ Add songs')),
     selMode ? null : resumeBar(),
     h('p', { class: 'hint simple-only' }, 'Tap a song to play it. To add or change songs, tap Full at the top.'),
-    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist, Swap song/artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. The pencil changes its name and artist. Edit Song opens the banner, drawing, text and key editor.'),
+    h('p', { class: 'hint lib-view-hint' }, selMode ? 'Tap songs to tick them, then Set artist or Delete selected. Tap Done to finish.' : 'Tap a song to play it. ⋯ changes its name, artist and more.'),
     chips.el,
     sr.el,
     selBar,   // under the search box, just above the list (Muz, v1.50.1)
-    (() => { const w = alphaIndex(listEl); w.append(colHead); return w; })()));
-  nameCol.place();
+    alphaIndex(listEl)));
 }
 
-// Name column width in the Library: drag the handle; remembered per orientation.
-const NAME_W = () => 'mpt.nameW.' + (innerHeight > innerWidth ? 'p' : 'l');
-function nameColumn(listEl) {
-  // A thin amber bar on the edge of the name column, like the Setlists divider (no extra row).
-  const grip = h('button', { class: 'lch-grip', title: 'Drag to change the name width', 'aria-label': 'Drag to change the name column width. Double tap to reset.' }, h('span'));
-  const head = h('div', { class: 'lib-colhead' }, grip);
-  const apply = () => {
-    const w = +localStorage.getItem(NAME_W());
-    if (w) listEl.style.setProperty('--name-w', w + 'px'); else listEl.style.removeProperty('--name-w');
-  };
-  const nameEl = () => listEl.querySelector('.song-row .name-play, .song-row .name-input');
-  const place = () => requestAnimationFrame(() => {
-    const n = nameEl();
-    head.hidden = !n;
-    if (!n) return;
-    const hb = head.getBoundingClientRect(), nb = n.getBoundingClientRect(), lb = listEl.getBoundingClientRect();
-    grip.style.left = (nb.right - hb.left + 5) + 'px';
-    grip.style.top = Math.max(0, Math.min(lb.height, listEl.clientHeight) / 2 - 40) + 'px';
-  });
-  const maxW = () => {
-    const n = nameEl(); if (!n) return 600;
-    const row = n.parentElement, cs = getComputedStyle(row);
-    const kids = [...row.children].filter(k => k !== n);
-    const wrapped = getComputedStyle(row).flexWrap === 'wrap';
-    let used = 0;
-    for (const k of kids) if (!(wrapped && k.classList.contains('song-details'))) used += k.classList.contains('song-details') ? 170 : k.getBoundingClientRect().width;
-    const gap = parseFloat(cs.columnGap) || 10;
-    return Math.max(140, row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - used - gap * kids.length - 4);
-  };
-  let drag = null;
-  grip.addEventListener('pointerdown', e => {
-    const n = nameEl(); if (!n) return;
-    e.preventDefault(); grip.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, w: n.getBoundingClientRect().width, max: maxW() };
-    grip.classList.add('on');
-  });
-  grip.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const w = Math.round(Math.min(drag.max, Math.max(120, drag.w + e.clientX - drag.x)));
-    listEl.style.setProperty('--name-w', w + 'px'); drag.cur = w; place();
-  });
-  const end = () => {
-    if (!drag) return;
-    if (drag.cur) { localStorage.setItem(NAME_W(), drag.cur); toast('Name width saved'); }
-    drag = null; grip.classList.remove('on');
-  };
-  grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-  grip.addEventListener('dblclick', () => { localStorage.removeItem(NAME_W()); apply(); place(); toast('Name width reset'); });
-  apply();
-  const ro = new ResizeObserver(() => { apply(); place(); });
-  ro.observe(listEl);
-  return { head, place };
-}
-
-function sheetKind(s) {
-  if (isVideoSong(s)) return null;
-  return (s.chordpro || (s.std && s.std.on))
-    ? h('span', { class: 'sheet-kind std', title: 'Standard sheet' }, 'Standard')
-    : h('span', { class: 'sheet-kind orig', title: 'Original PDF' }, 'Original');
-}
+const sheetKind = s => (!isVideoSong(s) && (s.chordpro || (s.std && s.std.on)) ? h('span', { class: 'sheet-kind std', title: 'Standard sheet' }, 'Standard') : null);
 
 function songRow(s, i, sel, list) {
-  // Tap the name to play the song (practice). The pencil renames it. In select mode a tap ticks it.
+  // Tap the name to play the song (practice). ⋯ renames it. In select mode a tap ticks it.
   const name = h('button', { class: 'name-input name-play', 'aria-label': (sel ? 'Select ' : 'Play ') + s.name, onclick: () => sel ? sel.toggle() : play([s.id], s.name) },
     icon('play'), h('span', null, ...nameParts(s)));
   const startRename = () => editSongName(s, render);
-  const renameBtn = h('button', { class: 'btn icon rename-btn', 'aria-label': 'Change name or artist of ' + s.name, onclick: startRename }, icon('pencil'));
   const { strokes, texts } = annCount(s);
   const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
@@ -413,7 +342,7 @@ function songRow(s, i, sel, list) {
     hasB ? h('span', { class: 't' }, s.banner.text.replace(/\n/g, ' · ')) : null,
     marks ? h('span', { class: 'chip' }, marks) : null);
   const row = h('div', { class: 'row song-row' + (sel && sel.on ? ' sel' : ''), 'data-letter': letterOf(s.name), onclick: e => { if (!e.target.closest('button, input, a')) sel ? sel.toggle() : play([s.id], s.name); } },
-    sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name, renameBtn,
+    sel ? h('input', { type: 'checkbox', class: 'sel-box', checked: sel.on, 'aria-label': 'Select ' + s.name, onclick: e => { e.stopPropagation(); sel.toggle(); } }) : h('span', { class: 'num' }, String(i + 1)), name,
     // Video songs (most of the library) show no tag; songs with a sheet get a small grey page mark (Muz, v1.41.0).
     h('span', { class: 'song-details' + (isVideoSong(s) && !hasB && !marks ? ' sd-empty' : '') },
     sheetKind(s),
@@ -421,11 +350,11 @@ function songRow(s, i, sel, list) {
     isVideoSong(s) ? null : h('span', { class: 'chip key-chip' + (isTransposed(s) ? ' on' : '') + (s.key && s.key.orig ? '' : ' none'), title: 'Key' },
       !(s.key && s.key.orig) ? '' : isTransposed(s) ? `${keyName(s.key.orig)} → ${keyName(targetKey(s))}` : `Key ${keyName(s.key.orig)}`),
     preview),
-    // Original / Standard word so Muz sees which sheets still need a standard (v1.61.0, option A).
+    // Only a standard sheet is labelled (v1.70.0).
     // Two copies: phone Full mode shows the one inside the details line, everything else the one beside YouTube.
     sheetKind(s),
     ytButton(s, render, list),
-    h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), 'Edit Song'),
+    h('button', { class: 'btn edit-song-btn', onclick: () => openSongEditor(s) }, icon('editsong'), editWord(s)),
     h('button', { class: 'btn icon', 'aria-label': 'More for ' + s.name, onclick: () => songMenu(s, startRename) }, icon('more')));
   return row;
 }
@@ -440,7 +369,7 @@ function openSongEditor(s, inPlay = null) {
     document.body.append(layer);
     const leave = () => { editor = null; layer.remove(); };
     const { done, reopen } = inPlay;
-    editor = openEditor(layer, s, { page: inPlay.page, onDone: () => { leave(); done(); },
+    editor = openEditor(layer, s, { page: inPlay.page, read: inPlay.read, onDone: () => { leave(); done(); },
       onSheet: what => { leave();
         if (what === 'make') makeStandard(s, reopen, inPlay);
         else if (what === 'edit') pasteChords(reopen, s, null, reopen, done);
@@ -459,6 +388,8 @@ function openSongEditor(s, inPlay = null) {
       else switchSheet(s, what === 'standard', () => openSongEditor(s)); } });
 }
 
+// A YouTube-only song has a note, not a sheet, so its button says what it does.
+const editWord = s => (isVideoSong(s) ? 'Video note' : 'Edit Song');
 // A YouTube-only song has no page to draw on: it can have a banner note (shown above the video) and get a PDF later.
 function videoSongEditor(s, inPlay = null) {
   const refresh = () => { render(); if (inPlay) inPlay.done(); };
@@ -471,12 +402,13 @@ function videoSongEditor(s, inPlay = null) {
     ta.addEventListener('input', () => { s.banner.text = ta.value; put(); });
     const sw = () => h('div', { class: 'tool-row' }, ...BANNER_COLORS.map(c => h('button', { class: 'swatch' + (s.banner.color === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Banner colour ' + c,
       onclick: e => { s.banner.color = c; put(); e.currentTarget.parentNode.replaceWith(sw()); } })));
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, s.name), h('button', { class: 'btn primary', onclick: done }, 'Done')),
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Video note · ' + s.name), h('button', { class: 'btn primary', onclick: done }, 'Done')),
       h('p', { class: 'hint' }, 'This song is a YouTube video only. The note shows above the video in Play.'),
       ta, sw(),
       h('div', { class: 'menu-list' },
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, refresh); } }, 'Change the YouTube link'),
-        h('button', { class: 'btn', onclick: async () => { close(); if (await replacePdf(s)) refresh(); } }, icon('doc'), 'Attach a PDF (makes it a normal song)')));
+        h('button', { class: 'btn', onclick: async () => { close(); if (await replacePdf(s)) refresh(); } }, icon('doc'), 'Attach a PDF (makes it a normal song)'),
+        inPlay ? null : h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in The Pints')));
   }, { onClose: refresh });
 }
 
@@ -487,7 +419,7 @@ function addMenu() {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'set-grid add-grid' },
         tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
-        tile('Import from The Pints', 'Search the band’s Drive folder', () => go('import')),
+        tile('From The Pints', 'Search the band’s Drive folder', () => go('import')),
         tile('Paste chords', 'Copy a song from a chord website, paste it here. Also opens ChordPro files.', () => pasteChords(() => render())),
         tile('PDFs from Files', 'PDFs saved on this device', importFromFiles)));
   });
@@ -499,19 +431,20 @@ function songMenu(s, rename) {
       h('div', { class: 'menu-list' },
         rename ? h('button', { class: 'btn', onclick: () => { close(); setTimeout(rename, 50); } }, icon('pencil'), 'Song name and artist') : null,
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
-        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), 'Edit Song'),
+        h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), editWord(s)),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
         s.chordpro ? h('button', { class: 'btn', onclick: () => { close(); pasteChords(() => render(), s); } }, icon('pencil'), 'Change chord text or layout') : null,
         canMakeStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); makeStandard(s); } }, icon('doc'), 'Make standard sheet…') : null,
         isStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, false); } }, icon('doc'), 'Switch back to the original sheet') : null,
         canUseStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, true); } }, icon('doc'), 'Use the standard sheet') : null,
         isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
-        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF (keeps name, setlists and notes)'),
+        isVideoSong(s) ? h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in The Pints') : null,
+        h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF…'),
         h('button', { class: 'btn danger', onclick: async () => {
           close();
-          if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every setlist.`, 'Delete song', true)) return;
+          if (!await confirmBox('Delete this song?', `“${s.name}” and its notes will be removed from this device and from every set.`, 'Delete song', true)) return;
           await deleteSong(s.id); render(); toast('Song deleted');
-        } }, icon('x'), 'Delete song')));
+        } }, icon('bin'), 'Delete song')));
   });
 }
 
@@ -570,20 +503,23 @@ async function replacePdf(s) {
   const [file] = await pickFiles('application/pdf,.pdf', false);
   if (!file) return;
   try {
-    const buf = await file.arrayBuffer();
-    const { inspectPdf } = await import('./pdfrender.js');
-    const info = await inspectPdf(buf);
     const was = isVideoSong(s);
-    const next = { ...s, pageCount: info.pageCount, pageSizes: info.pageSizes, key: s.key ? { ...s.key, to: null } : s.key, updatedAt: Date.now() };
-    const gone = ['chordMap', 'std', 'chordpro'];   // a new PDF: any standard sheet and kept original go
-    for (const k of gone) delete next[k];
-    await db.batch([['pdfs', { id: s.id, data: buf }], ['pdfs', null, ORIG(s.id)], ['songs', next]]);
-    forgetDoc(s.id);
-    for (const k of gone) delete s[k];
-    Object.assign(s, next);
+    await putPdf(s, await file.arrayBuffer());
     render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
     return true;
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
+}
+// Give a song this PDF; name, artist, banner, YouTube link and sets stay.
+async function putPdf(s, buf, more = {}) {
+  const { inspectPdf } = await import('./pdfrender.js');
+  const info = await inspectPdf(buf);
+  const next = { ...s, ...more, pageCount: info.pageCount, pageSizes: info.pageSizes, key: s.key ? { ...s.key, to: null } : s.key, updatedAt: Date.now() };
+  const gone = ['chordMap', 'std', 'chordpro'];   // a new PDF: any standard sheet and kept original go
+  for (const k of gone) delete next[k];
+  await db.batch([['pdfs', { id: s.id, data: buf }], ['pdfs', null, ORIG(s.id)], ['songs', next]]);
+  forgetDoc(s.id);
+  for (const k of gone) delete s[k];
+  Object.assign(s, next);
 }
 
 async function importFromFiles() {
@@ -693,7 +629,7 @@ function chooseRunSheet() {
         close();
         if (!await confirmBox('Remove the Run Sheet?', `“${rs.name}” and the writing on it will be removed from this device.`, 'Remove', true)) return;
         await removeRunSheet(); refreshRunSheet(); toast('Run Sheet removed');
-      } }, icon('x'), 'Remove Run Sheet'));
+      } }, icon('bin'), 'Remove Run Sheet'));
     box.append(more);
   });
 }
@@ -701,15 +637,15 @@ function chooseRunSheet() {
 // ---------------- Import (YouTube, The Pints, then Files: Muz's order of use) ----------------
 let pintsResults = null;
 let pintsTerm = '';
+let pintsFor = null;   // the video song a sheet is being looked for, if any (v1.70.0)
+// The video-only song a Pints file belongs to: the one asked for, or one with the same name.
+const plainName = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const videoFor = base => (pintsFor && isVideoSong(pintsFor) && state.songs.includes(pintsFor) ? pintsFor : state.songs.find(s => isVideoSong(s) && plainName(s.name) === plainName(base)));
+function findSheetFor(s) { pintsFor = s; pintsTerm = s.name; pintsResults = null; go('import'); }
 const convertStatus = new Map(); // driveId -> text
 
 function renderImport() {
-  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Import')));
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'From YouTube (practice songs)'),
-    h('p', null, 'A video link adds a song with no chord sheet: in Play its video fills the screen. A playlist link adds every video and makes a new set. Needs internet. You can attach a PDF to the song later.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: () => addFromYouTube(() => toast('Find it in the Library or Setlists')) }, '+ Add from YouTube'))));
-
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, pintsFor ? `Find a sheet for “${pintsFor.name}”` : 'Add from The Pints'), h('button', { class: 'btn', onclick: () => go('library') }, '‹ Library')));
   const pints = h('div', { class: 'card' });
   v.append(pints);
   const head = h('div', { class: 'view-head' }, h('h2', null, `From ${drive.getPintsName()} (Google Drive)`),
@@ -744,10 +680,12 @@ function renderImport() {
       results.replaceChildren();
       for (const f of pintsResults || []) {
         const base = f.name.replace(/\.(docx?|pdf)$/i, '').toLowerCase();
-        const inLib = state.songs.some(s => (s.source && s.source.driveId === f.id) || s.name.toLowerCase() === base);
+        const inLib = state.songs.some(s => !isVideoSong(s) && ((s.source && s.source.driveId === f.id) || s.name.toLowerCase() === base));
+        const vid = videoFor(base);
         const st = convertStatus.get(f.id);
         let right;
         if (st && st !== 'done') right = h('span', { class: st.startsWith('Error') ? 'status-err' : 'status-busy' }, st);
+        else if (vid && st !== 'done' && (pintsFor === vid || !inLib)) right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults, vid) }, 'Add this sheet to your video song');
         else if (inLib || st === 'done') right = h('span', { class: 'status-ok' }, 'In library');
         else right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults) }, 'Convert and add');
         results.append(h('div', { class: 'row' }, icon('doc'), h('span', { style: { flex: 1, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, f.name),
@@ -758,26 +696,21 @@ function renderImport() {
     pints.append(h('label', { class: 'search' }, icon('search'), input), status, results);
     if (pintsResults) fillResults(); else run();
   }
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'Paste chords (chord websites, ChordPro files)'),
-    h('p', null, 'Copy a song from a chord website in Safari and paste it in. The app makes a tidy standard sheet: same font and chord colour on every song. A key change rewrites the chords on the sheet. Also opens ChordPro (.cho / .pro) files.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: () => pasteChords(() => toast('Find it in the Library')) }, '+ Paste chords'))));
-  v.append(h('div', { class: 'card' },
-    h('h2', null, 'From this iPad (Files app)'),
-    h('p', null, 'Pick one or more PDFs. They are copied into the app and work offline.'),
-    h('div', null, h('button', { class: 'btn primary', onclick: importFromFiles }, '+ Add PDFs from Files'))));
   main.replaceChildren(v);
 }
 
-async function convertOne(f, refresh) {
+// onto: a video-only song that gets the sheet, instead of a new song. The Pints file is only read either way.
+async function convertOne(f, refresh, onto = null) {
   const set = s => { convertStatus.set(f.id, s); if (view === 'import') refresh(); };
   try {
     const pdf = await drive.convertToPdf(f, step => set(step));
     set('Saving to this device…');
-    await addSongFromPdf(f.name, pdf, { type: 'drive', driveId: f.id, name: f.name });
+    const source = { type: 'drive', driveId: f.id, name: f.name };
+    if (onto) { await putPdf(onto, pdf, { source }); if (pintsFor === onto) pintsFor = null; }
+    else await addSongFromPdf(f.name, pdf, source);
     set('done');
     findKeys();
-    toast(`Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
+    toast(onto ? `“${onto.name}” now has its sheet. The video stays with it.` : `Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
     askPersist();
   } catch (e) {
     if (e instanceof drive.NeedSignIn) { convertStatus.delete(f.id); toast(e.message, { label: 'Connect', fn: () => drive.signIn('import') }); refresh(); return; }
@@ -874,7 +807,7 @@ async function restoreFromDrive() {
       for (const f of files.slice(0, 15)) {
         list.append(h('button', { class: 'pick-row', onclick: async () => {
           close();
-          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”.` + restoreWarning(f), 'Restore', true)) return;
+          if (!await confirmBox('Replace everything?', `Songs, notes and sets on this device will be replaced by “${f.name}”.` + restoreWarning(f), 'Restore', true)) return;
           try { await noReload(async () => { toast('Restoring…'); const r = await restoreBackup(await drive.downloadDriveBackup(f.id)); setBase(f.id, f.createdTime); await afterRestore(r); hideSync(); }); }
           catch (e) { toast('Restore failed: ' + e.message); }
         } }, h('b', null, f.name), h('span', { class: 'muted' }, ' · ' + f.folder + (f.createdTime ? ' · ' + whenText(Date.parse(f.createdTime)) : ''))));
@@ -893,11 +826,8 @@ function askFileName(title, value) {
     const input = h('input', { type: 'text', class: 'bk-name', value, maxlength: 100, enterkeyhint: 'done', 'aria-label': 'File name',
       onkeydown: e => { if (e.key === 'Enter') ok(); } });
     const ok = () => { const n = input.value.replace(/\.json$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim(); res(n || value); close(); };
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, title)),
-      h('label', { class: 'bk-name-row' }, h('span', null, 'File name'), h('span', { class: 'bk-name-box' }, input, h('span', { class: 'muted' }, '.json'))),
-      h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
-        h('button', { class: 'btn', onclick: () => { res(null); close(); } }, 'Cancel'),
-        h('button', { class: 'btn primary', onclick: ok }, 'Save')));
+    box.append(actionHead(title, () => { res(null); close(); }, h('button', { class: 'btn primary', onclick: ok }, 'Save')),
+      h('label', { class: 'bk-name-row' }, h('span', null, 'File name'), h('span', { class: 'bk-name-box' }, input, h('span', { class: 'muted' }, '.json'))));
   }, { onClose: () => res(null) }));
 }
 
@@ -1051,7 +981,7 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'App version'),
     h('p', null, `Muz Page Turner version ${APP_VERSION}`, build),
     h('div', null, upBtn),
-    h('p', null, 'Updating only replaces the app itself. Your songs, notes and setlists stay on this device.')));
+    h('p', null, 'Updating only replaces the app itself. Your songs, notes and sets stay on this device.')));
 
   v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
     h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
@@ -1076,7 +1006,7 @@ function renderSettings() {
     spaceP,
     h('div', { class: 'view-head' },
       h('button', { class: 'btn primary', disabled: !drive.isConfigured(), onclick: () => startBackup() }, icon('cloud'), 'Back up to my Drive'),
-      h('button', { class: 'btn', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
+      h('button', { class: 'btn full-only', disabled: !drive.isConfigured(), onclick: restoreFromDrive }, 'Restore from my Drive')),
     h('p', { class: 'hint' }, 'Each Drive backup also saves every sheet song as a PDF, with any notes drawn in. Only songs that changed are sent again. The 10 newest standard-named backups are kept in each folder; older ones go to the Drive bin.'),
     h('h3', { class: 'bk-h' }, icon('ipad'), 'On this device (local file)'),
     h('p', null, 'Saves one backup file on this iPad, not online. In the box that opens, tap “Save to Files” and pick a folder, for example On My iPad › Downloads. The app can’t see which folder you picked, so remember it. If you pick iCloud Drive instead, the file goes to the cloud too.'),
@@ -1088,26 +1018,27 @@ function renderSettings() {
         try { toast('Preparing backup file…'); await saveFile(n + '.json', await makeBackup(), 'application/json'); }
         catch (e) { toast('Could not save: ' + e.message); }
       } }, 'Save backup file to this iPad'),
-      h('button', { class: 'btn', onclick: async () => {
+      h('button', { class: 'btn full-only', onclick: async () => {
         const [f] = await pickFiles('application/json,.json', false);
         if (!f) return;
         try {
           const text = await f.text();
           let made = '', nm = 0;   // when the file was made and how many songs it holds; a wrong file is refused by restoreBackup below
           try { const d = JSON.parse(text); made = d.exportedAt || ''; nm = (d.songs || []).filter(s => s && s.kind !== 'runsheet').length; } catch {}
-          if (!await confirmBox('Replace everything?', `Songs, notes and setlists on this device will be replaced by “${f.name}”${made ? `, saved ${whenText(Date.parse(made))} with ${nm} song${nm === 1 ? '' : 's'}` : ''}.` + restoreWarning({ createdTime: made }), 'Restore', true)) return;
+          if (!await confirmBox('Replace everything?', `Songs, notes and sets on this device will be replaced by “${f.name}”${made ? `, saved ${whenText(Date.parse(made))} with ${nm} song${nm === 1 ? '' : 's'}` : ''}.` + restoreWarning({ createdTime: made }), 'Restore', true)) return;
           await noReload(async () => afterRestore(await restoreBackup(text)));
         } catch (e) { toast(e.message); }
       } }, 'Restore from backup file')),
-    h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, setlists, gigs, Run Sheets and pedal keys.')));
+    h('p', { class: 'hint simple-only' }, 'Restore and Delete everything are hidden in Simple, so nobody can wipe your songs by accident. Tap Full at the top to see them.'),
+    h('p', { class: 'hint' }, 'A backup holds every song PDF, your notes, sets, gigs, Run Sheets and pedal keys.')));
   if (drive.isSignedIn()) showSpace(spaceP);
 
   // Send to a friend (v1.43.0): same as the buttons in Setlists
   v.append(h('div', { class: 'card' }, h('h2', null, 'Send sets or gigs to a friend'),
-    h('p', null, 'Tick any sets or whole gigs and send them as one file by Mail, Messages or AirDrop, with the PDFs and YouTube links. Your friend imports it in Setlists. Songs they already have are kept as they are.'),
+    h('p', null, 'Tick any sets or whole gigs and send them as one file by Mail, Messages or AirDrop, with the PDFs and YouTube links. Your friend imports it in Sets › ⋯. Songs they already have are kept as they are.'),
     h('div', { class: 'view-head' },
-      h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, '📤 Send to a friend…'),
-      h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, '📥 Import set or gig…'))));
+      h('button', { class: 'btn primary', onclick: () => sendDialog(null) }, icon('send'), 'Send to a friend…'),
+      h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, icon('receive'), 'Import a set or gig…'))));
 
   // Google
   const pname = h('input', { class: 'text-input', value: drive.getPintsName() });
@@ -1139,10 +1070,10 @@ function renderSettings() {
     onchange: e => localStorage.setItem('mpt.debug', e.target.checked ? '1' : '0') });
   v.append(h('div', { class: 'card' }, h('h2', null, 'Troubleshooting'),
     h('label', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, dbgBox, 'Show debug info in Play (screen sizes and page drawing, for reporting problems)')));
-  v.append(h('div', { class: 'card' }, h('h2', null, 'Start again'),
-    h('p', null, 'Deletes every song, note and setlist on this device. Back up first.'),
+  v.append(h('div', { class: 'card full-only' }, h('h2', null, 'Start again'),
+    h('p', null, 'Deletes every song, note and set on this device. Back up first.'),
     h('div', null, h('button', { class: 'btn danger', onclick: async () => {
-      if (!await confirmBox('Delete everything on this device?', 'All songs, notes and setlists on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
+      if (!await confirmBox('Delete everything on this device?', 'All songs, notes and sets on this device will be removed. This can’t be undone unless you have a backup.', 'Delete everything', true)) return;
       await db.clear('songs'); await db.clear('pdfs'); await db.clear('setlists');
       clearRenderCache(); await loadAll(); closeRunSheet(); render(); toast('Everything deleted');
     } }, 'Delete everything'))));
@@ -1165,9 +1096,7 @@ function renderHelp() {
     h('div', { class: 'hi-thumbs' }, ...I.thumbs.map(t => h('button', { class: 'hi-thumb', onclick: () => { const el = document.getElementById(secId(t.sec)); if (el) el.scrollIntoView({ block: 'start' }); } },
       h('img', { src: t.src, alt: t.cap, loading: 'lazy' }), h('span', null, t.cap)))),
     h('h2', null, 'Why you’ll like it'),
-    h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t))),
-    h('h2', null, 'Main features'),
-    h('ol', { class: 'help-list hi-feat' }, ...I.features.map(t => h('li', null, t)))), jump);
+    h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t)))), jump);
   HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('div', { class: 'help-sechead' }, h('h2', null, sec.title), h('button', { class: 'btn small', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu')),
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
@@ -1213,7 +1142,7 @@ function openPedalSetup() {
       h('div', null, h('button', { class: 'btn small', onclick: () => { resetKeymap(); nextKeys.textContent = getKeymap().next.map(keyLabel).join(' · '); backKeys.textContent = getKeymap().back.map(keyLabel).join(' · '); } }, 'Reset to defaults')),
       h('div', { class: 'always-on' }, h('b', null, 'Always on. '), 'Pedal keys are caught before anything else, so they still turn the page while a text box is selected. (Space is the one exception: it types a space while you are typing.)'),
       h('ol', null,
-        h('li', null, 'In Play the pedal turns the setlist pages. In Edit Song it flips the page you are editing.'),
+        h('li', null, 'In Play the pedal turns the pages of the set. In Edit Song it flips the page you are editing.'),
         h('li', null, 'The pedal only reaches this app while it is the app in front. If another app is open in Split View or Slide Over and you tapped it last, iPadOS sends the pedal there. At gigs, run this app full screen. Guided Access can lock the iPad to it.'),
         h('li', null, 'While the pedal is connected, iPadOS treats it as a keyboard and may hide the on-screen keyboard. To type notes, tap the keyboard button at the bottom right of the screen.')));
   }, { onClose: () => cancelLearn() });

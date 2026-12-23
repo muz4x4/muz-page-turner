@@ -41,13 +41,14 @@ const SVG = {
 };
 const svg = name => { const s = icon('x'); s.innerHTML = SVG[name]; s.setAttribute('width', '22'); s.setAttribute('height', '22'); return s; };
 
-export function openEditor(container, song, { onDone, onSheet, noBanner = false, page = 0 }) {
+export function openEditor(container, song, { onDone, onSheet, noBanner = false, page = 0, read = null }) {
   let pi = Math.max(0, Math.min(page, song.pageCount - 1));
   let disp = { w: 0, h: 0 };     // page area size at zoom 1 (CSS px)
   let bandPx = 0;                // banner strip above the page (CSS px, zoom 1)
   let fitPageZ = 1;              // the zoom that shows the whole page
   let view = { z: 1, x: 0, y: 0 };
   let selected = null, editing = null;
+  let reading = false;           // opened at the size of Half page in Play
   let panel = null;              // open panel name
   const undo = [];
   let saveTimer = null, renderToken = 0, lastOrient = orient();
@@ -92,7 +93,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
   // a cue on the page that it zooms, gone while zoomed in (v1.68.6, Muz)
-  const zoomCue = h('div', { class: 'ed-zcue' }, '🤏 Pinch to zoom in · one finger moves the page');
+  const zoomCue = h('div', { class: 'ed-zcue' }, 'Pinch to zoom in · one finger moves the page');
   const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
   function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
   let lastError = null;
@@ -124,7 +125,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const prevBtn = h('button', { class: 'rail-btn', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, icon('left'), h('span', null, 'Page'));
   const pageLbl = h('span', { class: 'rail-page' });
   const nextBtn = h('button', { class: 'rail-btn', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, icon('right'), h('span', null, 'Page'));
-  const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = prefs.fit[orient()] === 'width' ? 'page' : 'width'; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
+  const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = reading || prefs.fit[orient()] === 'width' ? 'page' : 'width'; reading = false; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
   const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
   const undoBtn = railBtn('undo', 'Undo', doUndo);
@@ -178,8 +179,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     prevBtn.disabled = pi === 0;
     nextBtn.disabled = pi >= song.pageCount - 1;
     bigPrev.hidden = pi === 0; bigNext.hidden = pi >= song.pageCount - 1;
-    pageLbl.textContent = `${pi + 1}/${song.pageCount}`;
-    const w = prefs.fit[o] === 'width';
+    pageLbl.textContent = `Page ${pi + 1} of ${song.pageCount}`;
+    const w = reading || prefs.fit[o] === 'width';
     fitBtn.replaceChildren(svg(w ? 'fitp' : 'fitw'), h('span', null, w ? 'Whole page' : 'Fit width'));
     wrap.className = 'page-wrap mode-' + prefs.mode;
     if (keyBtn) {
@@ -249,7 +250,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const inkRow = () => h('div', { class: 'tool-row' }, ...INK_COLORS.map(c => h('button', { class: 'swatch' + ((selTb() ? selTb().c : prefs.ink) === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Colour ' + c,
     onclick: () => { prefs.ink = c; savePrefs(); const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } refreshOpts(); } })));
   const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); refreshOpts(); showHint(); } },
-    prefs.fingerDraw ? '✏ Finger draws (on)' : '✏ Finger draws (off): finger moves the page');
+    prefs.fingerDraw ? 'Finger draws (on)' : 'Finger draws (off): finger moves the page');
   function buildPanel(name, body, inl = false) {
     if (name === 'draw') {
       body.append(inkRow(),
@@ -658,7 +659,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     clearTimeout(roT);
     roT = setTimeout(() => {
       const o = orient();
-      if (o !== lastOrient) { lastOrient = o; refreshRail(); refreshOpts(); refreshSec('banner'); refreshSec('key'); fit(false); }  // new orientation: its own fit and tool layout
+      if (o !== lastOrient) { lastOrient = o; reading = false; refreshRail(); refreshOpts(); refreshSec('banner'); refreshSec('key'); fit(false); }  // new orientation: its own fit and tool layout
       else fit(true);                                                       // same orientation: keep place and zoom
     }, 120);
   });
@@ -667,7 +668,14 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   refreshRail();
   refreshOpts();
   refreshSec('banner'); refreshSec('key');
-  requestAnimationFrame(() => fit(false));
+  requestAnimationFrame(() => {
+    fit(false);
+    if (!read || !disp.w) return;   // opened from Half page in Play: full width, from the same line down. The remembered fit is not changed.
+    view.z = Math.max(fitPageZ, Math.min(5, stage.getBoundingClientRect().width / disp.w));
+    view.x = 0; view.y = -read.top * (disp.h + bandPx) * view.z;
+    clampView(); applyView(); hiRes();
+    reading = true; refreshRail();
+  });
   showHint();
 
   function cleanup() {
