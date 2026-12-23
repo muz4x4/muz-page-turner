@@ -180,3 +180,22 @@ test('Check: the blue ‹ › stay put while zoomed, turn the page and go back t
   expect(await width(both.first())).toBeCloseTo(before.width, 0);
   await expect(lbl).toHaveText(/Page 2 of/);
 });
+
+test('Play: the blue ‹ › stay while zoomed, turn the page at normal size, and moving the sheet from one does not turn it', async ({ page }) => {
+  await play(page);
+  const normal = await width(sheet(page)), next = page.locator('.play-btn.next'), at = await next.boundingBox();
+  await pinch(page, '.play-stage', [400, 500]);
+  await expect(next).toBeVisible();
+  expect(await next.boundingBox()).toEqual(at);
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 80, y - 30, { steps: 4 });
+  await next.dispatchEvent('pointerup', { clientX: x - 80, clientY: y - 30 });   // a finger's lift goes to where it landed
+  await page.mouse.up();
+  await expect(page.locator('.play .pg')).toContainText('Page 1 of 2');
+  expect(await width(sheet(page))).toBeCloseTo(normal * 2, 0);
+  await next.click();
+  await expect(page.locator('.play .pg')).toContainText('Page 2 of 2');
+  await page.waitForTimeout(300);
+  await expect(page.locator('.zoom-pill')).toBeHidden();
+  expect(await width(sheet(page))).toBeCloseTo(normal, 0);
+});

@@ -1289,7 +1289,7 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .play-stage { touch-action: none; }
 .zoom-pill { position: absolute; right: calc(16px + var(--sar)); bottom: calc(16px + var(--sab)); z-index: 6; min-height: 52px; padding: 0 20px; border: 0; border-radius: 26px; background: rgba(17,17,17,.92); color: #fff; font: 700 17px system-ui, sans-serif; }
 .zoom-pill[hidden] { display: none; }
-.play.zoomed .play-btn, .play.zoomed .song-tag { display: none; }
+.play.zoomed .song-tag { display: none; }
 
 /* ===== Pinch to zoom in Check (v1.70.0) ===== */
 .ck-col { position: relative; touch-action: pan-x pan-y; }
