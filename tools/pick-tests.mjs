@@ -23,16 +23,16 @@ const HARMLESS = [/\.md$/, /^help\//, /^icons\//, /^sw-files\.js$/, /^tools\/bui
 
 // Which tests cover which file. Tests that name a file (such as '/js/play.js') are added to it by themselves.
 const AREAS = {
-  'css/app.css': ['phone', 'dragbars', 'play-bar', 'slide', 'youtube', 'zoomhint'],
-  'js/annot.js': ['banner', 'export', 'play-edit', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page', 'cursor'],
+  'css/app.css': ['phone', 'dragbars', 'play-bar', 'slide', 'youtube', 'zoomhint', 'shapes'],
+  'js/annot.js': ['banner', 'export', 'play-edit', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page', 'cursor', 'shapes'],
   'js/beat.js': ['beats', 'banner', 'export'],
   'js/beatedit.js': ['beats', 'zoomhint'],
   'js/beatview.js': ['beats', 'zoomhint', 'cursor'],
   'js/artists.js': ['artist-picker', 'library'],
   'js/checkview.js': ['zoom', 'zoomhint', 'use-original', 'section-names', 'solos'],
   'js/chordpro.js': ['chords', 'cursor', 'repeats', 'use-original', 'section-names', 'solos'],
-  'js/editor.js': ['play-edit', 'banner', 'slide', 'typing', 'zoom', 'zoomhint', 'use-original', 'youtube', 'phone', 'play-bar', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page'],
-  'js/export.js': ['export', 'banner', 'arrows', 'under-words', 'beats'],
+  'js/editor.js': ['play-edit', 'banner', 'slide', 'typing', 'zoom', 'zoomhint', 'use-original', 'youtube', 'phone', 'play-bar', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page', 'shapes'],
+  'js/export.js': ['export', 'banner', 'arrows', 'under-words', 'beats', 'shapes'],
   'js/floatwin.js': ['youtube', 'phone', 'zoomhint'],
   'js/paste.js': ['cursor', 'repeats', 'dragbars', 'slide', 'artist-picker', 'zoom', 'zoomhint', 'use-original', 'play-edit', 'section-names', 'solos'],
   'js/pdfrender.js': ['page-in-use', 'half-page', 'half-page-shapes', 'play-problems', 'banner', 'export', 'zoom', 'cursor', 'under-words', 'arrows'],

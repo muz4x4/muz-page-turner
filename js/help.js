@@ -88,9 +88,11 @@ export const HELP = [
   { title: 'Edit Song', items: [
     'Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.',
     'Drawings and arrows sit under the printed words, so you can still read them. Black on black words is the exception. Text boxes, beats and the banner stay on top.',
-    'Arrows: Draw › Arrow, then drag from the tail to the head.',
+    'Arrows: Draw › Arrow, then drag from the tail to the head. To curve one, select it and drag its blue button; drag it back to make it straight. A thick line has a bigger head than a thin one.',
+    'Circles and ellipses: Draw › Circle or Ellipse, then drag from corner to corner. Select one to move it, or drag its corner to change the size.',
     'To move or delete a drawing or arrow: Draw › Select, tap it, then drag it. The bin deletes it, and a colour or line width changes it. Drag either end of an arrow to move just that end. Each stroke moves on its own.',
     'Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.',
+    'To use a beat, drawing, arrow or text box again, select it and tap “Copy” beside the bin. The copy appears next to it, ready to drag or to send to another page. Changing one never changes the other.',
     'To put a drawing, arrow, text box or beat on another page, select it and tap “To page 2 ›” beside the bin. It lands in the same spot, ready to drag. Or drag it onto a blue ‹ › page button and hold it there until the button fills up: the page turns with it still under your finger. Undo puts it back.',
     'Beat: makes a few bars of rhythm. Tap notes and rests to add them, and the bar lines go in by themselves. Each bar says if it is full. Pick a time signature, or Custom for any other, and a name for under each note if you want one.',
     'Pickup: for a first bar with fewer beats, such as two beats of 4/4. Put in the notes it has, then tap Pickup, and the next note starts bar 1. − and + change how long it is. If bar 1 is already full, Pickup adds a short bar before it.',
@@ -121,7 +123,7 @@ export const HELP = [
   { title: 'Paste chords', items: [
     'For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.',
     'The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.',
-    'Edit standard and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.',
+    'Edit Words and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.',
     'Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.',
     'Cancel asks first if you have typed or pasted something.',
   ] },

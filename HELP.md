@@ -153,24 +153,26 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.
 2. Drawings and arrows sit under the printed words, so you can still read them. Black on black words is the exception. Text boxes, beats and the banner stay on top.
-3. Arrows: Draw › Arrow, then drag from the tail to the head.
-4. To move or delete a drawing or arrow: Draw › Select, tap it, then drag it. The bin deletes it, and a colour or line width changes it. Drag either end of an arrow to move just that end. Each stroke moves on its own.
-5. Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.
-6. To put a drawing, arrow, text box or beat on another page, select it and tap “To page 2 ›” beside the bin. It lands in the same spot, ready to drag. Or drag it onto a blue ‹ › page button and hold it there until the button fills up: the page turns with it still under your finger. Undo puts it back.
-7. Beat: makes a few bars of rhythm. Tap notes and rests to add them, and the bar lines go in by themselves. Each bar says if it is full. Pick a time signature, or Custom for any other, and a name for under each note if you want one.
-8. Pickup: for a first bar with fewer beats, such as two beats of 4/4. Put in the notes it has, then tap Pickup, and the next note starts bar 1. − and + change how long it is. If bar 1 is already full, Pickup adds a short bar before it.
-9. Time change: starts a new time signature part of the way through. Finish a bar, tap Time change, then pick the time for the next bar. “From here on” keeps it until the next change, and “This bar only” goes back straight after. Tap a time signature in the beat to change it later. The row at the top sets the time at the start.
-10. The music window shows the whole sheet with the beat where it will go, while you make it. Drag the beat to put it where you want it, on the banner too. Drag anywhere else to move the sheet, pinch to zoom, and tap the blue ‹ › for the song’s other pages. “Full sheet” gives it the whole screen, and “Back to notes” returns with nothing lost.
-11. Triplet: opens ready-made triplets, such as three quavers, or a crotchet and a quaver. Tap one to put it in, then tap any of its notes to change it. The triplet always stays full: a longer note takes room from the next one, and a shorter one leaves a rest. To turn notes you already have into a triplet, tap the first one, then Triplet, then “Make these notes a triplet”. “Take the 3 off” undoes it.
-12. Repeat: repeats the bars you have made, twice to start with. Pick the first bar, the last bar and how many times. Tap − at ×2 for “No number”, which shows the repeat signs on their own. Tap a repeat sign to change it later.
-13. Tie: tap a note, then Tie, to hold it into the next note. It works across bar lines, repeat signs and triplets. On the last note of a repeat at the end of the beat, it holds back into the start of the repeat.
-14. In the Beat editor, tap a note to change or delete it. With a Bluetooth keyboard or the pedal, the arrows go from note to note, and Delete removes one.
-15. On the sheet, tap a beat to select it, drag it to move it, drag its corner to change its size, and tap it again to edit it. Drop it on the banner and it stays on the banner.
-16. Strum: or Beat? Strum: in the words is quicker, and moves with the words. A beat shows exact lengths, rests and note names, on any PDF, and stays where you put it. Its note names don’t change with the key.
-17. “Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.
-18. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings, text boxes or beats.
-19. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
-20. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
+3. Arrows: Draw › Arrow, then drag from the tail to the head. To curve one, select it and drag its blue button; drag it back to make it straight. A thick line has a bigger head than a thin one.
+4. Circles and ellipses: Draw › Circle or Ellipse, then drag from corner to corner. Select one to move it, or drag its corner to change the size.
+5. To move or delete a drawing or arrow: Draw › Select, tap it, then drag it. The bin deletes it, and a colour or line width changes it. Drag either end of an arrow to move just that end. Each stroke moves on its own.
+6. Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.
+7. To use a beat, drawing, arrow or text box again, select it and tap “Copy” beside the bin. The copy appears next to it, ready to drag or to send to another page. Changing one never changes the other.
+8. To put a drawing, arrow, text box or beat on another page, select it and tap “To page 2 ›” beside the bin. It lands in the same spot, ready to drag. Or drag it onto a blue ‹ › page button and hold it there until the button fills up: the page turns with it still under your finger. Undo puts it back.
+9. Beat: makes a few bars of rhythm. Tap notes and rests to add them, and the bar lines go in by themselves. Each bar says if it is full. Pick a time signature, or Custom for any other, and a name for under each note if you want one.
+10. Pickup: for a first bar with fewer beats, such as two beats of 4/4. Put in the notes it has, then tap Pickup, and the next note starts bar 1. − and + change how long it is. If bar 1 is already full, Pickup adds a short bar before it.
+11. Time change: starts a new time signature part of the way through. Finish a bar, tap Time change, then pick the time for the next bar. “From here on” keeps it until the next change, and “This bar only” goes back straight after. Tap a time signature in the beat to change it later. The row at the top sets the time at the start.
+12. The music window shows the whole sheet with the beat where it will go, while you make it. Drag the beat to put it where you want it, on the banner too. Drag anywhere else to move the sheet, pinch to zoom, and tap the blue ‹ › for the song’s other pages. “Full sheet” gives it the whole screen, and “Back to notes” returns with nothing lost.
+13. Triplet: opens ready-made triplets, such as three quavers, or a crotchet and a quaver. Tap one to put it in, then tap any of its notes to change it. The triplet always stays full: a longer note takes room from the next one, and a shorter one leaves a rest. To turn notes you already have into a triplet, tap the first one, then Triplet, then “Make these notes a triplet”. “Take the 3 off” undoes it.
+14. Repeat: repeats the bars you have made, twice to start with. Pick the first bar, the last bar and how many times. Tap − at ×2 for “No number”, which shows the repeat signs on their own. Tap a repeat sign to change it later.
+15. Tie: tap a note, then Tie, to hold it into the next note. It works across bar lines, repeat signs and triplets. On the last note of a repeat at the end of the beat, it holds back into the start of the repeat.
+16. In the Beat editor, tap a note to change or delete it. With a Bluetooth keyboard or the pedal, the arrows go from note to note, and Delete removes one.
+17. On the sheet, tap a beat to select it, drag it to move it, drag its corner to change its size, and tap it again to edit it. Drop it on the banner and it stays on the banner.
+18. Strum: or Beat? Strum: in the words is quicker, and moves with the words. A beat shows exact lengths, rests and note names, on any PDF, and stays where you put it. Its note names don’t change with the key.
+19. “Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.
+20. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings, text boxes or beats.
+21. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
+22. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
 
 ## Standard sheet
 
@@ -216,7 +218,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.
 2. The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.
-3. Edit standard and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.
+3. Edit Words and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.
 4. Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.
 5. Cancel asks first if you have typed or pasted something.
 

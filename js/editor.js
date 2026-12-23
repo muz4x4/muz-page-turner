@@ -9,7 +9,7 @@
 import { h, icon, confirmBox, modal, toast } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
 import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
-import { drawAnnotations, drawStroke, drawBanner, screenLayout, bannerBottom, pageAnn, hasBanner, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
+import { drawAnnotations, drawStroke, drawBanner, screenLayout, bannerBottom, pageAnn, hasBanner, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS, outline, ovalPoints } from './annot.js';
 import { BEAT_SIZES, MIN_SIZE, MAX_SIZE, beatSize, beatSvg, isEmpty } from './beat.js';
 import { openBeatEditor } from './beatedit.js';
 import { beatView } from './beatview.js';
@@ -36,6 +36,9 @@ const SVG = {
   draw: '<path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   pick: '<path d="M4 9V4h5M15 4h5v5M4 15v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 11l9 3.6-3.9 1.5L14.6 20z" fill="currentColor"/>',
   arrow: '<path d="M5 19L14 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4l-3 10-7-7z" fill="currentColor"/>',
+  circle: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+  oval: '<ellipse cx="12" cy="12" rx="9.5" ry="5.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+  bend: '<path d="M4 18C6 8 18 8 20 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 2l3 4H9z" fill="currentColor"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   beat: '<path d="M8 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="5.6" cy="18" rx="3" ry="2.3" fill="currentColor"/><ellipse cx="15.6" cy="16" rx="3" ry="2.3" fill="currentColor"/>',
   erase: '<path d="M8 20h12M5 15l8-9 6 6-6.5 7H9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
@@ -101,9 +104,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const textLayer = h('div', { class: 'text-layer' });
   // Around the selected drawing: a box, or an arrow's two ends, and a bin. They only show where to grab: grabPicked() does the work.
   const arrowEnds = ['tail', 'head'].map(n => h('i', { class: 'arrow-end ' + n }));
-  const pickBox = h('i', { class: 'pick-box' });
+  const pickBox = h('i', { class: 'pick-box' }), pickBend = h('i', { class: 'pick-bend' }, svg('bend')), pickSize = h('i', { class: 'pick-size' });      // to curve an arrow, and to size a circle or ellipse
   const pickDel = h('button', { class: 'pick-del', onclick: removePicked }, svg('trash'));
-  const pickLayer = h('div', { class: 'pick-layer', hidden: true }, pickBox, ...arrowEnds, pickDel);
+  const pickLayer = h('div', { class: 'pick-layer', hidden: true }, pickBox, ...arrowEnds, pickBend, pickSize, pickDel);
   area.append(pdfCanvas, annCanvas, textLayer, pickLayer);
   const beatLayer = h('div', { class: 'beat-layer' });     // above the banner too, so a beat can be dragged onto it and off it
   wrap.append(bannerCanvas, area, beatLayer);
@@ -147,10 +150,12 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     zoom: () => [['Pinch', 'zooms the sheet in and out.'], prefs.fingerDraw ? ['Two fingers', 'move it, because “Finger draw” is on and one finger draws.'] : ['One finger', 'moves it.'], ['Normal size', 'at the bottom right goes back.']],
     points: () => [
       ['Draw and Erase', 'use the Apple Pencil. Turn on “Finger draw” to use a finger.'],
-      ['Arrow:', 'in Draw, choose Arrow and drag from the tail to the head.'],
+      ['Arrow:', 'in Draw, choose Arrow and drag from the tail to the head. Select it and drag its blue button to curve it.'],
+      ['Circle and Ellipse:', 'in Draw, drag from corner to corner. Drag the corner of a selected one to change its size.'],
       ['Select:', 'in Draw, choose Select and tap a drawing or arrow, then drag it to move it. Drag an end of an arrow to move just that end.'],
       ['Text:', 'tap the page to add a box. Tap a box to select it, tap it again to type, and drag it to move it.'],
       ['Beat:', 'makes a few bars of rhythm. Tap one to select it, then drag it to move it, drag its corner to change its size, or tap it again to edit it. Drop it on the banner and it stays there.'],
+      ['Copy', 'beside the bin makes another one of what is selected. Drag it, or send it to another page.'],
       ['The blue ‹ › or the pedal', 'turn the page. Here the zoom stays, so you can keep working at the same size.'],
       ['Fit width / Whole page', 'changes the size the page starts at.'],
     ] });
@@ -181,7 +186,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const sheetSwitch = sheets && (kept || !canEdit) ? h('div', { class: 'sheet-switch', role: 'group', 'aria-label': 'Sheet that plays' },
     kept ? swBtn(hasStd, 'Standard', 'Use standard sheet', 'standard') : swBtn(false, 'Make standard', 'Make standard sheet', 'make'),
     swBtn(!hasStd, 'Original', 'Use the original sheet', 'original')) : null;
-  const editBtns = sheets && canEdit ? h('div', { class: 'rail-grp rail-two sheet-edit' }, railBtn('std', 'Edit standard', () => goSheet('edit')), hasStd ? railBtn('compare', 'Compare', () => goSheet('compare'), { aria: 'Compare with the original' }) : null) : null;
+  const editBtns = sheets && canEdit ? h('div', { class: 'rail-grp rail-two sheet-edit' }, railBtn('std', 'Edit Words', () => goSheet('edit')), hasStd ? railBtn('compare', 'Compare', () => goSheet('compare'), { aria: 'Compare with the original' }) : null) : null;
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
@@ -203,7 +208,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const o = orient();
     root.classList.toggle('rail-hidden', !!prefs.railHidden[o]);
     for (const [m, b] of Object.entries(modeBtns)) b.classList.toggle('on', prefs.mode === m);
-    modeBtns.draw.firstChild.innerHTML = SVG[{ arrow: 'arrow', select: 'pick' }[prefs.drawTool] || 'draw'];
+    modeBtns.draw.firstChild.innerHTML = SVG[{ arrow: 'arrow', circle: 'circle', oval: 'oval', select: 'pick' }[prefs.drawTool] || 'draw'];
     fingerBtn.classList.toggle('lit', prefs.fingerDraw);
     fingerBtn.querySelector('span').replaceChildren('Finger', h('i', { class: 'land-only' }, ' draw'), prefs.fingerDraw ? ': on' : ': off');
     const secOn = n => (o === 'land' ? !!prefs.landOpen[n] : panel === n);
@@ -288,9 +293,10 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (name === 'draw') {
       const dr = selDrawing(), width = dr ? Object.keys(INK_WIDTHS).find(k => INK_WIDTHS[k] === dr.w) : prefs.width;
       body.append(
-        h('div', { class: 'tool-row draw-tools' }, ...[['pen', 'draw', 'Pen'], ['arrow', 'arrow', 'Arrow'], ['select', 'pick', 'Select']].map(([t, pic, label]) => h('button', { class: 'btn small' + (prefs.drawTool === t ? ' on' : ''), 'aria-pressed': String(prefs.drawTool === t),
+        h('div', { class: 'tool-row draw-tools' }, ...[['pen', 'draw', 'Pen'], ['arrow', 'arrow', 'Arrow'], ['circle', 'circle', 'Circle'], ['oval', 'oval', 'Ellipse'], ['select', 'pick', 'Select']].map(([t, pic, label]) => h('button', { class: 'btn small' + (prefs.drawTool === t ? ' on' : ''), 'aria-pressed': String(prefs.drawTool === t),
           onclick: () => { prefs.drawTool = t; savePrefs(); if (t !== 'select') pick(null); refreshOpts(); refreshRail(); } }, svg(pic), label))),
-        prefs.drawTool === 'pen' ? '' : h('p', { class: 'hint' }, prefs.drawTool === 'arrow' ? 'Drag from the tail to the head. Tap an arrow to select it, then drag an end or its middle.'
+        prefs.drawTool === 'pen' ? '' : h('p', { class: 'hint' }, prefs.drawTool === 'arrow' ? 'Drag from the tail to the head. Tap an arrow to select it, then drag an end or its middle. Drag the blue button to curve it.'
+          : prefs.drawTool !== 'select' ? `Drag from corner to corner. Tap ${prefs.drawTool === 'oval' ? 'an ellipse' : 'a circle'} to select it, then drag it, or its corner to change the size.`
           : 'Tap a drawing or arrow to select it, then drag it to move it. The bin deletes it.'),
         inkRow(),
         h('div', { class: 'tool-row' }, ...['thin', 'thick'].map(w => h('button', { class: 'btn small' + (width === w ? ' on' : ''), onclick: () => {
@@ -502,6 +508,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       snapshot();
       if (prefs.mode === 'erase') { g = { type: 'erase', id: e.pointerId, hit: false }; eraseAt(p.x, p.y); }
       else if (prefs.drawTool === 'arrow') g = { type: 'newarrow', id: e.pointerId, from: p, st: { id: uid(), arrow: true, c: prefs.ink, w: INK_WIDTHS[prefs.width], p: [p.x, p.y, p.x, p.y].map(n => +n.toFixed(5)) } };
+      else if (prefs.drawTool === 'circle' || prefs.drawTool === 'oval') g = { type: 'newarrow', id: e.pointerId, from: p, st: { id: uid(), oval: true, ...(prefs.drawTool === 'circle' ? { round: true } : {}), c: prefs.ink, w: INK_WIDTHS[prefs.width], p: ovalPoints(p.x, p.y, p.x, p.y) } };
       else g = { type: 'stroke', id: e.pointerId, st: { c: prefs.ink, w: INK_WIDTHS[prefs.width], p: [+p.x.toFixed(5), +p.y.toFixed(5)] } };
       if (tb && tb.bars) g.beat = tb;
       return;
@@ -526,9 +533,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (e.pointerId !== g.id) return;
     if (g.type === 'newarrow') {
       const p = pagePt(e);
-      g.st.p[2] = inPage(p.x); g.st.p[3] = inPage(p.y);
+      if (g.st.oval) g.st.p = ovalTo(g.st, g.from, p); else { g.st.p[2] = inPage(p.x); g.st.p[3] = inPage(p.y); }
       redrawAnn();
-      if (arrowLong(g.st)) drawStroke(annCanvas.getContext('2d'), g.st, annCanvas.width, annCanvas.height);
+      if (bigEnough(g.st)) drawStroke(annCanvas.getContext('2d'), g.st, annCanvas.width, annCanvas.height);
       return;
     }
     if (g.type === 'move') {
@@ -586,10 +593,10 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const cur = g; g = null; letGo();
     wrap.classList.remove('moving', 'moving-beat', 'over-banner');
     // a tap, not a line, on a beat chooses it, whatever the tool
-    if (cur.beat && e.type !== 'pointercancel' && (cur.st ? (cur.st.arrow ? !arrowLong(cur.st) : cur.st.p.length === 2) : !cur.hit)) { undo.pop(); redrawAnn(); tapAt({ tb: cur.beat }); refreshRail(); }
+    if (cur.beat && e.type !== 'pointercancel' && (cur.st ? (cur.st.arrow || cur.st.oval ? !bigEnough(cur.st) : cur.st.p.length === 2) : !cur.hit)) { undo.pop(); redrawAnn(); tapAt({ tb: cur.beat }); refreshRail(); }
     else if (cur.type === 'stroke') { if (e.type !== 'pointercancel') pageAnn(song, pi).strokes.push(cur.st); else undo.pop(); redrawAnn(); save(); refreshRail(); }
     else if (cur.type === 'newarrow') {
-      const ok = e.type !== 'pointercancel', drawn = ok && arrowLong(cur.st);
+      const ok = e.type !== 'pointercancel', drawn = ok && bigEnough(cur.st);
       if (drawn) { pageAnn(song, pi).strokes.push(cur.st); pick(cur.st); save(); } else undo.pop();
       if (ok && !drawn) { select(null); pick(drawingAt(cur.from)); }     // a tap, not a drag: choose what is under it
       redrawAnn(); refreshRail();
@@ -639,6 +646,18 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const onScreen = (x, y) => [x * disp.w * view.z, y * disp.h * view.z];
   const arrowLen = st => { const [ax, ay] = onScreen(st.p[0], st.p[1]), [bx, by] = onScreen(st.p[2], st.p[3]); return Math.hypot(bx - ax, by - ay); };
   const arrowLong = st => arrowLen(st) >= 14;      // shorter is a tap, not an arrow
+  const bigEnough = st => { if (!st.oval) return arrowLong(st); const b = boxOf(st.p), [w, tall] = onScreen(b.x1 - b.x0, b.y1 - b.y0); return Math.max(w, tall) >= 14; };
+  // A circle or ellipse from the corner `from` to the finger. A circle is round on every page shape, and stops at the page's edge.
+  function ovalTo(st, from, p) {
+    const x0 = inPage(from.x), y0 = inPage(from.y);
+    let x = inPage(p.x), y = inPage(p.y);
+    if (st.round) {
+      const sx = p.x < x0 ? -1 : 1, sy = p.y < y0 ? -1 : 1;
+      const d = Math.min(Math.max(Math.abs(p.x - x0) * disp.w, Math.abs(p.y - y0) * disp.h), (sx < 0 ? x0 : 1 - x0) * disp.w, (sy < 0 ? y0 : 1 - y0) * disp.h);
+      x = x0 + sx * d / disp.w; y = y0 + sy * d / disp.h;
+    }
+    return ovalPoints(x0, y0, x, y);
+  }
   // Screen distance from a point on the page to one piece of a line
   function toLine(p, x0, y0, x1, y1) {
     const [px, py] = onScreen(p.x, p.y), [ax, ay] = onScreen(x0, y0), [bx, by] = onScreen(x1, y1);
@@ -647,8 +666,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   // How far a drawing is from a point, and the box around it (as fractions of the page)
   function awayFrom(p, st) {
+    const q = outline(st);
     let d = Infinity;
-    for (let k = 0; k < st.p.length; k += 2) d = Math.min(d, toLine(p, ...st.p.slice(Math.max(0, k - 2), k + 2), ...(k ? [] : st.p.slice(0, 2))));
+    for (let k = 0; k < q.length; k += 2) d = Math.min(d, toLine(p, ...q.slice(Math.max(0, k - 2), k + 2), ...(k ? [] : q.slice(0, 2))));
     return d;
   }
   function boxOf(p) {
@@ -656,18 +676,21 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
   }
   const BOX_PAD = 12;      // screen pixels between a drawing and its box
-  // Which part of the selected one is under the finger: 'tail', 'head', 'all' or null
+  let bendAt = { x: 0, y: 0 };      // where the button that curves the selected arrow is, as fractions of the page
+  // Which part of the selected one is under the finger: 'tail', 'head', 'bend', 'size', 'all' or null
   function grabPicked(p) {
     const st = selDrawing();
     if (!st) return null;
     if (!st.arrow) {       // anywhere in its box, so a circle can be held by its middle
       const b = boxOf(st.p), [x, y] = onScreen(p.x, p.y), [x0, y0] = onScreen(b.x0, b.y0), [x1, y1] = onScreen(b.x1, b.y1);
+      if (st.oval && Math.hypot(x - x1 - BOX_PAD, y - y1 - BOX_PAD) <= 22) return 'size';
       return x >= x0 - BOX_PAD && x <= x1 + BOX_PAD && y >= y0 - BOX_PAD && y <= y1 + BOX_PAD ? 'all' : null;
     }
     const reach = Math.max(10, Math.min(26, arrowLen(st) / 3));    // on a short arrow, leave a middle to hold
     const tail = toLine(p, st.p[0], st.p[1], st.p[0], st.p[1]), head = toLine(p, st.p[2], st.p[3], st.p[2], st.p[3]);
+    if (toLine(p, bendAt.x, bendAt.y, bendAt.x, bendAt.y) <= 22) return 'bend';
     if (Math.min(tail, head) <= reach) return head <= tail ? 'head' : 'tail';
-    return toLine(p, ...st.p) <= 18 ? 'all' : null;
+    return awayFrom(p, st) <= 18 ? 'all' : null;
   }
   // The drawing or arrow under a tap: the closest one, the newest if they cross there
   function drawingAt(p) {
@@ -677,13 +700,31 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   function moveDrawing({ st, part, p0 }, dx, dy) {
     if (part === 'all') {       // keep all of it on the page, so it never changes shape. A line drawn past the edge may stay there.
-      const keep = (d, lo, hi) => Math.min(Math.max(0, 1 - hi), Math.max(Math.min(0, -lo), d)), b = boxOf(p0);
+      const keep = (d, lo, hi) => Math.min(Math.max(0, 1 - hi), Math.max(Math.min(0, -lo), d)), b = boxOf(outline({ ...st, p: p0 }));
       dx = keep(dx, b.x0, b.x1); dy = keep(dy, b.y0, b.y1);
       st.p = p0.map((n, k) => +(n + (k % 2 ? dy : dx)).toFixed(5));
       return;
     }
-    const next = p0.map((n, k) => ((part === 'tail') === (k < 2) ? inPage(n + (k % 2 ? dy : dx)) : n));
-    if (arrowLong({ p: next })) st.p = next;      // an end can't be dropped on the other end
+    if (part === 'size') {
+      const b = boxOf(p0), least = 12 / view.z;
+      st.p = ovalTo(st, { x: b.x0, y: b.y0 }, { x: Math.max(b.x0 + least / disp.w, b.x1 + dx), y: Math.max(b.y0 + least / disp.h, b.y1 + dy) });
+      return;
+    }
+    const ends = p0.slice(0, 4), curved = p0.length >= 6;
+    if (part === 'bend') {      // the middle of the arrow follows the finger. Close to straight is straight.
+      const [mx, my] = curved ? p0.slice(4) : [(ends[0] + ends[2]) / 2, (ends[1] + ends[3]) / 2], m = [inPage(mx + dx), inPage(my + dy)];
+      st.p = toLine({ x: m[0], y: m[1] }, ...ends) < 6 ? ends : [...ends, ...m];
+      return;
+    }
+    const next = ends.map((n, k) => ((part === 'tail') === (k < 2) ? inPage(n + (k % 2 ? dy : dx)) : n));
+    if (!arrowLong({ p: next })) return;      // an end can't be dropped on the other end
+    if (curved) {               // the curve turns and stretches with the arrow
+      const at = (p, k) => [p[k] * disp.w, p[k + 1] * disp.h], [a, b, m, a2, b2] = [at(p0, 0), at(p0, 2), at(p0, 4), at(next, 0), at(next, 2)];
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = b2[0] - a2[0], vy = b2[1] - a2[1], n = ux * ux + uy * uy || 1, qx = m[0] - a[0], qy = m[1] - a[1];
+      const s = (qx * ux + qy * uy) / n, t = (qy * ux - qx * uy) / n;
+      next.push(inPage((a2[0] + s * vx - t * vy) / disp.w), inPage((a2[1] + s * vy + t * vx) / disp.h));
+    }
+    st.p = next;
   }
   function putBack(cur) {
     if (cur.turned) { restore(undo.pop()); return; }      // it is on another page by now
@@ -701,24 +742,32 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const st = selDrawing();
     pickLayer.hidden = !st; barSoon();
     if (!st) return;
-    pickLayer.classList.toggle('arrow', !!st.arrow);
-    pickDel.setAttribute('aria-label', st.arrow ? 'Delete arrow' : 'Delete drawing');
+    pickLayer.classList.toggle('arrow', !!st.arrow); pickLayer.classList.toggle('oval', !!st.oval);
+    pickDel.setAttribute('aria-label', st.arrow ? 'Delete arrow' : st.oval ? (st.round ? 'Delete circle' : 'Delete ellipse') : 'Delete drawing');
     const at = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
     if (!st.arrow) {
       const b = boxOf(st.p), pad = BOX_PAD / view.z, off = 34 / view.z, x = b.x0 * disp.w - pad, y = b.y0 * disp.h - pad, x2 = b.x1 * disp.w + pad, y2 = b.y1 * disp.h + pad;
       at(pickBox, x, y); pickBox.style.width = (x2 - x) + 'px'; pickBox.style.height = (y2 - y) + 'px';
+      at(pickSize, x2, y2);
       // the bin goes outside the box, above its right corner; below it at the top of the sheet
       at(pickDel, Math.max(off, Math.min(disp.w - off, x2 - 10 / view.z)), y - off < Math.max(0, coverPx - bandPx) + off ? Math.min(disp.h - off, y2 + off) : y - off);
       return;
     }
     const [x0, y0, x1, y1] = [st.p[0] * disp.w, st.p[1] * disp.h, st.p[2] * disp.w, st.p[3] * disp.h];
     at(arrowEnds[0], x0, y0); at(arrowEnds[1], x1, y1);
-    // the bin sits beside the middle, on the side with more room
+    // the bin sits beside the middle, on the side with more room, and the button that curves it on the other side
     const long = Math.hypot(x1 - x0, y1 - y0) || 1, off = 48 / view.z;
     let nx = -(y1 - y0) / long, ny = (x1 - x0) / long;
-    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const curved = st.p.length >= 6, mx = curved ? st.p[4] * disp.w : (x0 + x1) / 2, my = curved ? st.p[5] * disp.h : (y0 + y1) / 2;
     if (nx * (disp.w / 2 - mx) + ny * (disp.h / 2 - my) < 0) { nx = -nx; ny = -ny; }
-    at(pickDel, mx + nx * off, my + ny * off);
+    let bx = mx - nx * off, by = my - ny * off, dx = mx + nx * off, dy = my + ny * off;
+    const edge = 20 / view.z, top = Math.max(0, coverPx - bandPx);
+    if (bx < edge || by < top + edge || bx > disp.w - edge || by > disp.h - edge) {      // no room there: next to the bin
+      const ux = (x1 - x0) / long * 24 / view.z, uy = (y1 - y0) / long * 24 / view.z;
+      bx = dx - ux; by = dy - uy; dx += ux; dy += uy;
+    }
+    at(pickDel, dx, dy); at(pickBend, bx, by);
+    bendAt = { x: bx / disp.w, y: by / disp.h };
   }
   function removePicked() {
     const a = pageAnn(song, pi), st = selDrawing();
@@ -897,6 +946,37 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const it = selDrawing() || selTb() || pageBeats().find(b => b.id === selected);
     return it ? { it, kind: it.bars ? 'beats' : it.p ? 'strokes' : 'texts' } : null;
   }
+  // ---------- a copy (v1.88.0, Muz) ----------
+  // Of the selected item, a beat on the banner too. It is put beside the first one, on the page and in sight, selected
+  // and ready to drag. The two have nothing to do with each other after that.
+  const chosenToo = () => chosen() || bannerBeats().filter(b => b.id === selected).map(it => ({ it, kind: 'beats', held: true }))[0] || null;
+  function copyIt() {
+    endEdit();
+    const c = chosenToo();
+    if (!c || g) return;
+    snapshot();
+    const q = structuredClone(c.it), top = Math.max(0, coverPx - bandPx) / disp.h, z = view.z, r = stage.getBoundingClientRect();
+    if (q.id) q.id = uid();
+    if (c.held) {                      // from the banner: under it, on this page
+      q.x = screenLayout(song, disp.w).beats.find(p => p.beat === c.it).x / disp.w; q.y = top + 0.01;
+    } else {
+      let b;
+      if (c.kind === 'strokes') { const k = boxOf(outline(q)); b = { x: k.x0, y: k.y0, w: k.x1 - k.x0, h: k.y1 - k.y0 }; }
+      else if (c.kind === 'beats') { const k = beatSize(q, disp.w); b = { x: q.x, y: q.y, w: k.w / disp.w, h: k.h / disp.h }; }
+      else { const el = wrap.querySelector(`.tbox[data-id="${c.it.id}"]`); b = { x: q.x, y: q.y, w: el.offsetWidth / disp.w, h: el.offsetHeight / disp.h }; }
+      // the part of the page that is in sight
+      const x0 = Math.max(0, -view.x / (disp.w * z)), x1 = Math.min(1, (r.width - view.x) / (disp.w * z)), y0 = Math.max(top, (-view.y / z - bandPx) / disp.h), y1 = Math.min(1, ((r.height - view.y) / z - bandPx) / disp.h);
+      const gap = 0.012, nudge = 0.03, side = b.y + b.h > 0.9 ? -nudge : nudge;
+      const [dx, dy] = [[0, b.h + gap], [0, -b.h - gap], [b.w + gap, 0], [-b.w - gap, 0]].find(([p, s]) => b.x + p >= x0 && b.x + b.w + p <= x1 && b.y + s >= y0 && b.y + b.h + s <= y1) || [0, side];
+      if (c.kind === 'strokes') q.p = q.p.map((n, k) => inPage(n + (k % 2 ? dy : dx)));
+      else { q.x = Math.max(0, q.x + dx); q.y = Math.max(0, q.y + dy); }
+    }
+    if (c.kind === 'beats') { keepIn(q); setPageBeats([...pageBeats(), q]); selected = q.id; fit(true); }
+    else if (c.kind === 'texts') { q.y = Math.min(0.98, q.y); pageAnn(song, pi).texts.push(q); renderTexts(); select(q.id); }
+    else { pageAnn(song, pi).strokes.push(q); redrawAnn(); pick(q); }
+    save(); refreshRail(); barSoon();
+    toast('Copied. Drag the copy to where you want it.');
+  }
   // Turns to page n with an item in hand. It leaves one page and joins the other in one go, so a save can never
   // catch it on neither. The step to undo is the last one on the list, and has to know both pages.
   function takeTo(n, { it, kind }) {
@@ -975,20 +1055,25 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   let barT = 0;
   function barSoon() { if (!barT) barT = requestAnimationFrame(() => { barT = 0; placeBar(); }); }
   function placeBar() {
-    const c = song.pageCount > 1 && !editing && !(g && g.type !== 'tap') && root.isConnected ? chosen() : null;
+    const c = !editing && !(g && g.type !== 'tap') && root.isConnected ? chosenToo() : null;
     const el = c && (c.kind === 'strokes' ? pickLayer : wrap.querySelector(`.tbox[data-id="${c.it.id}"], .beat[data-id="${c.it.id}"]`));
     const bin = el && el.querySelector('.del, .pick-del');
     moveBar.hidden = !bin;
     if (!bin) return;
-    const to = [pi - 1, pi + 1].filter(n => n >= 0 && n < song.pageCount);
+    const to = c.held ? [] : [pi - 1, pi + 1].filter(n => n >= 0 && n < song.pageCount);
     if (moveBar.dataset.to !== to.join()) {
       moveBar.dataset.to = to.join();
-      moveBar.replaceChildren(...to.map(n => h('button', { 'aria-label': `Move to page ${n + 1}`, onclick: () => sendTo(n) }, n < pi ? `‹ To page ${n + 1}` : `To page ${n + 1} ›`)));
+      moveBar.replaceChildren(h('button', { 'aria-label': 'Copy it', onclick: copyIt }, 'Copy'), ...to.map(n => h('button', { 'aria-label': `Move to page ${n + 1}`, onclick: () => sendTo(n) }, n < pi ? `‹ To page ${n + 1}` : `To page ${n + 1} ›`)));
     }
     const s = stage.getBoundingClientRect(), rect = q => { const r = q.getBoundingClientRect(); return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }; };
     const { w, h: tall } = rect(moveBar), b = rect(bin), gap = 8;
     const body = c.kind !== 'strokes' ? [rect(el)] : c.it.arrow ? arrowEnds.map(rect) : [rect(pickBox)];
-    if (c.it.arrow) for (const t of [.25, .5, .75]) { const [p, q] = body; body.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, w: p.w, h: p.h }); }
+    if (c.it.arrow) {
+      const l = outline(c.it), r = rect(pickLayer), size = body[0].w, along = l.length > 4 ? l : [.25, .5, .75].flatMap(t => [l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t]);
+      for (let k = 0; k < along.length; k += 2) body.push({ x: r.x + along[k] * r.w - size / 2, y: r.y + along[k + 1] * r.h - size / 2, w: size, h: size });
+      body.push(rect(pickBend));
+    }
+    if (c.it.oval) body.push(rect(pickSize));
     if (body.slice(0, 2).every(r => r.x > s.width || r.y > s.height || r.x + r.w < 0 || r.y + r.h < 0)) { moveBar.hidden = true; return; }      // out of sight
     const near = [b, ...body, ...[...el.querySelectorAll('.size'), bigPrev, bigNext].filter(q => !q.hidden).map(rect)];
     const covers = (x, y) => near.reduce((n, r) => n + Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + tall, r.y + r.h) - Math.max(y, r.y)), 0);
@@ -1052,7 +1137,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const a = pageAnn(song, pi);
     const before = a.strokes.length;
     a.strokes = a.strokes.filter(st => {
-      if (st.arrow) return toLine({ x, y }, ...st.p) >= 14 + st.w * disp.w * view.z / 2;
+      if (st.arrow || st.oval) return awayFrom({ x, y }, st) >= 14 + st.w * disp.w * view.z / 2;
       for (let k = 0; k < st.p.length; k += 2) {
         if (Math.hypot((st.p[k] - x) * disp.w, (st.p[k + 1] - y) * disp.h) < 14 / view.z + st.w * disp.w / 2) return false;
       }

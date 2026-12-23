@@ -132,7 +132,7 @@ test('a beat goes from the banner to page 2, and from page 2 onto the banner', a
   const id = await openEditor(page, { ann: {}, banner });
   const beat = page.locator('.ed .beat');
   await page.mouse.click(...await middle(beat));
-  await expect(page.locator('.mv-bar')).toBeHidden();           // on the banner it is on no page
+  await expect(page.locator('.mv-bar button')).toHaveText(['Copy']);      // on the banner it is on no page, so it can't go to another
   await page.mouse.move(...await middle(beat)); await page.mouse.down();
   await page.mouse.move(...await middle(page.locator('.ed-bigpg.right')), { steps: 6 }); await onPage(page, 2);
   await page.mouse.move(...await at(page, 0.5, 0.4), { steps: 4 }); await page.mouse.up();

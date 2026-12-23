@@ -8,6 +8,7 @@
 //   stroke w and text s are fractions of the page width.
 //   An arrow (v1.79.0) is a stroke with { id, arrow: true, p: [tail x, tail y, head x, head y] }.
 //   App versions before that show it as a plain line.
+//   v1.88.0: a third point in p = the middle of a curved arrow (older versions draw it straight). { oval: true, round } is an ellipse (round: a circle): p is the whole outline, so older versions draw it right.
 
 import { beatSize, drawBeat } from './beat.js';
 
@@ -99,13 +100,42 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // The shape of an arrow in the same units as W and H, shared by the screen and the PDF exporter.
 // tip, left and right are the corners of the head; the shaft runs from the tail to neck, inside the head.
+// A curved one has ctrl as well, the control point of its shaft.
 export function arrowShape(st, W, H) {
   const [x0, y0, x1, y1] = [st.p[0] * W, st.p[1] * H, st.p[2] * W, st.p[3] * H];
-  const long = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / long, uy = (y1 - y0) / long;
-  const len = Math.min(long * 0.75, (0.018 + st.w * 3.2) * W), half = len * 0.44;
+  const long = Math.hypot(x1 - x0, y1 - y0) || 1;
+  let ux = (x1 - x0) / long, uy = (y1 - y0) / long;
+  const len = Math.min(long * 0.75, st.w * 5.8 * W)      /* a thin line has a small head (Muz, v1.88.0) */, half = len * 0.44;
+  if (st.p.length >= 6) {
+    const cx = 2 * st.p[4] * W - (x0 + x1) / 2, cy = 2 * st.p[5] * H - (y0 + y1) / 2;
+    // the shaft ends inside the head, and the head points the way the curve is going there
+    const on = t => { const s = 1 - t; return [s * s * x0 + 2 * s * t * cx + t * t * x1, s * s * y0 + 2 * s * t * cy + t * t * y1]; };
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 20; k++) { const t = (lo + hi) / 2, [x, y] = on(t); if (Math.hypot(x1 - x, y1 - y) > len * 0.8) lo = t; else hi = t; }
+    const neck = on(lo), d = Math.hypot(x1 - neck[0], y1 - neck[1]) || 1;
+    ux = (x1 - neck[0]) / d; uy = (y1 - neck[1]) / d;
+    const bx = x1 - ux * len, by = y1 - uy * len;
+    return { tail: [x0, y0], ctrl: [x0 + (cx - x0) * lo, y0 + (cy - y0) * lo], neck, tip: [x1, y1],
+      left: [bx - uy * half, by + ux * half], right: [bx + uy * half, by - ux * half] };
+  }
   const bx = x1 - ux * len, by = y1 - uy * len;
   return { tail: [x0, y0], neck: [x1 - ux * len * 0.8, y1 - uy * len * 0.8], tip: [x1, y1],
     left: [bx - uy * half, by + ux * half], right: [bx + uy * half, by - ux * half] };
+}
+
+// Points along a stroke as it is seen, for a curved arrow more than are kept in p
+export function outline(st) {
+  if (!st.arrow || st.p.length < 6) return st.p;
+  const [x0, y0, x1, y1, mx, my] = st.p, cx = 2 * mx - (x0 + x1) / 2, cy = 2 * my - (y0 + y1) / 2, out = [];
+  for (let k = 0; k <= 16; k++) { const t = k / 16, s = 1 - t; out.push(s * s * x0 + 2 * s * t * cx + t * t * x1, s * s * y0 + 2 * s * t * cy + t * t * y1); }
+  return out;
+}
+
+// An ellipse in the box from one corner to the other, as a line that comes back to its start
+export function ovalPoints(x0, y0, x1, y1) {
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2, p = [];
+  for (let k = 0; k <= 48; k++) { const a = k % 48 * Math.PI / 24; p.push(+(cx + rx * Math.cos(a)).toFixed(5), +(cy + ry * Math.sin(a)).toFixed(5)); }
+  return p;
 }
 
 export function drawStroke(ctx, st, W, H) {
@@ -116,7 +146,7 @@ export function drawStroke(ctx, st, W, H) {
     ctx.strokeStyle = ctx.fillStyle = st.c;
     ctx.lineWidth = Math.max(1, st.w * W);
     ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(...a.tail); ctx.lineTo(...a.neck); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...a.tail); if (a.ctrl) ctx.quadraticCurveTo(...a.ctrl, ...a.neck); else ctx.lineTo(...a.neck); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(...a.tip); ctx.lineTo(...a.left); ctx.lineTo(...a.right); ctx.closePath(); ctx.fill();
     return;
   }
@@ -193,7 +223,8 @@ export function freeTop(song, i, W, H, blank) {
   const a = song.ann && song.ann[i];
   if (a) {
     for (const st of a.strokes || []) {
-      for (let k = 1; k < (st.p || []).length; k += 2) top = Math.min(top, st.p[k] * H - st.w * W / 2);
+      const p = st.p ? outline(st) : [];
+      for (let k = 1; k < p.length; k += 2) top = Math.min(top, p[k] * H - st.w * W / 2);
       if (st.arrow) { const s = arrowShape(st, W, H); top = Math.min(top, s.left[1], s.right[1]); }
     }
     for (const tb of a.texts || []) if (String(tb.t || '').trim()) top = Math.min(top, tb.y * H - (tb.s || TEXT_SIZES.m) * W * 0.11);   // the white outline
@@ -215,7 +246,7 @@ function drawUnder(ctx, strokes, W, H, offsetY) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const st of strokes) {
     if (!st.p || st.p.length < 2) continue;
-    const pts = st.p.map((n, k) => n * (k % 2 ? H : W)), pad = Math.max(1, st.w * W);
+    const pts = outline(st).map((n, k) => n * (k % 2 ? H : W)), pad = Math.max(1, st.w * W);
     if (st.arrow) { const a = arrowShape(st, W, H); pts.push(...a.left, ...a.right); }
     for (let k = 0; k < pts.length; k += 2) {
       x0 = Math.min(x0, pts[k] - pad); x1 = Math.max(x1, pts[k] + pad);
