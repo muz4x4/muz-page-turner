@@ -87,7 +87,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); refit(); };
   const flush = () => { clearTimeout(saveTimer); return saveIfChanged(); };
   const bannerBeats = () => (song.banner && song.banner.beats) || [];
-  const now = () => ({ pi, a: JSON.stringify(pageAnn(song, pi)), b: JSON.stringify(bannerBeats()) });
+  const now = () => ({ pi, a: JSON.stringify(pageAnn(song, pi)), b: JSON.stringify(bannerBeats()), also: [] });   // also: other pages the same step changes
   const snapshot = () => { undo.push(now()); if (undo.length > 100) undo.shift(); refreshRail(); };
 
   // ---------- DOM ----------
@@ -113,6 +113,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // ones in the tool strip stay. Each is hidden when there is no page that way.
   const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
+  // Beside the bin of whatever is selected: send it to the page before or after (v1.84.0, Muz)
+  const moveBar = h('div', { class: 'mv-bar', hidden: true });
   const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
   function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
   let lastError = null;
@@ -140,7 +142,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // “Normal size” here is the size the page opened at (v1.72.0, Muz)
   let baseZ = 1;
   const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => { const r = stage.getBoundingClientRect(); zoomAt(baseZ, r.width / 2, r.height / 2); hiRes(); } }, 'Normal size');
-  stage.append(wrap, bigPrev, bigNext, panelEl, normal, showTab, unsavedEl);
+  stage.append(wrap, bigPrev, bigNext, moveBar, panelEl, normal, showTab, unsavedEl);
   const hint = zoomHint(stage, { title: 'Edit Song', says: () => (prefs.fingerDraw ? 'Pinch to zoom · drag with two fingers to move' : ZOOM_SAYS),
     zoom: () => [['Pinch', 'zooms the sheet in and out.'], prefs.fingerDraw ? ['Two fingers', 'move it, because “Finger draw” is on and one finger draws.'] : ['One finger', 'moves it.'], ['Normal size', 'at the bottom right goes back.']],
     points: () => [
@@ -411,7 +413,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     view.x = cw <= r.width ? (r.width - cw) / 2 : Math.min(0, Math.max(r.width - cw, view.x));
     view.y = ch <= r.height ? (r.height - ch) / 2 : Math.min(0, Math.max(r.height - ch, view.y));
   }
-  function applyView() { wrap.style.setProperty('--unzoom', 1 / view.z); normal.hidden = view.z <= baseZ + 0.02; if (!normal.hidden) hint.hide(); wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; }
+  function applyView() { wrap.style.setProperty('--unzoom', 1 / view.z); normal.hidden = view.z <= baseZ + 0.02; if (!normal.hidden) hint.hide(); wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; barSoon(); }
   function zoomAt(z, px, py) {   // zoom keeping stage point (px,py) still
     z = Math.max(fitPageZ, Math.min(5, z));
     const fx = (px - view.x) / view.z, fy = (py - view.y) / view.z;
@@ -467,7 +469,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }, true);
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
+    if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved, .mv-bar')) return;   // no drawing starts on the page buttons
     if (e.target.closest('.tbox .del, .pick-del, .beat .del')) return;
     const tbEl = e.target.closest('.tbox, .beat');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it
@@ -511,6 +513,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (!touches.has(e.pointerId)) return;
     touches.set(e.pointerId, stagePt(e));
     if (!g) return;
+    if (e.pointerId === g.id) g.at = e;
     if (g.type === 'pinch' && touches.size >= 2) {
       const [a, b] = [...touches.values()];
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -534,6 +537,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       if (!g.moved) { g.moved = true; snapshot(); }
       moveDrawing(g, p.x - g.p.x, p.y - g.p.y);
       redrawAnn();
+      overPageButton(e);
       return;
     }
     if (g.type === 'stroke' || g.type === 'erase') {
@@ -567,6 +571,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
         const el = textLayer.querySelector(`[data-id="${g.tb.id}"]`);
         if (el) { el.style.left = (g.tb.x * disp.w - 4) + 'px'; el.style.top = (g.tb.y * disp.h - 2) + 'px'; }
       }
+      if (g.type === 'movebox') overPageButton(e);
     }
   });
 
@@ -575,9 +580,10 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     touches.delete(e.pointerId);
     if (e.pointerType === 'pen') penDown = false;
     if (!g) return;
+    barSoon();
     if (g.type === 'pinch') { if (touches.size < 2) { g = null; clearTimeout(hiT); hiT = setTimeout(hiRes, 150); } return; }
     if (e.pointerId !== g.id) return;
-    const cur = g; g = null;
+    const cur = g; g = null; letGo();
     wrap.classList.remove('moving', 'moving-beat', 'over-banner');
     // a tap, not a line, on a beat chooses it, whatever the tool
     if (cur.beat && e.type !== 'pointercancel' && (cur.st ? (cur.st.arrow ? !arrowLong(cur.st) : cur.st.p.length === 2) : !cur.hit)) { undo.pop(); redrawAnn(); tapAt({ tb: cur.beat }); refreshRail(); }
@@ -619,11 +625,12 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
 
   function cancelStroke() {
+    letGo(); barSoon();
     if (g && g.type === 'newarrow') { undo.pop(); g = null; redrawAnn(); refreshRail(); }
     if (g && g.type === 'move') { const cur = g; g = null; putBack(cur); }
     if (g && (g.type === 'stroke' || g.type === 'erase')) { if (g.type === 'stroke' || !g.hit) undo.pop(); g = null; redrawAnn(); refreshRail(); }
     if (g && (g.type === 'sizebeat' || (g.type === 'movebox' && g.tb.bars))) { g = null; wrap.classList.remove('moving-beat', 'over-banner'); restore(undo.pop()); return; }
-    if (g && g.type === 'movebox') { g = null; wrap.classList.remove('moving'); renderTexts(); }
+    if (g && g.type === 'movebox') { g = null; wrap.classList.remove('moving'); renderTexts(); save(); }
   }
 
   // ---------- selecting and moving drawings and arrows ----------
@@ -679,6 +686,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (arrowLong({ p: next })) st.p = next;      // an end can't be dropped on the other end
   }
   function putBack(cur) {
+    if (cur.turned) { restore(undo.pop()); return; }      // it is on another page by now
     if (cur.moved) { cur.st.p = cur.p0; undo.pop(); }
     redrawAnn(); refreshRail();
   }
@@ -691,7 +699,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   function placePicked() {
     const st = selDrawing();
-    pickLayer.hidden = !st;
+    pickLayer.hidden = !st; barSoon();
     if (!st) return;
     pickLayer.classList.toggle('arrow', !!st.arrow);
     pickDel.setAttribute('aria-label', st.arrow ? 'Delete arrow' : 'Delete drawing');
@@ -725,7 +733,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const selTb = () => selected && pageAnn(song, pi).texts.find(t => t.id === selected);
 
   function renderTexts() {
-    renderBeats();
+    renderBeats(); barSoon();
     const texts = pageAnn(song, pi).texts;
     // The box being typed in stays on the page and is only restyled: taking it out, even for a moment, drops the
     // cursor. This runs whenever the space for the page changes, such as when a keyboard connects (v1.80.4).
@@ -758,6 +766,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     selected = id;
     if (prev) { const old = pageAnn(song, pi).texts.find(t => t.id === prev); if (old && !old.t.trim()) { removeText(prev, true); return; } }
     wrap.querySelectorAll('.tbox, .beat').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
+    barSoon();
     if (prefs.mode === 'text' || panel === 'text') refreshOpts();
   }
   let editBefore = null;
@@ -882,6 +891,117 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (selected === b.id) selected = null;
     fit(true); save(); refreshRail();
   }
+  // ---------- to another page (v1.84.0, Muz) ----------
+  // The selected drawing, text box or beat, and the list it is in. One on the banner belongs to no page.
+  function chosen() {
+    const it = selDrawing() || selTb() || pageBeats().find(b => b.id === selected);
+    return it ? { it, kind: it.bars ? 'beats' : it.p ? 'strokes' : 'texts' } : null;
+  }
+  // Turns to page n with an item in hand. It leaves one page and joins the other in one go, so a save can never
+  // catch it on neither. The step to undo is the last one on the list, and has to know both pages.
+  function takeTo(n, { it, kind }) {
+    const u = undo[undo.length - 1], from = pageAnn(song, pi), to = pageAnn(song, n), a = pageSize(song, pi), b = pageSize(song, n);
+    if (n !== u.pi && !u.also.some(q => q.pi === n)) u.also.push({ pi: n, a: JSON.stringify(to) });
+    from[kind] = from[kind].filter(q => q !== it);
+    if (kind === 'beats' && !from.beats.length) delete from.beats;
+    to[kind] = [...(to[kind] || []), it];
+    const whole = view.z <= fitPageZ + 0.002;
+    pi = n;
+    fit(true);                       // the same part of the page and the same zoom, so it stays where the eye is
+    if (whole && view.z !== fitPageZ) { view.z = fitPageZ; clampView(); applyView(); hiRes(); }
+    return (a.h / a.w) / (b.h / b.w);          // how much further down the page the same distance is
+  }
+  // The same drawing on a page of another shape: not stretched, and all of it on the page
+  function reshape(p, k) {
+    if (Math.abs(k - 1) < 0.001) return p;
+    const b = boxOf(p), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, f = Math.min(1, 1 / Math.max(1e-6, (b.y1 - b.y0) * k));
+    const keep = (c, half) => Math.min(1 - half, Math.max(half, c)), x = keep(cx, (b.x1 - b.x0) * f / 2), y = keep(cy, (b.y1 - b.y0) * k * f / 2);
+    return p.map((q, j) => inPage(j % 2 ? y + (q - cy) * k * f : x + (q - cx) * f));
+  }
+  function sendTo(n) {               // the buttons beside the bin
+    endEdit();
+    const c = chosen();
+    if (!c || g || n < 0 || n >= song.pageCount) return;
+    snapshot();
+    const k = takeTo(n, c);
+    if (c.kind === 'strokes') { c.it.p = reshape(c.it.p, k); redrawAnn(); }
+    if (c.kind === 'beats') { keepIn(c.it); renderBeats(); }
+    save(); refreshRail();
+    toast(`Moved to page ${n + 1}`);
+  }
+  // Something is being dragged, and can go along when the page turns
+  const carrying = () => !!g && !!g.at && (g.type === 'movebox' || (g.type === 'move' && g.part === 'all' && g.moved));
+  function carryTo(n) {
+    const c = chosen();
+    if (!c || n < 0 || n >= song.pageCount || n === pi) return;
+    // where on the item the finger is, in page fractions, so it is still there on the new page
+    const spot = s => [(s.x - view.x) / (disp.w * view.z), ((s.y - view.y) / view.z - bandPx) / disp.h];
+    if (g.type === 'movebox') {
+      const [x, y] = spot(g.s), dx = x - g.ox, dy = y - g.oy, k = takeTo(n, c);
+      g.s = stagePt(g.at);
+      const [x2, y2] = spot(g.s);
+      g.ox = x2 - dx; g.oy = y2 - dy * k;
+      if (c.kind === 'beats') moveBeat(g, 0, 0);
+      else { c.it.x = Math.min(0.98, Math.max(0, g.ox)); c.it.y = Math.min(0.98, Math.max(0, g.oy)); renderTexts(); }
+    } else {
+      const was = boxOf(g.p0), k = takeTo(n, c);
+      g.p0 = reshape(g.p0, k);
+      const b = boxOf(g.p0), p = pagePt(g.at), f = (b.x1 - b.x0) / ((was.x1 - was.x0) || 1) || 1;
+      g.p = { x: (b.x0 + b.x1) / 2 + (g.p.x - (was.x0 + was.x1) / 2) * f, y: (b.y0 + b.y1) / 2 + (g.p.y - (was.y0 + was.y1) / 2) * k * f };
+      moveDrawing(g, p.x - g.p.x, p.y - g.p.y);
+      redrawAnn();
+    }
+    g.turned = true;
+  }
+  // Held on a blue page button for a moment: the page turns with the item still in hand. The buttons sit over the
+  // sheet's edges, so passing over one does nothing. For yet another page, come off the button and back.
+  const HOLD = 550;
+  let holdOn = null, holdT = null;
+  function overPageButton(e) {
+    stage.classList.toggle('carrying', carrying());
+    if (!moveBar.hidden) barSoon();
+    const on = carrying() && [bigPrev, bigNext].find(b => { const r = b.getBoundingClientRect(); return !b.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) || null;
+    if (on === holdOn) return;
+    notHeld();
+    holdOn = on;
+    if (!on) return;
+    on.classList.add('hold');
+    holdT = setTimeout(() => { on.classList.remove('hold'); if (carrying()) carryTo(pi + (on === bigNext ? 1 : -1)); }, HOLD);
+  }
+  function notHeld() { clearTimeout(holdT); if (holdOn) holdOn.classList.remove('hold'); holdOn = null; }
+  function letGo() { notHeld(); stage.classList.remove('carrying'); }
+
+  // The buttons go where they cover least: beside, above or below the bin, and never off the screen.
+  let barT = 0;
+  function barSoon() { if (!barT) barT = requestAnimationFrame(() => { barT = 0; placeBar(); }); }
+  function placeBar() {
+    const c = song.pageCount > 1 && !editing && !(g && g.type !== 'tap') && root.isConnected ? chosen() : null;
+    const el = c && (c.kind === 'strokes' ? pickLayer : wrap.querySelector(`.tbox[data-id="${c.it.id}"], .beat[data-id="${c.it.id}"]`));
+    const bin = el && el.querySelector('.del, .pick-del');
+    moveBar.hidden = !bin;
+    if (!bin) return;
+    const to = [pi - 1, pi + 1].filter(n => n >= 0 && n < song.pageCount);
+    if (moveBar.dataset.to !== to.join()) {
+      moveBar.dataset.to = to.join();
+      moveBar.replaceChildren(...to.map(n => h('button', { 'aria-label': `Move to page ${n + 1}`, onclick: () => sendTo(n) }, n < pi ? `‹ To page ${n + 1}` : `To page ${n + 1} ›`)));
+    }
+    const s = stage.getBoundingClientRect(), rect = q => { const r = q.getBoundingClientRect(); return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }; };
+    const { w, h: tall } = rect(moveBar), b = rect(bin), gap = 8;
+    const body = c.kind !== 'strokes' ? [rect(el)] : c.it.arrow ? arrowEnds.map(rect) : [rect(pickBox)];
+    if (c.it.arrow) for (const t of [.25, .5, .75]) { const [p, q] = body; body.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, w: p.w, h: p.h }); }
+    if (body.slice(0, 2).every(r => r.x > s.width || r.y > s.height || r.x + r.w < 0 || r.y + r.h < 0)) { moveBar.hidden = true; return; }      // out of sight
+    const near = [b, ...body, ...[...el.querySelectorAll('.size'), bigPrev, bigNext].filter(q => !q.hidden).map(rect)];
+    const covers = (x, y) => near.reduce((n, r) => n + Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + tall, r.y + r.h) - Math.max(y, r.y)), 0);
+    const mid = b.y + (b.h - tall) / 2, right = b.x + b.w, low = Math.max(...body.map(r => r.y + r.h)) + 26;
+    let best = null;
+    for (let [x, y] of [[b.x - gap - w, mid], [right + gap, mid], [right - w, b.y - gap - tall], [b.x, b.y - gap - tall], [right - w, b.y + b.h + gap], [b.x, b.y + b.h + gap], [body[0].x, low]]) {
+      x = Math.max(gap, Math.min(s.width - w - gap, x)); y = Math.max(gap, Math.min(s.height - tall - gap, y));
+      const n = covers(x, y);
+      if (!best || n < best.n) best = { x, y, n };
+    }
+    moveBar.style.transform = `translate(${Math.round(best.x)}px, ${Math.round(best.y)}px)`;
+  }
+
   let beatEd = null;
   // place(beat): puts it where it goes on the sheet. The editor's music window shows it there while it is made.
   function openBeat(b, isNew, held, onDone, place) {
@@ -946,7 +1066,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   function restore(u) {
     const banner = u.b !== JSON.stringify(bannerBeats());
-    song.ann[u.pi] = JSON.parse(u.a);
+    for (const q of [u, ...u.also]) song.ann[q.pi] = JSON.parse(q.a);
     setBannerBeats(JSON.parse(u.b));
     selected = null; pick(null);
     if (u.pi !== pi) { pi = u.pi; fit(false); } else { redrawAnn(); renderTexts(); if (banner) fit(true); }
@@ -971,6 +1091,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   function listen() { setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)), { arrowsType: true }); }
   function go(n) {
     if (n < 0 || n >= song.pageCount || n === pi) return;
+    if (carrying()) { carryTo(n); return; }        // the pedal, or a tap with the other hand, while something is being dragged
+    if (g && g.type !== 'pinch') cancelStroke();
     endEdit(); select(null); pick(null);
     pi = n;
     // keep the zoom (Muz): zoomed out to the whole page stays the whole page; any other zoom stays, at the top of the page
