@@ -158,18 +158,32 @@ export function editLink(song, onChanged) {
     const save = async () => {
       const id = ytId(input.value);
       if (!id) { err.hidden = false; err.textContent = 'That doesn’t look like a YouTube link. In the YouTube app tap Share › Copy link, then paste it here.'; return; }
-      const t = ytTime(input.value);
-      if (song.youtube !== id) delete song.ytStart;
-      if (t) song.ytStart = t;
-      song.youtube = id; await saveSong(song);
-      close(); toast('YouTube link saved'); onChanged && onChanged();
+      const t = ytTime(input.value), was = song.youtube, wasStart = song.ytStart;
+      const put = async (link, start) => {
+        song.youtube = link;
+        if (start == null) delete song.ytStart; else song.ytStart = start;
+        await saveSong(song);
+        if (cur && cur.song.id === song.id) cur.linkChanged(song);
+        onChanged && onChanged();
+      };
+      await put(id, t || (was === id ? wasStart : null));
+      close();
+      toast('YouTube link saved', was && was !== id ? { label: 'Undo', fn: () => put(was, wasStart) } : null);
     };
     input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+    // A pasted YouTube link replaces what is in the box and saves by itself, so Save isn't another tap (Muz, v1.80.3).
+    const pasted = text => { input.value = text.trim(); if (ytId(input.value)) save(); };
+    input.addEventListener('paste', e => {
+      const c = e.clipboardData, text = c && (c.getData('text/plain') || c.getData('text/uri-list'));
+      if (text && ytId(text)) { e.preventDefault(); pasted(text); }
+    });
+    // The iPad shows its own small "Paste" bubble when an app reads the clipboard. No web app can turn that off.
     const paste = navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', onclick: async () => {
-      try { input.value = (await navigator.clipboard.readText()).trim(); } catch { toast('Tap and hold in the box, then Paste'); }
+      let text; try { text = await navigator.clipboard.readText(); } catch { toast('Tap and hold in the box, then Paste'); return; }
+      pasted(text);
     } }, 'Paste') : null;
     box.append(actionHead('YouTube link', close, h('button', { class: 'btn primary', onclick: save }, 'Save')),
-      h('p', { class: 'hint' }, `One video for “${song.name}”. In YouTube tap Share › Copy link, then paste it here.`),
+      h('p', { class: 'hint' }, `One video for “${song.name}”. In YouTube tap Share › Copy link, then paste it here. It saves by itself.`),
       h('div', { style: { display: 'flex', gap: '8px' } }, input, paste), err,
       h('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end' } },
         song.youtube && !isVideoSong(song) ? h('button', { class: 'btn danger', onclick: async () => {
@@ -297,7 +311,7 @@ function savePos(id, player) {
   setPos(id, d > 0 && t >= d - 10 ? 0 : t);
 }
 // Only once it has really played: turning past a waiting video must not wipe where it was left.
-const remember = () => { if (cur && cur.ready && cur.played) { try { savePos(cur.song.youtube, cur.player); } catch {} } };
+const remember = () => { if (cur && cur.ready && cur.played) { try { savePos(cur.vid, cur.player); } catch {} } };
 // Where a video opens: Start mode = the start flag (or 0:00); Resume mode = where it was left (else the flag).
 const startOf = song => (fromStart() ? (song.ytStart || 0) : (getPos(song.youtube) || song.ytStart || 0));
 // "Set start" controls shared by both players. getP() gives { song, player, ready }.
@@ -447,14 +461,11 @@ export function openVideo(song, list) {
     cur.list = songs.length > 1 ? songs : (songs.length ? songs : wasHidden ? [] : cur.list);
     if (wasHidden) cur.win.show();
     cur.parked = false;
-    if (cur.song.id === song.id && !cur.blank) { cur.hold = true; cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
+    if (cur.song.id === song.id && !cur.blank && (!cur.vid || cur.vid === song.youtube)) { cur.hold = true; cur.showNav(); if (cur.ready) cur.player.playVideo(); return; }
     cur.go(song, true);
     return;
   }
-  const linkBtn = h('button', { class: 'btn rs-b yt-linkb', 'aria-label': 'YouTube link for this song', title: 'Change or remove the YouTube link', onclick: () => {
-    const sg = cur.song;
-    editLink(sg, () => { if (cur.song === sg && cur.blank && sg.youtube) cur.go(sg, cur.hold); });   // a link added to a song that had none
-  } }, ytIcon(), 'Link');
+  const linkBtn = h('button', { class: 'btn rs-b yt-linkb', 'aria-label': 'YouTube link for this song', title: 'Change or remove the YouTube link', onclick: () => editLink(cur.song) }, ytIcon(), 'Link');
   // Mini: a small video tile in a corner, so you can listen and watch while reading the sheet music (Muz, v1.48.0).
   // YouTube must stay visible to play, so it is a small picture, not sound only.
   const miniBtn = h('button', { class: 'btn rs-b yt-minib', 'aria-label': 'Make the video small', title: 'Small video in a corner', onclick: () => setMini(!isMini()) });
@@ -539,8 +550,9 @@ export function openVideo(song, list) {
   if (isMini()) win.useGeo('youtube-mini', MINI_GEO, 200, 150);
   showMini();
   // loaded: the YouTube player is there. blank: the song on show has no video, so every button waits (ready is false).
+  // vid: the video the player really holds (the song's link can change under it).
   // hold: start playing once it can. pend: told to play, still loading. parked: hidden while Play shows a big video.
-  cur = { win, song, player: null, loaded: false, blank: false, hold: true, pend: 0, played: false, parked: false, timer: null, list: songs.length > 1 ? songs : [],
+  cur = { win, song, player: null, vid: null, loaded: false, blank: false, hold: true, pend: 0, played: false, parked: false, timer: null, list: songs.length > 1 ? songs : [],
     get ready() { return this.loaded && !this.blank; } };
   cur.wasPlaying = () => {
     if (!cur.ready) return cur.hold;
@@ -579,6 +591,7 @@ export function openVideo(song, list) {
   function loadSong(autoplay) {
     const o = { videoId: cur.song.youtube, startSeconds: startOf(cur.song) };
     fitted.newVideo();
+    cur.vid = o.videoId;
     if (autoplay) { cur.pend = Date.now() + LOAD_MS; cur.player.loadVideoById(o); } else cur.player.cueVideoById(o);
     applyRate();
   }
@@ -589,6 +602,12 @@ export function openVideo(song, list) {
     const st = cur.ready ? cur.player.getPlayerState() : -1;
     go(n, st === 1 || st === 3);
   }
+  // A new link was saved for the song on show: swap the video now. Playing stays playing, paused stays paused.
+  // While the window is closed nothing is loaded; opening it again does that.
+  cur.linkChanged = sg => {
+    if (!cur.win.isShown()) return;
+    if (cur.blank || (cur.vid && cur.vid !== sg.youtube)) go(sg, cur.wasPlaying()); else MK.show();
+  };
   cur.go = go; cur.showNav = showNav;
   showNav(); MK.show();
 
@@ -611,7 +630,7 @@ export function openVideo(song, list) {
   function tick() {
     if (!cur || !cur.ready) return;
     const t = cur.player.getCurrentTime();
-    if (cur.played && Math.abs(t - (cur.lastSaved || 0)) >= 2) { savePos(cur.song.youtube, cur.player); cur.lastSaved = t; }
+    if (cur.played && Math.abs(t - (cur.lastSaved || 0)) >= 2) { savePos(cur.vid, cur.player); cur.lastSaved = t; }
     timeEl.textContent = fmt(t) + ' / ' + fmt(cur.player.getDuration());
     miniTime.textContent = fmt(t);
     const st = cur.player.getPlayerState();
@@ -625,15 +644,16 @@ export function openVideo(song, list) {
     const holder = h('div');
     video.replaceChildren(holder);
     if (cur.blank) video.append(noVid);
+    cur.vid = song.youtube;
     cur.player = new window.YT.Player(holder, {
-      videoId: song.youtube, width: '100%', height: '100%',
+      videoId: cur.vid, width: '100%', height: '100%',
       playerVars: { start: Math.floor(startOf(song)), playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
       events: {
         onReady: () => {
           if (!cur) return; cur.loaded = true; fitted.loaded(); applyRate(); tick(); cur.timer = setInterval(tick, 500);
           if (cur.blank) return;
           const play = cur.hold && cur.win.isShown();
-          if (cur.song.youtube !== song.youtube) { loadSong(play); return; }   // the sheet was turned while YouTube was loading
+          if (cur.song.youtube && cur.song.youtube !== cur.vid) { loadSong(play); return; }   // the sheet was turned, or the link changed, while YouTube was loading
           if (!play) return;
           cur.pend = Date.now() + LOAD_MS;
           { const s0 = startOf(cur.song); if (s0 % 1) cur.player.seekTo(s0, true); }
@@ -648,14 +668,14 @@ export function openVideo(song, list) {
           if (e.data === 1) { cur.pend = 0; cur.played = true; }
           tick();
           if (e.data === 1) fitted.playing();
-          if (e.data === 0) setPos(cur.song.youtube, 0);
+          if (e.data === 0) setPos(cur.vid, 0);
           if (e.data === 0 && sheet) {
             // In Play a finished video turns the sheet to the next song, only from Mini and only with Auto-next on.
             const i = sheet.at();
             if (autoNextOn() && isMini() && cur.win.isShown() && sheet.songs[i + 1]) { cur.pend = Date.now() + LOAD_MS; sheet.goTo(i + 1); }
             return;
           }
-          if (e.data === 0 && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { setPos(cur.song.youtube, 0); go(cur.list[i + 1], true); } }
+          if (e.data === 0 && autoNextOn()) { const i = idx(); if (i >= 0 && cur.list[i + 1]) { go(cur.list[i + 1], true); } }
         },
         onPlaybackRateChange: () => showRate(),
         onError: e => {

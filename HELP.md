@@ -124,7 +124,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 6. More buttons: small steps, Auto-next, Start or Resume
 7. Write a note for this video, or attach a PDF
 
-1. Tap “+ YouTube” on a song and paste a link (in YouTube: Share › Copy link). After that the red button opens the video.
+1. Tap “+ YouTube” on a song and paste a link (in YouTube: Share › Copy link). After that the red button opens the video. To change it, tap “Link” on the big player and paste: the new video replaces the old one straight away, with Undo.
 2. Songs that are only a video: “+ Add songs” › From YouTube. Paste one link, several (one per line), or a playlist, which also makes a set. Tap the song’s name and the video starts. The first one after opening the app may need a second tap.
 3. The main buttons are always there. “More buttons” adds the small steps back, Auto-next and the Start or Resume choice.
 4. Set start: play to where the song begins and tap “Set start”. The video opens there from then on. It locks after that; tap “Locked” to change it within 15 seconds.

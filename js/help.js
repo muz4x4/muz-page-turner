@@ -76,7 +76,7 @@ export const HELP = [
     '“Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. Pinch to zoom it. The first time, pick the file from The Pints’ “Play Lists”. Its ⋯ picks another file.',
   ] },
   { title: 'YouTube', items: [
-    'Tap “+ YouTube” on a song and paste a link (in YouTube: Share › Copy link). After that the red button opens the video.',
+    'Tap “+ YouTube” on a song and paste a link (in YouTube: Share › Copy link). After that the red button opens the video. To change it, tap “Link” on the big player and paste: the new video replaces the old one straight away, with Undo.',
     'Songs that are only a video: “+ Add songs” › From YouTube. Paste one link, several (one per line), or a playlist, which also makes a set. Tap the song’s name and the video starts. The first one after opening the app may need a second tap.',
     'The main buttons are always there. “More buttons” adds the small steps back, Auto-next and the Start or Resume choice.',
     'Set start: play to where the song begins and tap “Set start”. The video opens there from then on. It locks after that; tap “Locked” to change it within 15 seconds.',
