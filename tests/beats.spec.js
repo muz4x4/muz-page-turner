@@ -431,7 +431,7 @@ test('pinch and drag in the music window; the zoom stays while notes are added; 
   }, mid);
   const b = await win(page);
   expect(b.page.w / a.page.w).toBeCloseTo(2, 1);
-  await drag(page, [mid[0], mid[1] + 60], [mid[0] + 40, mid[1] + 20]);
+  await drag(page, [mid[0], mid[1] + 150], [mid[0] + 40, mid[1] + 110]);      // off the beat: a drag on it moves the beat (v1.85.0)
   const c = await win(page);
   expect(c.page.x - b.page.x).toBeCloseTo(40, 0); expect(c.page.y - b.page.y).toBeCloseTo(-40, 0);
   await tap(page, 'Minim'); await tap(page, 'Crotchet');
@@ -494,4 +494,172 @@ test('a beat on the banner shows there in the music window as it changes', async
   await expect.poll(reach).toBeGreaterThan(was + .03);
   const labels = await page.evaluate(() => [...document.querySelectorAll('.bt-strip .say')].map(t => { const r = t.getBoundingClientRect(); return [r.left, r.right]; }));
   for (let k = 1; k < labels.length; k++) expect(labels[k][0], 'the words under the bars do not run together').toBeGreaterThan(labels[k - 1][1]);
+});
+
+// ---------- v1.85.0 (Muz): the time signature can change part of the way through ----------
+const timeOf = b => [b.ts, ...(b.tms || []).map(q => [q.k, ...q.ts])];
+const inBar = (page, n, t) => bt(page).getByRole('button', { name: `Bar ${n} in ${t}` }).click();
+
+test('a time signature change starts a new bar, holds from there on, or for one bar only', async ({ page }) => {
+  const id = await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await expect(bt(page).getByRole('button', { name: 'Time change' })).toBeDisabled();
+  await tap(page, 'Semibreve');
+  await tap(page, 'Time change');
+  await inBar(page, 2, '3/4');                                   // bar 1 is full, so it is for the next one
+  expect(await says(page)).toEqual(['✓ Bar 1', 'Bar 2: 3 beats left']);
+  for (let i = 0; i < 6; i++) await tap(page, 'Crotchet');
+  expect(await says(page)).toEqual(['✓ Bar 1', '✓ Bar 2', '✓ Bar 3']);
+  await tap(page, 'This bar only');                              // the panel is still on bar 2, so bar 3 is in 4/4 again
+  expect(await says(page)).toEqual(['✓ Bar 1', '✓ Bar 2', 'Bar 3: 1 beat left']);
+  await tap(page, 'Crotchet');
+  await tap(page, 'Whole bar rest');                             // a whole bar rest is as long as its bar
+  expect(await says(page)).toEqual(['✓ Bar 1', '✓ Bar 2', '✓ Bar 3', '✓ Bar 4']);
+  await tap(page, 'Put on sheet');
+  await expect.poll(async () => (await saved(page, id)).page.map(timeOf)).toEqual([[[4, 4], [1, 3, 4], [2, 4, 4]]]);
+  await page.mouse.click(...await centre(onSheet(page)));
+  const x = await page.evaluate(() => { const s = document.querySelector('.bt-strip'), v = s.querySelector('svg').getBoundingClientRect(), q = s.layout.signs.find(q => q.time && q.b === 1); return [v.x + (q.x + q.w / 2) / s.layout.w * v.width, v.y + v.height * .4]; });
+  await page.mouse.click(...x);                                  // tap the 3/4 itself to change it
+  await inBar(page, 2, '6/8');
+  expect((await says(page))[1]).toBe('✓ Bar 2');                 // three crotchets fill 6/8 too
+  await tap(page, 'No change');
+  expect((await says(page))[1]).toBe('Bar 2: 1 beat left');
+  await tap(page, 'Undo');
+  await tap(page, 'Save');
+  await expect.poll(async () => (await saved(page, id)).page.map(timeOf)).toEqual([[[4, 4], [1, 6, 8], [2, 4, 4]]]);
+});
+
+test('a custom time part of the way through, and the first time signature still sets the start', async ({ page }) => {
+  const id = await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, 'Semibreve'); await tap(page, 'Time change'); await inBar(page, 2, '6/8');
+  await bt(page).getByRole('button', { name: 'Bar 2 in a custom time' }).click();
+  await tap(page, 'Top number up');
+  await tap(page, '2+3+2');
+  for (let i = 0; i < 7; i++) await tap(page, 'Quaver');
+  expect(await says(page)).toEqual(['✓ Bar 1', '✓ Bar 2']);
+  await tap(page, '2/4');                                        // the row at the top
+  expect(await says(page)).toEqual(['Bar 1: 2 beats over', '✓ Bar 2']);
+  await tap(page, '4/4');
+  await tap(page, 'Put on sheet');
+  await expect.poll(async () => (await saved(page, id)).page.map(b => b.tms)).toEqual([[{ k: 1, ts: [7, 8], grp: [2, 3, 2] }]]);
+});
+
+test('time changes follow their bars when a bar is put in, copied or taken out', async ({ page }) => {
+  await openApp(page);
+  expect(await page.evaluate(async () => {
+    const { changeTime, insertBar, removeBar, tidyTimes, barLeft, timeAt } = await import('/js/beat.js'), q = () => ({ d: 'q' });
+    const beat = (tms, bars = 4) => ({ ts: [4, 4], grp: null, bars: Array.from({ length: bars }, () => [q()]), tms: tms.map(([k, ...ts]) => ({ k, ts, grp: null })) });
+    const out = b => [b.ts.join('/'), ...(b.tms || []).map(t => t.k + ':' + t.ts.join('/'))].join(' '), r = {};
+    let b = beat([[2, 3, 4]]); insertBar(b, 1); r.before = out(b); insertBar(b, 4); r.after = out(b);
+    b = beat([[2, 3, 4], [3, 4, 4]]); removeBar(b, 2); r.oneBarGone = out(b);
+    b = beat([[2, 3, 4]]); removeBar(b, 2); r.goesToNext = out(b);
+    b = beat([[1, 3, 4]]); removeBar(b, 0); r.first = out(b);
+    b = beat([[4, 3, 4]]); insertBar(b, 4); r.waits = [out(b), barLeft([q()], timeAt(b, 4))]; b = beat([[4, 3, 4]]); tidyTimes(b, true); r.done = [out(b), 'tms' in b];
+    b = beat([[1, 3, 4], [3, 4, 4]]); changeTime(b, 1, [4, 4], false); r.same = out(b);
+    b = beat([]); delete b.tms; changeTime(b, 1, [2, 4], true); r.one = out(b); changeTime(b, 1, [2, 4], false); r.on = out(b); changeTime(b, 1, null); r.none = out(b);
+    return r;
+  })).toEqual({ before: '4/4 3:3/4', after: '4/4 3:3/4', oneBarGone: '4/4', goesToNext: '4/4 2:3/4', first: '3/4', waits: ['4/4 4:3/4', 2], done: ['4/4', false], same: '4/4', one: '4/4 1:2/4 2:4/4', on: '4/4 1:2/4', none: '4/4' });
+});
+
+test('a beat with no time change is drawn and saved as before, and one from v1.85.0 comes back from a backup', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.85.json'));
+  const beats = d => { const s = d.songs.find(x => x.id === 'song1'); return [s.ann[0].beats, s.banner.beats]; };
+  expect(beats(await makeBackup(page))).toEqual(beats(JSON.parse(fixture('backup-v1.85.json'))));
+  const r = await page.evaluate(async b => {
+    const { beatLayout } = await import('/js/beat.js'), L = x => beatLayout(x);
+    const plain = L(b), changed = L({ ...b, tms: [{ k: 1, ts: [3, 4], grp: null }] }), hidden = L({ ...b, sig: false, tms: [{ k: 1, ts: [3, 4], grp: null }] });
+    return { signs: [plain, changed, hidden].map(l => l.signs.filter(s => s.time).length), wider: changed.w > plain.w + 1.5, clear: changed.notes.filter(n => n.b === 1).every(n => n.x > changed.signs.find(s => s.time).x + 1.5) };
+  }, BEAT82);
+  expect(r).toEqual({ signs: [0, 1, 1], wider: true, clear: true });
+});
+
+test('taking the last repeat or time change off a beat already on the sheet really takes it off', async ({ page }) => {
+  const id = await openEditor(page, { beats: [{ ...BEAT, bars: [[{ d: 'w' }], [{ d: 'h', dot: 1 }]], reps: [{ a: 0, z: 0, n: 2 }], tms: [{ k: 1, ts: [3, 4], grp: null }] }] });
+  await page.mouse.click(...await centre(onSheet(page))); await page.mouse.click(...await centre(onSheet(page)));
+  await tap(page, 'Time change'); await tap(page, 'At bar down'); await tap(page, 'No change');
+  const sign = await page.evaluate(() => { const s = document.querySelector('.bt-strip'), v = s.querySelector('svg').getBoundingClientRect(), q = s.layout.signs[0]; return [v.x + (q.x + q.w / 2) / s.layout.w * v.width, v.y + v.height * .4]; });
+  await page.mouse.click(...sign); await tap(page, 'No repeat');
+  await tap(page, 'Save');
+  await expect.poll(async () => { const b = (await saved(page, id)).page[0]; return ['tms' in b, 'reps' in b]; }).toEqual([false, false]);
+});
+
+// ---------- v1.85.0 (Muz): put the beat where it goes while it is being made ----------
+const spotAt = async (page, dx = 0) => { const b = (await win(page)).beat; return [b.x + b.w / 2 + dx, b.y + b.h / 2]; };
+for (const [shape, size] of [['iPad', { width: 820, height: 1180 }], ['iPad sideways', { width: 1180, height: 820 }], ['iPhone', { width: 390, height: 844 }]])
+  test(`drag the beat into place in the music window and on Full sheet, and carry on with the notes: ${shape}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const id = await openEditor(page);
+    await page.getByRole('button', { name: 'New beat' }).click();
+    await tap(page, 'Crotchet'); await tap(page, 'Crotchet'); await drawn(page, 1);
+    const a = await win(page), p = await spotAt(page);
+    await drag(page, p, [p[0] + 30, p[1] - 12]);
+    const b = await win(page);
+    expect(b.beat.x - a.beat.x).toBeCloseTo(30, 0); expect(b.beat.y - a.beat.y).toBeCloseTo(-12, 0);
+    expect(b.page, 'the sheet stays still').toEqual(a.page);
+    await tap(page, 'Minim');
+    const c = await win(page);
+    expect(c.beat.x, 'more notes go on to the right of where it was put').toBeCloseTo(b.beat.x, 0); expect(c.beat.y).toBeCloseTo(b.beat.y, 0);
+    await tap(page, 'Full sheet'); await page.waitForTimeout(200);
+    const q = await spotAt(page), f = await win(page), to = [f.page.x + f.page.w * .5, f.page.y + f.page.h * .8];
+    await drag(page, q, to);
+    const g = await win(page);
+    expect(g.beat.y + g.beat.h / 2).toBeCloseTo(to[1], 0); expect(g.page).toEqual(f.page);
+    await tap(page, 'Back to notes');
+    await tap(page, 'Undo');                                     // back to where it was put the first time
+    await tap(page, 'Full sheet'); await page.waitForTimeout(200);
+    expect((await win(page)).beat.y).toBeCloseTo(f.beat.y, 0);
+    await drag(page, await spotAt(page), to);
+    const last = await win(page);
+    await tap(page, 'Back to notes'); await tap(page, 'Put on sheet');
+    await expect.poll(async () => (await saved(page, id)).page.length).toBe(1);
+    const s = (await saved(page, id)).page[0], band = last.page.h - last.page.w * 842 / 595;
+    expect(s.x).toBeCloseTo((last.beat.x - last.page.x) / last.page.w, 2);
+    expect(s.y).toBeCloseTo((last.beat.y - last.page.y - band) / (last.page.h - band), 2);
+    expect(s.bars).toEqual([[{ d: 'q' }, { d: 'q' }, { d: 'h' }]]);
+  });
+
+test('a beat is dropped on the banner and taken off it inside the editor, and Cancel leaves it alone', async ({ page }) => {
+  const id = await openEditor(page, { beats: [{ ...BEAT, y: .1 }] }), mid = async () => centre(onSheet(page));
+  await page.mouse.click(...await mid()); await page.mouse.click(...await mid());
+  await drawn(page, 1);
+  await tap(page, 'Full sheet'); await page.waitForTimeout(300);
+  let w = await win(page);
+  await drag(page, await spotAt(page), [w.page.x + w.page.w * .6, w.page.y + 34]);
+  await page.waitForTimeout(400);
+  await tap(page, 'Back to notes'); await tap(page, 'Save');
+  await expect.poll(async () => { const s = await saved(page, id); return [s.page.length, s.banner.length]; }).toEqual([0, 1]);
+  await page.mouse.click(...await mid()); if (!await bt(page).isVisible()) await page.mouse.click(...await mid());
+  await drawn(page, 1); await tap(page, 'Full sheet'); await page.waitForTimeout(400);
+  w = await win(page);
+  await drag(page, await spotAt(page), [w.page.x + w.page.w * .5, w.page.y + w.page.h * .5]);
+  await tap(page, 'Back to notes'); await tap(page, 'Cancel');
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  expect((await saved(page, id)).banner.length).toBe(1);
+  await page.mouse.click(...await mid()); if (!await bt(page).isVisible()) await page.mouse.click(...await mid());
+  await drawn(page, 1); await tap(page, 'Full sheet'); await page.waitForTimeout(400);
+  await drag(page, await spotAt(page), [w.page.x + w.page.w * .5, w.page.y + w.page.h * .5]);
+  await tap(page, 'Back to notes'); await tap(page, 'Save');
+  await expect.poll(async () => { const s = await saved(page, id); return [s.page.length, s.banner.length]; }).toEqual([1, 0]);
+  expect((await saved(page, id)).page[0].y).toBeGreaterThan(.4);
+});
+
+test('held near the edge of the music window, the sheet moves along; a second finger zooms instead', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, 'Crotchet'); await drawn(page, 1);
+  const a = await win(page), p = await spotAt(page);
+  await page.mouse.move(...p); await page.mouse.down();
+  await page.mouse.move(a.win.x + 200, a.win.y + 12, { steps: 5 });
+  await expect.poll(async () => (await win(page)).page.y).toBeGreaterThan(a.page.y + 60);
+  await page.mouse.up();
+  const b = await win(page), q = await spotAt(page);
+  await page.evaluate(([x, y]) => {
+    const el = document.querySelector('.bt-sheet'), ev = (t, id, dx) => el.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: x + dx, clientY: y, bubbles: true, cancelable: true }));
+    ev('pointerdown', 11, 0); ev('pointermove', 11, 30); ev('pointerdown', 12, 130); ev('pointermove', 12, 230); ev('pointerup', 11, 30); ev('pointerup', 12, 230);
+  }, q);
+  const c = await win(page);
+  expect(c.page.w / b.page.w).toBeCloseTo(2, 1);
+  expect((c.beat.x - c.page.x) / c.page.w, 'the beat is where it was').toBeCloseTo((b.beat.x - b.page.x) / b.page.w, 2);
 });

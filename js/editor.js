@@ -1003,13 +1003,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
 
   let beatEd = null;
-  // place(beat): puts it where it goes on the sheet. The editor's music window shows it there while it is made.
+  // place(beat, where): puts it where it goes on the sheet. The editor's music window shows it there while it is made.
   function openBeat(b, isNew, held, onDone, place) {
     endEdit(); closePanel();
     if (beatEd) return;
     stage.inert = rail.inert = true;
-    beatEd = openBeatEditor(root, b, { isNew, onDone,
-      view: onFull => beatView({ song, page: pi, held, onFull, place: q => { q = { ...q }; if (!held) place(q); return q; } }),
+    beatEd = openBeatEditor(root, b, { isNew, held, onDone,
+      view: (onFull, onMove) => beatView({ song, page: pi, isNew, onFull, onMove, place: (q, where) => { q = { ...q }; place(q, where); return q; } }),
       onClose: () => { beatEd = null; stage.inert = rail.inert = false; if (root.isConnected) listen(); } });
   }
   function newBeat() {
@@ -1017,29 +1017,32 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const r = stage.getBoundingClientRect(), at = (px, off, size) => Math.min(1, Math.max(0, (px - off) / (size * view.z)));
     const b = { id: uid(), x: 0, y: at(r.height / 2, view.y + bandPx * view.z, disp.h), s: BEAT_SIZES.m, c: '#111111', box: false, sig: true, ts: [4, 4], grp: null, ...(prefs.beat || {}), bars: [] };
     const middle = at(r.width / 2, view.x, disp.w);
-    const place = q => {
+    const place = (q, where) => {
       const w = beatSize(q, disp.w).w / disp.w;
       if (w > 0.96) q.s *= 0.96 / w;         // a long one is made to fit the page
+      if (where.set) { keepIn(q); return; }  // dragged into place while it was made (v1.85.0)
       q.x = middle - beatSize(q, disp.w).w / disp.w / 2;
       keepIn(q, Math.max(0, coverPx - bandPx) / disp.h);
     };
-    openBeat(b, true, false, out => {
-      place(out);
+    openBeat(b, true, false, (out, where) => {
       snapshot();
-      setPageBeats([...pageBeats(), out]);
+      if (where.held) { out.y = 0; setBannerBeats([...bannerBeats(), out]); } else { place(out, where); setPageBeats([...pageBeats(), out]); }
       selected = out.id;
       prefs.beat = { c: out.c, box: out.box, sig: out.sig, ts: out.ts, grp: out.grp }; savePrefs();
-      renderBeats(); save(); refreshRail();
-      toast('Drag it to where you want it. Drag the corner to change its size.');
+      if (where.held) fit(true); else renderBeats();
+      save(); refreshRail();
+      if (!where.set) toast('Drag it to where you want it. Drag the corner to change its size.');
     }, place);
   }
   function editBeat(b) {
     const held = onBanner(b), place = q => { const f = beatSize(q, disp.w).w / disp.w; if (f > 1) q.s /= f; keepIn(q); };
-    openBeat(b, false, held, out => {
+    openBeat(b, false, held, (out, where) => {
       if (isEmpty(out)) { removeBeat(b); return; }
       snapshot();
+      for (const k of Object.keys(b)) if (!(k in out)) delete b[k];      // such as a repeat taken off
       Object.assign(b, out);
-      if (!held) place(b);
+      if (where.held !== held) { dropFrom(b); if (where.held) setBannerBeats([...bannerBeats(), b]); else setPageBeats([...pageBeats(), b]); }
+      if (where.held) b.y = 0; else place(b);
       selected = b.id;
       fit(true); save(); refreshRail();
     }, place);
