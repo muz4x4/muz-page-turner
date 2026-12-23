@@ -1,7 +1,7 @@
 // PDF loading and rendering (PDF.js), with small caches so page turns are instant.
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { db } from './db.js';
-import { drawAnnotations, bannerBand } from './annot.js';
+import { drawAnnotations, bannerBand, hasBanner } from './annot.js';
 import { drawTransposed, songShift } from './transpose.js';
 
 const base = new URL('../vendor/pdfjs/', import.meta.url).href;
@@ -47,6 +47,7 @@ export function openDoc(songId) {
 export function forgetDoc(songId) {
   const p = docs.get(songId);
   docs.delete(songId);
+  forgetTops(songId + ':');
   if (p) p.then(d => d.loadingTask.destroy()).catch(() => {});
   for (const k of [...cache.keys()]) if (k.startsWith(songId + ':')) evict(k);
 }
@@ -70,10 +71,49 @@ export function pageSize(song, i) {
   return s ? { w: s[0], h: s[1] } : { w: 595.28, h: 841.89 };
 }
 
-// Page plus the banner strip above it (what Play shows).
+// How much of a page is blank above its first printing, as a fraction of the page's height.
+// Only read for pages with a banner. A scan with a grey or marked edge has no blank top: 0.
+const tops = new Map();   // songId:page -> fraction
+let topsAge = 0;          // goes up when a sheet is replaced, so a slow reading of the old one is not kept
+function forgetTops(start = '') {
+  topsAge++;
+  for (const k of [...tops.keys()]) if (k.startsWith(start)) tops.delete(k);
+}
+export const blankTop = (song, i) => tops.get(`${song.id}:${i}`) || 0;
+export const bannerReady = (song, i) => !hasBanner(song, i) || tops.has(`${song.id}:${i}`);
+// Wait for this before using composedSize() for a page with a banner. Never fails: a page that
+// can't be read counts as having no blank top, so the banner stays above it.
+const reading = new Map();
+export function readyBanner(song, i) {
+  if (bannerReady(song, i)) return Promise.resolve();
+  const key = `${song.id}:${i}`, age = topsAge, job = `${key}:${age}`;
+  if (!reading.has(job)) reading.set(job, readBlankTop(song.id, i).catch(() => readBlankTop(song.id, i)).catch(e => { console.warn('top of page', e); return 0; })
+    .then(v => { reading.delete(job); if (age === topsAge) tops.set(key, v); else return readyBanner(song, i); }));
+  return reading.get(job);
+}
+const INK = 246;   // anything darker than this (0-255) counts as printing
+async function readBlankTop(songId, i) {
+  const page = await (await openDoc(songId)).getPage(i + 1);
+  const vp1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(600 / vp1.width, Math.sqrt(1.5e6 / (vp1.width * vp1.height))) });
+  const c = document.createElement('canvas');
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  try {
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, canvas: c, viewport: vp, background: '#ffffff' }).promise;
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    for (let k = 0; k < d.length; k += 4) {
+      if (d[k] < INK || d[k + 1] < INK || d[k + 2] < INK) return Math.max(0, Math.floor(k / 4 / c.width) - 1) / c.height;
+    }
+    return 0;   // nothing on the page
+  } finally { c.width = 0; c.height = 0; }
+}
+
+// What Play shows: the page, with its banner over the blank top margin and as far above it as needed.
 export function composedSize(song, i) {
   const p = pageSize(song, i);
-  const band = bannerBand(song, i, p.w);
+  const band = bannerBand(song, i, p.w, p.h, blankTop(song, i));
   return { w: p.w, h: p.h + band, band };
 }
 
@@ -116,13 +156,14 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
   }
   if (inflight.has(key)) return inflight.get(key);
   const job = (async () => {
+    if (withAnn) await readyBanner(song, i);
     const doc = await openDoc(song.id);
     const page = await doc.getPage(i + 1);
     const vp1 = page.getViewport({ scale: 1 });
     let scale = pixelWidth / vp1.width;
     if (vp1.width * vp1.height * scale * scale > MAX_PIXELS) scale = Math.sqrt(MAX_PIXELS / (vp1.width * vp1.height));
     const vp = page.getViewport({ scale });
-    const band = withAnn ? Math.round(bannerBand(song, i, vp1.width) * scale) : 0;
+    const band = withAnn ? Math.round(bannerBand(song, i, vp1.width, vp1.height, blankTop(song, i)) * scale) : 0;
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(vp.width);
     canvas.height = Math.floor(vp.height) + band;
@@ -142,7 +183,7 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
   return job;
 }
 
-export function clearRenderCache() { for (const k of [...cache.keys()]) evict(k); }
+export function clearRenderCache() { forgetTops(); for (const k of [...cache.keys()]) evict(k); }
 
 // Draw every page of PDF bytes into canvases (Paste chords preview). Not cached.
 // Previews share one PDF.js worker instead of starting a new one for every redraw (v1.50.2:

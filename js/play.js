@@ -2,7 +2,7 @@
 //  Portrait: whole page fits the screen.
 //  Landscape: page at (nearly) full width; first press shows the bottom half, next press the next page.
 import { h, icon, modal, toast } from './ui.js';
-import { renderPage, openDoc, composedSize, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
+import { renderPage, openDoc, composedSize, bannerReady, readyBanner, keepOnlyWidth, cacheInfo, releaseIfUncached } from './pdfrender.js';
 import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { state, songById, isVideoSong, fullName } from './store.js';
 import { notePlace } from './resume.js';
@@ -397,6 +397,14 @@ async function show(animate) {
   leaveVideo();
   if (turned && sheetTurned(song, { inPage: false, playing: vidOn }) !== null) P.autoStart = false;
   for (const c of P.canvases || []) c.hidden = false;
+  const right = twoUp() ? rightSlot() : null;
+  if (!bannerReady(song, P.pi) || (right && !bannerReady(...right))) {   // the page's size depends on where the banner goes
+    const slow = setTimeout(() => { if (P && P.token === my) P.loading.hidden = false; }, 200);
+    await Promise.all([readyBanner(song, P.pi), right && readyBanner(...right)]);
+    clearTimeout(slow);
+    if (!P || P.token !== my) return;
+    P.loading.hidden = true;
+  }
   const L = layout(song, P.pi);
   if (P.hi > L.stops.length - 1) P.hi = L.stops.length - 1;
   const slots = [[song, P.pi]];
@@ -496,8 +504,9 @@ function prefetch(dpr) {
   if (P.pi > 0) targets.push([s, P.pi - 1]);
   if (P.pi + 2 < s.pageCount) targets.push([s, P.pi + 2]);
   if (twoUp()) { const n = P.songs[P.si + 1]; if (n && !asVid(n) && P.pi + 2 >= s.pageCount) { if (P.pi + 1 < s.pageCount) targets.push([n, 0]); else if (n.pageCount > 1) targets.push([n, 1]); } }
-  setTimeout(() => {
+  setTimeout(async () => {
     for (const [song, pi] of targets) {
+      await readyBanner(song, pi);
       if (!P) return;
       renderPage(song, pi, layout(song, pi).dw * dpr).catch(() => {});
     }

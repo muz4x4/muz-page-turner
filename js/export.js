@@ -1,7 +1,7 @@
 // Make a copy of a song's PDF with the stage notes baked in (for backup / sharing).
 import { PDFDocument, StandardFonts, rgb, LineCapStyle, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import { loadPdfBytes } from './pdfrender.js';
-import { bannerLayout, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
+import { loadPdfBytes, readyBanner, blankTop } from './pdfrender.js';
+import { bannerLayout, bandFor, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
 import { songShift, targetKey, transposeChords } from './transpose.js';
 
 function hex(c) {
@@ -47,6 +47,7 @@ export async function exportAnnotatedPdf(song) {
   const doc = await PDFDocument.load(bytes.slice(0), { ignoreEncryption: true });
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const pages = doc.getPages();
+  for (let i = 0; i < pages.length; i++) await readyBanner(song, i);
   const shift = songShift(song);
   const fonts = shift ? { m: await doc.embedFont(StandardFonts.Courier), mb: await doc.embedFont(StandardFonts.CourierBold), s: await doc.embedFont(StandardFonts.Helvetica), sb: bold } : null;
   pages.forEach((page, i) => {
@@ -68,15 +69,16 @@ export async function exportAnnotatedPdf(song) {
       page.drawText(safeText(font, text), { x: ch.x, y: H - ch.by, size, font, color: hex(ch.c || '#000000') });
     }
     if (hasBanner(song, i)) {
-      // Make the page taller and put the banner in the new strip above the music.
+      // The banner goes over the blank top margin, as on the screen. The page gets taller if it needs
+      // more room than that, and shorter if the margin is bigger than the banner (band below 0).
       const L = bannerLayout({ banner: { ...song.banner, text: safeText(bold, song.banner.text) } }, W,
         (t, f) => bold.widthOfTextAtSize(t, f));
-      const band = L.h + L.y * 2;
+      const band = bandFor(L, song, i, W, H, blankTop(song, i));
       const at = (u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
       const [ax, ay] = at(0, 0), [bx, by] = at(W, H + band);
       const box = [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)];
       for (const set of ['setMediaBox', 'setCropBox', 'setTrimBox', 'setBleedBox']) page[set](...box);
-      page.drawRectangle({ x: 0, y: H, width: W, height: band, color: rgb(1, 1, 1) });
+      if (band > 0) page.drawRectangle({ x: 0, y: H, width: W, height: band, color: rgb(1, 1, 1) });
       const top = H + band;
       page.drawRectangle({ x: L.x, y: top - L.y - L.h, width: L.w, height: L.h, color: hex(L.color) });
       L.lines.forEach((line, k) => {

@@ -150,7 +150,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 1. Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.
 2. Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.
-3. Banner: your stage note, in its own strip above the music.
+3. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings or text boxes.
 4. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
 5. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
 
