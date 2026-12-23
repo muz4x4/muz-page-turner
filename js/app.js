@@ -17,7 +17,7 @@ import { getKeymap, keyLabel, learnKey, cancelLearn, resetKeymap, onPedalSeen, s
 import * as drive from './drive.js';
 import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { exportAnnotatedPdf } from './export.js';
-import { clearRenderCache, forgetDoc } from './pdfrender.js';
+import { clearRenderCache, forgetDoc, closeDoc } from './pdfrender.js';
 import { HELP, HELP_INTRO } from './help.js';
 import { editSongName, tidyArtists, nameParts, setArtistMany } from './artists.js';
 import { sendDialog, importDialog } from './send.js';
@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.80.1';
+export const APP_VERSION = '1.80.2';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1234,7 +1234,7 @@ async function findKeys() {
       while (isPlaying() || editor) await new Promise(r => setTimeout(r, 3000));
       if (!state.songs.includes(s) || !needsAnalysis(s)) continue;
       try { await analyseSong(s); await saveSong(s); changed++; } catch (e) { console.warn('key', s.name, e); s.chordMap = { v: 1, pages: [], count: 0 }; }
-      forgetDoc(s.id);
+      closeDoc(s.id);
       await new Promise(r => setTimeout(r, 50));
     }
   } finally { findingKeys = false; }
