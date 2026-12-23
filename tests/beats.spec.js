@@ -373,9 +373,8 @@ for (const [shape, size, [top, right, bottom, left]] of [['iPad', { width: 820, 
       const bad = [], body = document.querySelector('.bt-body'), inside = r => r.top >= top && r.left >= left && r.right <= innerWidth - right;
       for (const b of document.querySelectorAll('.bt-head button')) { const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!inside(r) || !(b === at || b.contains(at))) bad.push('top: ' + b.textContent); }
       for (const b of body.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && (r.left < left || r.right > innerWidth - right)) bad.push('side: ' + (b.getAttribute('aria-label') || b.textContent)); }
-      body.scrollTop = 1e6;
-      const last = body.querySelector('.bt-real').getBoundingClientRect();
-      if (last.bottom > innerHeight - bottom) bad.push('bottom');
+      const last = document.querySelector('.bt-sheet').getBoundingClientRect();      // the music window goes right down to the edge
+      if (body.getBoundingClientRect().bottom > innerHeight - bottom || last.bottom > innerHeight - bottom || last.bottom < innerHeight - bottom - 1) bad.push('bottom');
       return bad;
     }, [top, right, bottom, left]);
     expect(out).toEqual([]);
@@ -399,4 +398,100 @@ test('a repeat can show its signs with no number (Muz, v1.82.1)', async ({ page 
   await expect(numbers).toHaveText(['×2']);
   await tap(page, 'Times down');
   expect((await put(page, id)).reps).toEqual([{ a: 0, z: 0, n: 1 }]);
+});
+
+// ---------- v1.83.0 (Muz): a music window as big as possible, with zoom, so the editor need not be closed ----------
+const win = page => page.evaluate(() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; }; return { win: r('.bt-sheet'), page: r('.bt-page'), beat: r('.bt-spot') }; });
+const drawn = (page, n) => expect(bt(page).locator('.bt-page canvas')).toHaveAttribute('data-page', String(n));
+
+for (const [shape, size, least] of [['iPad', { width: 820, height: 1180 }, [820, 420]], ['iPad sideways', { width: 1180, height: 820 }, [500, 700]], ['iPhone', { width: 390, height: 844 }, [390, 120]]])
+  test(`the music window has all the spare room, and shows the beat where it will go: ${shape}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const id = await openEditor(page);
+    await page.getByRole('button', { name: 'New beat' }).click();
+    for (const n of ['Crotchet', 'Quaver', 'Quaver', 'Minim']) await tap(page, n);
+    await drawn(page, 1);
+    const a = await win(page);
+    expect(a.win.w).toBeGreaterThanOrEqual(least[0]); expect(a.win.h).toBeGreaterThanOrEqual(least[1]);
+    expect(a.beat.y).toBeGreaterThan(a.win.y); expect(a.beat.y + a.beat.h).toBeLessThan(a.win.y + a.win.h);
+    const b = await put(page, id), band = a.page.h - a.page.w * 842 / 595;
+    expect((a.beat.x - a.page.x) / a.page.w).toBeCloseTo(b.x, 2);
+    expect((a.beat.y - a.page.y - band) / (a.page.h - band)).toBeCloseTo(b.y, 2);
+  });
+
+test('pinch and drag in the music window; the zoom stays while notes are added; Normal size goes back', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, 'Crotchet'); await drawn(page, 1);
+  const a = await win(page), mid = [a.win.x + a.win.w / 2, a.win.y + a.win.h / 2], normal = bt(page).getByRole('button', { name: 'Normal size' });
+  await expect(normal).toBeHidden();
+  await page.evaluate(([x, y]) => {                               // two fingers, moving apart to twice the distance
+    const el = document.querySelector('.bt-sheet'), ev = (t, id, dx) => el.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: x + dx, clientY: y, bubbles: true, cancelable: true }));
+    ev('pointerdown', 11, -50); ev('pointerdown', 12, 50); ev('pointermove', 11, -100); ev('pointermove', 12, 100); ev('pointerup', 11, -100); ev('pointerup', 12, 100);
+  }, mid);
+  const b = await win(page);
+  expect(b.page.w / a.page.w).toBeCloseTo(2, 1);
+  await drag(page, [mid[0], mid[1] + 60], [mid[0] + 40, mid[1] + 20]);
+  const c = await win(page);
+  expect(c.page.x - b.page.x).toBeCloseTo(40, 0); expect(c.page.y - b.page.y).toBeCloseTo(-40, 0);
+  await tap(page, 'Minim'); await tap(page, 'Crotchet');
+  expect((await win(page)).page).toEqual(c.page);
+  await normal.click();
+  expect((await win(page)).page.w).toBeCloseTo(a.page.w, 0);
+  await expect(normal).toBeHidden();
+  await drag(page, mid, [mid[0], mid[1] + 5000]);                // the beat is out of sight: a way back to it
+  if (await bt(page).getByRole('button', { name: 'Show the beat' }).isVisible()) await tap(page, 'Show the beat');
+  const d = await win(page);
+  expect(d.beat.y).toBeGreaterThan(d.win.y);
+});
+
+test('Full sheet fills the screen, its pages turn, and Back to notes loses nothing', async ({ page }) => {
+  const id = await openEditor(page), more = n => bt(page).getByRole('button', { name: n, exact: true });
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, 'Crotchet'); await tap(page, 'Minim');
+  const before = await says(page);
+  await tap(page, 'Full sheet');
+  await expect(more('Crotchet')).toBeHidden(); await expect(more('Put on sheet')).toBeHidden();
+  const a = await win(page);
+  expect(a.win).toEqual({ x: 0, y: 0, w: 820, h: 1180 });
+  expect(a.page.h, 'the whole page is in view').toBeLessThanOrEqual(1181);
+  expect(a.beat.w).toBeGreaterThan(20);
+  await expect(more('Previous page')).toBeHidden();
+  await page.keyboard.press('ArrowRight');                       // the pedal turns its pages here
+  await drawn(page, 2);
+  await expect(bt(page).locator('.bt-count')).toHaveText('Page 2 of 2');
+  await page.keyboard.press('Delete');                           // nothing is deleted out of sight
+  await tap(page, 'Show the beat');
+  await drawn(page, 1);
+  await more('Next page').click();
+  await drawn(page, 2);
+  await tap(page, 'Back to notes');
+  await drawn(page, 1);
+  expect(await says(page)).toEqual(before);
+  await page.waitForTimeout(140);
+  await page.keyboard.press('ArrowLeft');                        // and note to note again
+  await tap(page, 'Quaver');
+  expect(short((await put(page, id)).bars)).toEqual(['e h']);
+  await expect(page.locator('.ed .rail-page')).toHaveText('Page 1 of 2');
+});
+
+test('a beat on the banner shows there in the music window as it changes', async ({ page }) => {
+  await openEditor(page, { held: [{ ...BEAT, x: 0.5, y: 0 }] });
+  await page.mouse.click(...await centre(onSheet(page))); await page.mouse.click(...await centre(onSheet(page)));
+  await drawn(page, 1);
+  const reach = () => page.evaluate(() => {                      // how far across the amber banner the black ink goes
+    const c = document.querySelector('.bt-page canvas'), w = c.width, g = c.getContext('2d').getImageData(0, 0, w, Math.round(w * .3)).data; let far = 0;
+    for (let y = 0; y < Math.round(w * .3); y++) {
+      let ink = 0, amber = 0;
+      for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; if (g[k] < 60 && g[k + 1] < 60 && g[k + 2] < 60) ink = x; else if (g[k] > 230 && g[k + 2] < 60) amber++; }
+      if (amber > w * .1) far = Math.max(far, ink);
+    }
+    return far / w;
+  });
+  await expect.poll(reach).toBeGreaterThan(.5);
+  const was = await reach();
+  await tap(page, 'Minim'); await tap(page, 'Copy bar');
+  await expect.poll(reach).toBeGreaterThan(was + .03);
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.bt-strip .say')].map(t => { const r = t.getBoundingClientRect(); return [r.left, r.right]; }));
+  for (let k = 1; k < labels.length; k++) expect(labels[k][0], 'the words under the bars do not run together').toBeGreaterThan(labels[k - 1][1]);
 });

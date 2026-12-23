@@ -1,6 +1,7 @@
 // The Beat editor (v1.81.0, Muz chose the whole screen one): makes and changes a few bars of rhythm. Edit Song opens it.
 // It works on a copy. Nothing on the sheet changes until “Put on sheet” or “Save”, and Cancel leaves it as it was.
 import { h, icon, confirmBox, toast } from './ui.js';
+import { zoomHint } from './zoomhint.js';
 import { INK_COLORS } from './annot.js';
 import { setPedalHandler } from './pedal.js';
 import { BEAT_SIZES, barLeft, beatLayout, beatSvg, canJoin, fitTriplet, groupChoices, insertBar, isEmpty, newTriplet, noteLong, removeBar, repeatAt, shapeSvg, signSvg, svgEl, tripletAt, written } from './beat.js';
@@ -21,8 +22,8 @@ export function longText(crotchets, [, low]) {
   return `${part ? (whole || '') + part : Math.round(n * 100) / 100} ${unit}${n > 1 ? 's' : ''}`;
 }
 
-// preview(beat): an element that shows it on the sheet at its real size.
-export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) {
+// view(onFull): makes the music window, which shows the sheet with the beat on it (beatview.js).
+export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
   let b = copy(beat), sel = null, tapped = false, cur, custom = !TIMES.some(t => t.join() === b.ts.join()), typing = false, panel = null;
   if (!b.bars.length) b.bars = [[]];
   const start = JSON.stringify(b), undo = [];
@@ -185,18 +186,25 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
   const more = h('div', { class: 'bt-more' }), show = () => { if (panel) more.scrollIntoView({ block: 'nearest' }); };      // on a phone it opens below the screen
   const copyBtn = btn('bt-note mark', copyBar, icon('copy'), h('span', null, 'Copy bar')), delBtn = btn('bt-note mark danger', remove, icon('bin'), h('span', null, 'Delete note'));
   const names = h('div', { class: 'bt-names' }), look = h('div', { class: 'bt-look' });
-  const real = h('div', { class: 'bt-real' });
+  const music = view(on => el.classList.toggle('full', on));
+  const hint = zoomHint(music.el, { title: 'Beat editor', times: { key: 'mpt.beatHint', max: 3 },
+    zoom: () => [['Pinch', 'zooms the sheet in and out.'], ['One finger', 'moves it.'], ['Normal size', 'goes back, with the beat in the middle. “Show the beat” is there when the beat is out of sight.']],
+    points: () => [
+      ['Full sheet', 'gives the sheet the whole screen. “Back to notes” returns, and nothing is lost.'],
+      ['The blue ‹ ›', 'show the song’s other pages.'],
+      ['Tap a note', 'at the top to change or delete it.'],
+      ['Arrow keys or the pedal', 'go from note to note. On the full sheet they turn its pages.'],
+    ] });
   const part = (name, title, ...kids) => h('section', { class: 'bt-part', 'data-part': name }, title ? h('div', { class: 'opts-title' }, title) : null, ...kids);
   const tabs = h('div', { class: 'bt-tabs' }, ...['Notes', 'Names', 'Look'].map(t => btn('btn', () => { el.dataset.tab = t; typing = false; draw(); }, t)));
   const el = h('div', { class: 'bt', role: 'dialog', 'aria-label': 'Beat editor', 'data-tab': 'Notes' },
-    h('div', { class: 'bt-head' }, h('h2', null, 'Beat'), times, h('div', { class: 'bt-go' }, btn('btn', cancel, 'Cancel'), undoBtn, okBtn)),
-    h('div', { class: 'bt-body' }, customRow, strip,
+    h('div', { class: 'bt-head' }, h('h2', null, 'Beat'), times, h('div', { class: 'bt-go' }, btn('btn', cancel, 'Cancel'), undoBtn, hint.btn, okBtn)),
+    h('div', { class: 'bt-main' }, h('div', { class: 'bt-body' }, customRow, strip,
       h('div', { class: 'bt-hint' }, prev, next, says, afterBtn), tabs,
       part('Notes', '', h('div', { class: 'bt-row' }, ...NOTES.map(noteBtn(0))), h('div', { class: 'bt-row' }, ...RESTS.map(noteBtn(1))),
         h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, trBtn, repBtn, copyBtn, delBtn), more),
-      part('Names', 'Name under the note (optional)', names),
-      part('Look', 'Look', look),
-      h('div', { class: 'opts-title bt-real-title' }, 'Real size'), real));
+      part('Names', 'Name', names),
+      part('Look', '', look)), music.el));
   root.append(el);
   strip.addEventListener('click', e => {
     const svg = strip.querySelector('svg'), r = svg.getBoundingClientRect(), L = strip.layout, x = (e.clientX - r.left) / r.width * L.w;
@@ -213,7 +221,7 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
 
   function drawStrip() {
     const L = strip.layout = beatLayout(b, { edit: true }), svg = beatSvg({ ...b, box: false }, L, '#111'), tall = L.h + 2.3, bottom = L.h - .1;
-    const sp = Math.max(innerWidth < 700 ? 6.5 : 9, Math.min(17, innerHeight / 58 + (innerHeight > 900 ? 4 : 0), (strip.clientWidth - 16) / L.w));
+    const sp = Math.max(innerWidth < 700 ? 6.5 : 9, Math.min(15, innerHeight / 58, (strip.clientWidth - 16) / L.w));
     svg.setAttribute('viewBox', `0 0 ${L.w} ${tall}`);
     svg.style.width = L.w * sp + 'px'; svg.style.height = tall * sp + 'px';
     const under = [], lift = -3.55 - L.y0;                         // a 3 above an accent needs more room at the top
@@ -221,7 +229,7 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
       if (q.left < 0) under.push(svgEl('rect', { class: 'over', x: q.x, y: .1, width: q.w - .1, height: bottom, rx: .5 }));
       if (q.gap) under.push(svgEl('rect', { class: 'gap', x: q.end - .2, y: 1.3 + lift, width: q.gap, height: 4.4, rx: .5 }));
       const msg = !q.left ? `✓ Bar ${k + 1}` : `Bar ${k + 1}: ${longText(Math.abs(q.left), b.ts)} ${q.left > 0 ? 'left' : 'over'}`;
-      svg.append(svgEl('text', { class: 'say ' + (!q.left ? 'ok' : q.left > 0 ? 'short' : 'over'), x: q.x + q.w / 2, y: L.h + 1.6, 'text-anchor': 'middle', 'font-size': 1.4, 'font-weight': 700 }, msg));
+      svg.append(svgEl('text', { class: 'say ' + (!q.left ? 'ok' : q.left > 0 ? 'short' : 'over'), x: q.x + q.w / 2, y: L.h + 1.6, 'text-anchor': 'middle', 'font-size': Math.max(.9, Math.min(1.4, q.w / msg.length / .58)), 'font-weight': 700 }, msg));
     });
     const s = sel && L.notes.find(n => n.b === sel.b && n.i === sel.i);
     if (s) under.push(svgEl('rect', { class: 'sel', x: s.x - .6, y: .2, width: Math.max(1.9, s.w - .35), height: bottom - .2, rx: .5 }));
@@ -306,7 +314,7 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
     for (const k of ['dot', 'tie', 'acc']) marks[k].classList.toggle('on', !!n && !!n[k]);
     delBtn.disabled = !n; copyBtn.disabled = isEmpty(b);
     [...tabs.children].forEach(t => t.classList.toggle('on', t.textContent === el.dataset.tab));
-    real.replaceChildren(preview(isEmpty(b) ? { ...b, bars: [[]] } : tidy(b)));
+    music.show(isEmpty(b) ? { ...b, bars: [[]] } : tidy(b));
   }
   const tidy = x => { const c = copy(x); for (let k = c.bars.length - 1; k >= 0; k--) if (!c.bars[k].length) removeBar(c, k); return c; };
 
@@ -314,12 +322,12 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
   // Arrows from a Bluetooth keyboard, or the pedal, go from note to note and never turn the page behind.
   // While a name is being typed, arrows and Delete belong to the text box.
   const busy = () => typing || !!document.querySelector('.modal-back');
-  const go = by => { if (!busy()) moveSel(by); };
+  const go = by => { if (busy()) return; if (music.full) music.go(by); else moveSel(by); };      // on the full sheet they turn its pages
   setPedalHandler(dir => go(dir === 'next' ? 1 : -1), { arrowsType: true });
   const onKey = e => {
     if (e.metaKey || e.ctrlKey || e.altKey || busy()) return;
     const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];      // only when the pedal was set to other keys
-    if (by) go(by); else if (e.key === 'Delete' || e.key === 'Backspace') remove(); else return;
+    if (by) go(by); else if (e.key === 'Delete' || e.key === 'Backspace') { if (!music.full) remove(); } else return;
     e.preventDefault();
   };
   addEventListener('keydown', onKey);
@@ -327,7 +335,7 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
   // ---------- leaving ----------
   const onResize = () => draw();
   addEventListener('resize', onResize);
-  function close() { removeEventListener('resize', onResize); removeEventListener('keydown', onKey); setPedalHandler(null); el.remove(); onClose(); }
+  function close() { removeEventListener('resize', onResize); removeEventListener('keydown', onKey); setPedalHandler(null); hint.hide(); music.close(); el.remove(); onClose(); }
   function finish() {
     const inp = names.querySelector('input');                      // still typing a name: keep it
     if (inp && noteAt(sel)) { const v = inp.value.trim(); if (v) noteAt(sel).t = v; else delete noteAt(sel).t; }
@@ -338,6 +346,6 @@ export function openBeatEditor(root, beat, { isNew, preview, onDone, onClose }) 
     if (JSON.stringify(b) !== start && !await confirmBox(isNew ? 'Leave without this beat?' : 'Leave without your changes?', isNew ? 'It has not been put on the sheet.' : 'The beat on the sheet stays as it was.', 'Leave', true, 'Keep editing')) return;
     close();
   }
-  draw();
+  draw(); hint.auto();
   return { close };
 }
