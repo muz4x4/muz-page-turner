@@ -49,6 +49,6 @@ test('after the update, only sheets with a section name are redrawn, and not the
     localStorage.setItem('mpt.stdRedraw', '11');
   });
   await openApp(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw')), { timeout: 15000 }).toBe('13');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw')), { timeout: 15000 }).toBe('14');
   expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); const o = {}; for (const id of ['drum', 'none', 'verse', 'drawn']) o[id] = (await db.get('songs', id)).updatedAt !== 5; return o; })).toEqual({ drum: true, none: false, verse: true, drawn: false });
 });

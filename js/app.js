@@ -25,13 +25,13 @@ import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
 import { db, whyNotSaved } from './db.js';
 import { pdfToChordText } from './transpose.js';
-import { rebuildSheet, looksNew, hasSolo, hasBand } from './chordpro.js';
+import { rebuildSheet, looksNew, hasSolo, hasBand, onlyDate } from './chordpro.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.80.4';
+export const APP_VERSION = '1.81.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -337,8 +337,8 @@ function songRow(s, i, sel, list) {
   const name = h('button', { class: 'name-input name-play', 'aria-label': (sel ? 'Select ' : 'Play ') + s.name, onclick: () => sel ? sel.toggle() : play([s.id], s.name) },
     icon('play'), h('span', null, ...nameParts(s)));
   const startRename = () => editSongName(s, render);
-  const { strokes, texts } = annCount(s);
-  const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`].filter(Boolean).join(' · ');
+  const { strokes, texts, beats } = annCount(s);
+  const marks = [strokes && `${strokes} drawing${strokes > 1 ? 's' : ''}`, texts && `${texts} text`, beats && `${beats} beat${beats > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
   const hasB = s.banner && s.banner.text && s.banner.text.trim();
   const preview = h('span', { class: 'note-preview' },
     hasB || marks ? h('span', { class: 'sep' }, '|') : null,
@@ -484,7 +484,7 @@ async function exportOne(s) {
 
 // What Replace PDF takes away on a song with a standard sheet, in words (v1.69.0).
 function replaceLoses(s) {
-  const drawn = a => { const { strokes, texts } = annCount({ ann: a || {} }); return [strokes && `${strokes} drawing${strokes === 1 ? '' : 's'}`, texts && `${texts} text box${texts === 1 ? '' : 'es'}`].filter(Boolean).join(' and '); };
+  const drawn = a => { const { strokes, texts, beats } = annCount({ ann: a || {} }); return [strokes && `${strokes} drawing${strokes === 1 ? '' : 's'}`, texts && `${texts} text box${texts === 1 ? '' : 'es'}`, beats && `${beats} beat${beats === 1 ? '' : 's'}`].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1'); };
   const out = [];
   if (isStandard(s)) {
     out.push('The original PDF kept with this song');
@@ -561,8 +561,8 @@ function editRunSheet() {
 async function useRunSheet(name, buf, source) {
   const old = state.runsheet;
   if (old) {
-    const { strokes, texts } = annCount(old);
-    if ((strokes || texts) && !await confirmBox('Replace the Run Sheet?', `The new file replaces “${old.name}” and the writing on it. Back up first if you want to keep it.`, 'Replace', true)) return false;
+    const { strokes, texts, beats } = annCount(old);
+    if ((strokes || texts || beats) && !await confirmBox('Replace the Run Sheet?', `The new file replaces “${old.name}” and the writing on it. Back up first if you want to keep it.`, 'Replace', true)) return false;
   }
   await setRunSheet(name, buf, source);
   askPersist();
@@ -1249,16 +1249,17 @@ async function findKeys() {
 // v11 (v1.74.0): only repeated lines changed (brackets, light background, ×4 at the end), so after v10 only sheets with those.
 // v12 (v1.75.0): a solo with its instrument, "Drum solo", got the grey band of a section.
 // v13 (v1.76.0): bigger section names in the grey bands.
-const REDRAW_V = 13, REDRAW_KEY = 'mpt.stdRedraw';
+// v14 (v1.81.0): the date no longer runs into the first grey band, on sheets with no artist, key or capo.
+const REDRAW_V = 14, REDRAW_KEY = 'mpt.stdRedraw';
 async function redrawStandards() {
   const was = +localStorage.getItem(REDRAW_KEY) || 0;
   if (was >= REDRAW_V) return;
   const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));
-  const marked = x => Object.values(x.ann || {}).some(a => (a.strokes && a.strokes.length) || (a.texts && a.texts.length));
+  const marked = x => Object.values(x.ann || {}).some(a => (a.strokes && a.strokes.length) || (a.texts && a.texts.length) || (a.beats && a.beats.length));
   let done = 0, left = 0;
   for (const x of list) {
     const t = x.chordpro.text;
-    if (was >= 9 && !(was < 10 && looksNew(t)) && !(was < 11 && /start_of_repeat/i.test(t)) && !(was < 12 && hasSolo(t)) && !hasBand(t)) continue;
+    if (was >= 9 && !(was < 10 && looksNew(t)) && !(was < 11 && /start_of_repeat/i.test(t)) && !(was < 12 && hasSolo(t)) && !(was < 13 && hasBand(t)) && !(was < 14 && onlyDate(x))) continue;
     if (was >= 9 && marked(x)) { left++; continue; }
     try { await rebuildSheet(x); done++; } catch (e) { console.warn('redraw', x.name, e); }
   }

@@ -339,6 +339,6 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
     localStorage.setItem('mpt.stdRedraw', '10');
   });
   await openApp(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('13');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('14');
   expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); return [(await db.get('songs', 'rep')).updatedAt !== 5, (await db.get('songs', 'lines')).updatedAt !== 5]; })).toEqual([false, true]);
 });

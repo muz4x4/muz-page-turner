@@ -5,10 +5,13 @@
 //  Arrows (Draw › Arrow): drag from the tail to the head.
 //  Drawings and arrows: tap to select (Draw › Select, or a finger that isn't drawing), then drag to move. An arrow's ends move too.
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
+//  Beats (beat.js): the same, but tap again opens the Beat editor, and the corner changes the size. One dropped on the banner stays on it.
 import { h, icon, confirmBox, modal, toast } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
 import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
-import { drawAnnotations, drawStroke, drawBanner, bannerBottom, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
+import { drawAnnotations, drawStroke, drawBanner, screenLayout, bannerBottom, pageAnn, hasBanner, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
+import { BEAT_SIZES, MIN_SIZE, MAX_SIZE, beatSize, beatSvg, isEmpty } from './beat.js';
+import { openBeatEditor } from './beatedit.js';
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid, whyNotSaved } from './db.js';
@@ -33,6 +36,7 @@ const SVG = {
   pick: '<path d="M4 9V4h5M15 4h5v5M4 15v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 11l9 3.6-3.9 1.5L14.6 20z" fill="currentColor"/>',
   arrow: '<path d="M5 19L14 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4l-3 10-7-7z" fill="currentColor"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  beat: '<path d="M8 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="5.6" cy="18" rx="3" ry="2.3" fill="currentColor"/><ellipse cx="15.6" cy="16" rx="3" ry="2.3" fill="currentColor"/>',
   erase: '<path d="M8 20h12M5 15l8-9 6 6-6.5 7H9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   undo: '<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   banner: '<rect x="3" y="5" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 16h14M5 20h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -81,7 +85,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); refit(); };
   const flush = () => { clearTimeout(saveTimer); return saveIfChanged(); };
-  const snapshot = () => { undo.push({ pi, a: JSON.stringify(pageAnn(song, pi)) }); if (undo.length > 100) undo.shift(); refreshRail(); };
+  const bannerBeats = () => (song.banner && song.banner.beats) || [];
+  const now = () => ({ pi, a: JSON.stringify(pageAnn(song, pi)), b: JSON.stringify(bannerBeats()) });
+  const snapshot = () => { undo.push(now()); if (undo.length > 100) undo.shift(); refreshRail(); };
 
   // ---------- DOM ----------
   const root = h('div', { class: 'ed' });
@@ -98,7 +104,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const pickDel = h('button', { class: 'pick-del', onclick: removePicked }, svg('trash'));
   const pickLayer = h('div', { class: 'pick-layer', hidden: true }, pickBox, ...arrowEnds, pickDel);
   area.append(pdfCanvas, annCanvas, textLayer, pickLayer);
-  wrap.append(bannerCanvas, area);
+  const beatLayer = h('div', { class: 'beat-layer' });     // above the banner too, so a beat can be dragged onto it and off it
+  wrap.append(bannerCanvas, area, beatLayer);
   const panelEl = h('div', { class: 'ed-panel', hidden: true });
   const showTab = h('button', { class: 'rail-tab', 'aria-label': 'Show tools', onclick: () => setRailHidden(false) }, 'Tools');
   // Big ‹ › page buttons on the left and right edges of the page area (v1.55.0, Muz); the small
@@ -140,6 +147,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       ['Arrow:', 'in Draw, choose Arrow and drag from the tail to the head.'],
       ['Select:', 'in Draw, choose Select and tap a drawing or arrow, then drag it to move it. Drag an end of an arrow to move just that end.'],
       ['Text:', 'tap the page to add a box. Tap a box to select it, tap it again to type, and drag it to move it.'],
+      ['Beat:', 'makes a few bars of rhythm. Tap one to select it, then drag it to move it, drag its corner to change its size, or tap it again to edit it. Drop it on the banner and it stays there.'],
       ['The blue ‹ › or the pedal', 'turn the page. Here the zoom stays, so you can keep working at the same size.'],
       ['Fit width / Whole page', 'changes the size the page starts at.'],
     ] });
@@ -150,6 +158,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = reading || prefs.fit[orient()] === 'width' ? 'page' : 'width'; reading = false; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
   const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); hint.show(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
+  const beatBtn = railBtn('beat', 'Beat', newBeat, { aria: 'New beat' });
   const undoBtn = railBtn('undo', 'Undo', doUndo);
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => secTap('banner'));
   const keyBtn = noBanner ? null : railBtn('key', 'Key', () => secTap('key'));
@@ -175,7 +184,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const rail = h('div', { class: 'ed-rail' },
     h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, pageLbl, hint.btn)),
     sheetSwitch, editBtns, sheetSwitch ? h('i', { class: 'rail-brk one' }) : null, sheetSwitch ? h('i', { class: 'rail-brk two' }) : null,
-    h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
+    h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, beatBtn, modeBtns.erase),
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
     noBanner ? null : h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn),
@@ -341,14 +350,14 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     }));
     toSel.value = String(k.to == null ? k.orig.pc : k.to);
     toSel.addEventListener('change', async () => { const pc = parseInt(toSel.value, 10); k.to = pc === k.orig.pc ? null : pc; await keyChanged(); });
-    const hasMarks = Object.values(song.ann || {}).some(a => (a.strokes && a.strokes.length) || (a.texts && a.texts.length));
+    const hasMarks = Object.values(song.ann || {}).some(a => (a.strokes && a.strokes.length) || (a.texts && a.texts.length) || (a.beats && a.beats.length)) || bannerBeats().length;
     body.replaceChildren(
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Song is in'), origSel),
       h('p', { class: 'hint' }, k.set ? 'You set this key.' : 'Guessed from the chords. Change it if it’s wrong.'),
       song.chordpro ? h('p', { class: 'hint' }, 'Standard sheet: a key change writes the new chords into the sheet itself.') : '',
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Play in'), toSel),
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
-      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
+      songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings, text boxes and beats stay as you made them. Check they still line up.') : '');
   }
   async function keyChanged() {
     // Pasted songs: draw the sheet again in the new key (chords rewritten, nothing painted over).
@@ -378,6 +387,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     fitPageZ = Math.min(1, sPage / s);
     Object.assign(wrap.style, { width: disp.w + 'px', height: (disp.h + bandPx) + 'px' });
     Object.assign(area.style, { top: bandPx + 'px', height: disp.h + 'px', clipPath: bandPx < 0 ? `inset(${-bandPx}px -100vw -100vh)` : '' });
+    Object.assign(beatLayer.style, { top: bandPx + 'px', height: disp.h + 'px' });
     bannerCanvas.style.height = coverPx + 'px';
     bannerCanvas.hidden = !coverPx;
     if (keep && oldW) {
@@ -419,9 +429,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (coverPx) {
       bannerCanvas.width = Math.round(disp.w * res);
       bannerCanvas.height = Math.round(coverPx * res);
-      const ctx = bannerCanvas.getContext('2d');
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, bannerCanvas.width, bannerCanvas.height);
-      drawBanner(ctx, song, bannerCanvas.width);
+      paintBanner();
     }
     const my = ++renderToken;
     renderPage(song, pi, disp.w * res, { annotations: false }).then(c => {
@@ -429,6 +437,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       pdfCanvas.width = c.width; pdfCanvas.height = c.height;
       pdfCanvas.getContext('2d').drawImage(c, 0, 0);
     }).catch(e => console.error(e));
+  }
+  function paintBanner() {
+    const ctx = bannerCanvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, bannerCanvas.width, bannerCanvas.height);
+    if (hasBanner(song, pi)) drawBanner(ctx, song, bannerCanvas.width);
   }
   function redrawAnn() {
     const ctx = annCanvas.getContext('2d');
@@ -454,8 +467,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
-    if (e.target.closest('.tbox .del, .pick-del')) return;
-    const tbEl = e.target.closest('.tbox');
+    if (e.target.closest('.tbox .del, .pick-del, .beat .del')) return;
+    const tbEl = e.target.closest('.tbox, .beat');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it
     if (panel && panel !== 'key' && panel !== 'banner' && !tbEl) closePanel();
     const pen = e.pointerType === 'pen' || e.pointerType === 'mouse';
@@ -473,7 +486,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (touches.size > 1) return;
     const p = pagePt(e);
     const sp = stagePt(e);
-    const tb = tbEl && pageAnn(song, pi).texts.find(t => t.id === tbEl.dataset.id);
+    const tb = tbEl && (pageAnn(song, pi).texts.find(t => t.id === tbEl.dataset.id) || beatById(tbEl.dataset.id));
+    if (tb && e.target.closest('.beat .size')) { snapshot(); g = { type: 'sizebeat', id: e.pointerId, tb, s0: tb.s, moved: false }; return; }
     const draws = pen || prefs.fingerDraw;
     // the selected drawing, or an end of the selected arrow. With Pen chosen, whatever draws keeps drawing.
     const grab = draws && prefs.drawTool === 'pen' ? null : grabPicked(p);
@@ -486,6 +500,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       if (prefs.mode === 'erase') { g = { type: 'erase', id: e.pointerId, hit: false }; eraseAt(p.x, p.y); }
       else if (prefs.drawTool === 'arrow') g = { type: 'newarrow', id: e.pointerId, from: p, st: { id: uid(), arrow: true, c: prefs.ink, w: INK_WIDTHS[prefs.width], p: [p.x, p.y, p.x, p.y].map(n => +n.toFixed(5)) } };
       else g = { type: 'stroke', id: e.pointerId, st: { c: prefs.ink, w: INK_WIDTHS[prefs.width], p: [+p.x.toFixed(5), +p.y.toFixed(5)] } };
+      if (tb && tb.bars) g.beat = tb;
       return;
     }
     g = { type: 'tap', id: e.pointerId, s: sp, p, tb, v0: { ...view }, t: performance.now(), moved: false, pen };
@@ -535,15 +550,17 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       }
       return;
     }
+    if (g.type === 'sizebeat') { resizeBeat(g, e); return; }
     if (g.type === 'tap' || g.type === 'pan' || g.type === 'movebox') {
       const sp = stagePt(e);
       const dx = sp.x - g.s.x, dy = sp.y - g.s.y;
       if (g.type === 'tap' && Math.hypot(dx, dy) > 8) {
-        if (g.tb && selected === g.tb.id) { snapshot(); g.type = 'movebox'; wrap.classList.add('moving'); g.ox = g.tb.x; g.oy = g.tb.y; }
+        if (g.tb && selected === g.tb.id) { snapshot(); g.type = 'movebox'; if (g.tb.bars) liftBeat(g.tb); wrap.classList.add(g.tb.bars ? 'moving-beat' : 'moving'); g.ox = g.tb.x; g.oy = g.tb.y; }
         else g.type = 'pan';
       }
       if (g.type === 'pan') { view.x = g.v0.x + dx; view.y = g.v0.y + dy; clampView(); applyView(); }
-      if (g.type === 'movebox') {
+      if (g.type === 'movebox' && g.tb.bars) moveBeat(g, dx, dy);
+      else if (g.type === 'movebox') {
         g.tb.x = Math.min(0.98, Math.max(0, g.ox + dx / (disp.w * view.z)));
         g.tb.y = Math.min(0.98, Math.max(0, g.oy + dy / (disp.h * view.z)));
         const el = textLayer.querySelector(`[data-id="${g.tb.id}"]`);
@@ -560,8 +577,10 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (g.type === 'pinch') { if (touches.size < 2) { g = null; clearTimeout(hiT); hiT = setTimeout(hiRes, 150); } return; }
     if (e.pointerId !== g.id) return;
     const cur = g; g = null;
-    wrap.classList.remove('moving');
-    if (cur.type === 'stroke') { if (e.type !== 'pointercancel') pageAnn(song, pi).strokes.push(cur.st); else undo.pop(); redrawAnn(); save(); refreshRail(); }
+    wrap.classList.remove('moving', 'moving-beat', 'over-banner');
+    // a tap, not a line, on a beat chooses it, whatever the tool
+    if (cur.beat && e.type !== 'pointercancel' && (cur.st ? (cur.st.arrow ? !arrowLong(cur.st) : cur.st.p.length === 2) : !cur.hit)) { undo.pop(); redrawAnn(); tapAt({ tb: cur.beat }); refreshRail(); }
+    else if (cur.type === 'stroke') { if (e.type !== 'pointercancel') pageAnn(song, pi).strokes.push(cur.st); else undo.pop(); redrawAnn(); save(); refreshRail(); }
     else if (cur.type === 'newarrow') {
       const ok = e.type !== 'pointercancel', drawn = ok && arrowLong(cur.st);
       if (drawn) { pageAnn(song, pi).strokes.push(cur.st); pick(cur.st); save(); } else undo.pop();
@@ -574,7 +593,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       else pick(drawingAt(cur.p) || cur.st);      // a tap inside the box on another drawing chooses that one
     }
     else if (cur.type === 'erase') { if (!cur.hit) undo.pop(); else save(); refreshRail(); }
-    else if (cur.type === 'movebox') { save(); }
+    else if (cur.type === 'movebox') { if (cur.tb.bars) dropBeat(cur.tb); else save(); }
+    else if (cur.type === 'sizebeat') { if (cur.moved) { fit(true); save(); } else undo.pop(); refreshRail(); }
     else if (cur.type === 'tap' && e.type !== 'pointercancel') tapAt(cur);
   };
   let hiT = null;
@@ -589,7 +609,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   function tapAt(t) {
     if (t.tb) {                                      // tap on a text box: select, then tap again to type
-      if (selected === t.tb.id) startEdit(t.tb.id); else select(t.tb.id);
+      if (selected !== t.tb.id) select(t.tb.id); else if (t.tb.bars) editBeat(t.tb); else startEdit(t.tb.id);
       return;
     }
     if (editing || selected) { endEdit(); select(null); return; }
@@ -601,6 +621,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (g && g.type === 'newarrow') { undo.pop(); g = null; redrawAnn(); refreshRail(); }
     if (g && g.type === 'move') { const cur = g; g = null; putBack(cur); }
     if (g && (g.type === 'stroke' || g.type === 'erase')) { if (g.type === 'stroke' || !g.hit) undo.pop(); g = null; redrawAnn(); refreshRail(); }
+    if (g && (g.type === 'sizebeat' || (g.type === 'movebox' && g.tb.bars))) { g = null; wrap.classList.remove('moving-beat', 'over-banner'); restore(undo.pop()); return; }
     if (g && g.type === 'movebox') { g = null; wrap.classList.remove('moving'); renderTexts(); }
   }
 
@@ -703,6 +724,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const selTb = () => selected && pageAnn(song, pi).texts.find(t => t.id === selected);
 
   function renderTexts() {
+    renderBeats();
     const texts = pageAnn(song, pi).texts;
     // The box being typed in stays on the page and is only restyled: taking it out, even for a moment, drops the
     // cursor. This runs whenever the space for the page changes, such as when a keyboard connects (v1.80.4).
@@ -734,7 +756,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const prev = selected;
     selected = id;
     if (prev) { const old = pageAnn(song, pi).texts.find(t => t.id === prev); if (old && !old.t.trim()) { removeText(prev, true); return; } }
-    textLayer.querySelectorAll('.tbox').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
+    wrap.querySelectorAll('.tbox, .beat').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
     if (prefs.mode === 'text' || panel === 'text') refreshOpts();
   }
   let editBefore = null;
@@ -743,7 +765,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     endEdit();
     select(id);
     editing = id;
-    editBefore = JSON.stringify(pageAnn(song, pi));
+    editBefore = now();
     const el = textLayer.querySelector(`[data-id="${id}"]`);
     if (!el) return;
     el.classList.add('editing');
@@ -760,7 +782,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const el = textLayer.querySelector(`[data-id="${id}"]`);
     if (el) { el.classList.remove('editing'); const tx = el.querySelector('.tx'); tx.contentEditable = 'false'; if (document.activeElement === tx) tx.blur(); }
     const tb = pageAnn(song, pi).texts.find(t => t.id === id);
-    if (editBefore && editBefore !== JSON.stringify(pageAnn(song, pi))) { undo.push({ pi, a: editBefore }); refreshRail(); }
+    if (editBefore && editBefore.a !== JSON.stringify(pageAnn(song, pi))) { undo.push(editBefore); refreshRail(); }
     editBefore = null;
     if (tb && !tb.t.trim()) removeText(id, true);
     save();
@@ -788,6 +810,140 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (prefs.mode === 'text' || panel === 'text') refreshOpts();
   }
 
+  // ---------- beats (v1.81.0) ----------
+  const pageBeats = () => pageAnn(song, pi).beats || [];
+  const beatById = id => pageBeats().find(b => b.id === id) || (hasBanner(song, pi) && bannerBeats().find(b => b.id === id)) || null;
+  const onBanner = b => bannerBeats().includes(b);
+  // The lists are only kept while they hold something, so opening a song never counts as a change
+  function setPageBeats(list) { const a = pageAnn(song, pi); if (list.length) a.beats = list; else delete a.beats; }
+  function setBannerBeats(list) { if (list.length) song.banner.beats = list; else if (song.banner) delete song.banner.beats; }
+  function dropFrom(b) { if (onBanner(b)) setBannerBeats(bannerBeats().filter(q => q !== b)); else setPageBeats(pageBeats().filter(q => q !== b)); }
+
+  function renderBeats() {
+    if (!disp.w) return;
+    const held = hasBanner(song, pi) ? screenLayout(song, disp.w).beats : [];
+    beatLayer.replaceChildren(...pageBeats().map(b => beatEl(b)), ...held.map(q => beatEl(q.beat, q)));
+  }
+  // held: where it is on the banner, which draws it itself
+  function beatEl(b, held) {
+    const el = h('div', { class: 'beat' + (b.id === selected ? ' sel' : ''), 'data-id': b.id, role: 'img', 'aria-label': 'Beat' }, held ? null : beatSvg(b),
+      h('button', { class: 'del', 'aria-label': 'Delete beat', onclick: e => { e.stopPropagation(); removeBeat(b); } }, svg('trash')), h('i', { class: 'size' }));
+    placeBeat(el, b, held);
+    return el;
+  }
+  function placeBeat(el, b, held) {
+    const { w, h: tall } = held || beatSize(b, disp.w);
+    el.classList.toggle('held', !!held);
+    el.classList.toggle('at-top', (held ? held.y : b.y * disp.h + bandPx) < 44);      // no room for the bin above it
+    Object.assign(el.style, { left: (held ? held.x : b.x * disp.w) + 'px', top: (held ? held.y - bandPx : b.y * disp.h) + 'px', width: w + 'px', height: tall + 'px' });
+  }
+  // Its size and place, kept on the page
+  function keepIn(b, top = 0) {
+    const f = beatSize(b, disp.w);
+    b.x = Math.max(0, Math.min(1 - f.w / disp.w, b.x));
+    b.y = Math.max(top, Math.min(1 - f.h / disp.h, b.y));
+  }
+  function liftBeat(b) {      // off the banner and into the hand
+    if (!onBanner(b)) return;
+    const q = screenLayout(song, disp.w).beats.find(p => p.beat === b);
+    dropFrom(b);
+    b.x = q.x / disp.w; b.y = (q.y - bandPx) / disp.h;
+    setPageBeats([...pageBeats(), b]);
+    paintBanner(); renderBeats();
+  }
+  const overBanner = b => coverPx > 0 && b.y * disp.h + bandPx + beatSize(b, disp.w).h / 2 < coverPx;
+  function moveBeat(m, dx, dy) {
+    m.tb.x = m.ox + dx / (disp.w * view.z); m.tb.y = m.oy + dy / (disp.h * view.z);
+    keepIn(m.tb, coverPx ? -bandPx / disp.h : 0);
+    wrap.classList.toggle('over-banner', overBanner(m.tb));
+    const el = beatLayer.querySelector(`[data-id="${m.tb.id}"]`);
+    if (el) placeBeat(el, m.tb);
+  }
+  function dropBeat(b) {
+    if (overBanner(b)) { dropFrom(b); b.y = 0; setBannerBeats([...bannerBeats(), b]); } else keepIn(b);
+    fit(true); save(); refreshRail();
+  }
+  function resizeBeat(m, e) {      // the corner follows the finger, and the shape stays the same
+    const el = beatLayer.querySelector(`[data-id="${m.tb.id}"]`), r = el.getBoundingClientRect();
+    if (!m.box) Object.assign(m, { box: { x: r.left, y: r.top, w: r.width, h: r.height }, from: { x: e.clientX, y: e.clientY } });
+    const { box, from } = m, dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if (!m.moved && Math.hypot(dx, dy) < 4) return;
+    m.moved = true;
+    const k = 1 + (dx * box.w + dy * box.h) / (box.w ** 2 + box.h ** 2), b = m.tb, held = onBanner(b);
+    b.s = m.s0;
+    const widest = held ? MAX_SIZE : b.s * (1 - b.x) / (beatSize(b, disp.w).w / disp.w);
+    b.s = +Math.max(MIN_SIZE, Math.min(MAX_SIZE, widest, m.s0 * k)).toFixed(6);
+    if (held) { paintBanner(); placeBeat(el, b, screenLayout(song, disp.w).beats.find(q => q.beat === b)); } else placeBeat(el, b);
+  }
+  function removeBeat(b) {
+    snapshot();
+    dropFrom(b);
+    if (selected === b.id) selected = null;
+    fit(true); save(); refreshRail();
+  }
+  // A strip of the sheet, or the banner, as wide as the page is in Play, with the beat on it
+  function beatPreview(b, held, middle) {
+    const { w: pw, h: ph } = pageSize(song, pi), W = Math.round(Math.min(innerWidth, innerHeight * pw / ph)), H = W * ph / pw, dpr = Math.min(2, devicePixelRatio || 1);
+    const c = h('canvas'), box = h('div', { class: 'bt-slice', style: { width: W + 'px' } }, c), size = beatSize(b, W);
+    c.width = W * dpr;
+    const ctx = c.getContext('2d');
+    if (held) {
+      const s = { banner: { ...song.banner, beats: bannerBeats().map(q => (q.id === b.id ? b : q)) } }, L = screenLayout(s, W);
+      c.height = Math.ceil((L.h + L.y * 2) * dpr);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      drawBanner(ctx, s, c.width);
+    } else {
+      const tall = Math.max(70, size.h + 44), top = Math.max(0, Math.min(H - tall, b.y * H - (tall - size.h) / 2)), k = pdfCanvas.width / W;
+      c.height = Math.ceil(tall * dpr);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      if (pdfCanvas.width && pdfCanvas.height) ctx.drawImage(pdfCanvas, 0, top * k, pdfCanvas.width, tall * k, 0, 0, c.width, c.height);
+      if (isEmpty(b)) { c.style.width = W + 'px'; c.style.height = c.height / dpr + 'px'; return box; }
+      const el = beatSvg(b), x = middle == null ? b.x * W : middle * W - size.w / 2;
+      Object.assign(el.style, { position: 'absolute', left: Math.max(0, Math.min(W - size.w, x)) + 'px', top: (b.y * H - top) + 'px', width: size.w + 'px', height: size.h + 'px' });
+      box.append(el);
+    }
+    c.style.width = W + 'px'; c.style.height = c.height / dpr + 'px';
+    return box;
+  }
+  let beatEd = null;
+  function openBeat(b, isNew, held, onDone, middle) {
+    endEdit(); closePanel();
+    if (beatEd) return;
+    stage.inert = rail.inert = true;
+    beatEd = openBeatEditor(root, b, { isNew, preview: q => beatPreview(q, held, middle), onDone,
+      onClose: () => { beatEd = null; stage.inert = rail.inert = false; if (root.isConnected) listen(); } });
+  }
+  function newBeat() {
+    select(null); pick(null);
+    const r = stage.getBoundingClientRect(), at = (px, off, size) => Math.min(1, Math.max(0, (px - off) / (size * view.z)));
+    const b = { id: uid(), x: 0, y: at(r.height / 2, view.y + bandPx * view.z, disp.h), s: BEAT_SIZES.m, c: '#111111', box: false, sig: true, ts: [4, 4], grp: null, ...(prefs.beat || {}), bars: [] };
+    const middle = at(r.width / 2, view.x, disp.w);
+    openBeat(b, true, false, out => {
+      const w = beatSize(out, disp.w).w / disp.w;
+      if (w > 0.96) out.s *= 0.96 / w;       // a long one is made to fit the page
+      out.x = middle - beatSize(out, disp.w).w / disp.w / 2;
+      keepIn(out, Math.max(0, coverPx - bandPx) / disp.h);
+      snapshot();
+      setPageBeats([...pageBeats(), out]);
+      selected = out.id;
+      prefs.beat = { c: out.c, box: out.box, sig: out.sig, ts: out.ts, grp: out.grp }; savePrefs();
+      renderBeats(); save(); refreshRail();
+      toast('Drag it to where you want it. Drag the corner to change its size.');
+    }, middle);
+  }
+  function editBeat(b) {
+    const held = onBanner(b);
+    openBeat(b, false, held, out => {
+      if (isEmpty(out)) { removeBeat(b); return; }
+      snapshot();
+      Object.assign(b, out);
+      const f = beatSize(b, disp.w).w / disp.w;
+      if (!held) { if (f > 1) b.s /= f; keepIn(b); }
+      selected = b.id;
+      fit(true); save(); refreshRail();
+    });
+  }
+
   function eraseAt(x, y) {
     const a = pageAnn(song, pi);
     const before = a.strokes.length;
@@ -805,9 +961,14 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     endEdit();
     const u = undo.pop();
     if (!u) return;
+    restore(u);
+  }
+  function restore(u) {
+    const banner = u.b !== JSON.stringify(bannerBeats());
     song.ann[u.pi] = JSON.parse(u.a);
+    setBannerBeats(JSON.parse(u.b));
     selected = null; pick(null);
-    if (u.pi !== pi) { pi = u.pi; fit(false); } else { redrawAnn(); renderTexts(); }
+    if (u.pi !== pi) { pi = u.pi; fit(false); } else { redrawAnn(); renderTexts(); if (banner) fit(true); }
     save(); refreshRail();
   }
 
@@ -826,6 +987,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     save(); refreshRail(); refreshOpts();
   }
 
+  function listen() { setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)), { arrowsType: true }); }
   function go(n) {
     if (n < 0 || n >= song.pageCount || n === pi) return;
     endEdit(); select(null); pick(null);
@@ -856,7 +1018,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     }, 120);
   });
   ro.observe(stage);
-  setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)), { arrowsType: true });
+  listen();
   refreshRail();
   refreshOpts();
   refreshSec('banner'); refreshSec('key');
@@ -878,5 +1040,5 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     ro.disconnect(); setPedalHandler(null); hint.hide();
     for (const c of [pdfCanvas, annCanvas, bannerCanvas]) { c.width = 0; c.height = 0; } // free iPad canvas memory
   }
-  return { cleanup: () => { endEdit(); flush(); cleanup(); } };
+  return { cleanup: () => { if (beatEd) beatEd.close(); endEdit(); flush(); cleanup(); } };
 }

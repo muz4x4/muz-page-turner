@@ -1,12 +1,15 @@
 // Stage-notes layer: banner, drawings and text boxes.
 // All positions are stored relative to the page (0..1) so they line up at any size.
 //
-// song.banner = { text, color, size: 's'|'m'|'l', allPages: bool }
+// song.banner = { text, color, size: 's'|'m'|'l', allPages: bool, beats: [beat] }
 // song.ann = { [pageIndex]: { strokes: [{ c, w, p: [x0,y0,x1,y1,...] }],
-//                             texts:   [{ id, x, y, t, c, s, halo }] } }
+//                             texts:   [{ id, x, y, t, c, s, halo }],
+//                             beats:   [beat] } }          // v1.81.0, see beat.js. Missing when there are none.
 //   stroke w and text s are fractions of the page width.
 //   An arrow (v1.79.0) is a stroke with { id, arrow: true, p: [tail x, tail y, head x, head y] }.
 //   App versions before that show it as a plain line.
+
+import { beatSize, drawBeat } from './beat.js';
 
 export const BANNER_COLORS = ['#f5a623', '#4cc38a', '#6cb4ff', '#f06a6a', '#ffffff'];
 export const INK_COLORS = ['#e03a3a', '#1f4fd8', '#16a34a', '#111111', '#f5a623'];
@@ -22,12 +25,12 @@ export function pageAnn(song, i) {
 
 export function hasBanner(song, i) {
   const b = song.banner;
-  return !!(b && b.text && b.text.trim() && (b.allPages || i === 0));
+  return !!(b && ((b.text && b.text.trim()) || (b.beats && b.beats.length)) && (b.allPages || i === 0));
 }
 
-// True if anything of Muz's own is on the sheet: a banner, a drawing or a text box.
+// True if anything of Muz's own is on the sheet: a banner, a drawing, a text box or a beat.
 export function hasNotes(song) {
-  return hasBanner(song, 0) || Object.values(song.ann || {}).some(a => a && ((a.strokes || []).length || (a.texts || []).length));
+  return hasBanner(song, 0) || Object.values(song.ann || {}).some(a => a && ((a.strokes || []).length || (a.texts || []).length || (a.beats || []).length));
 }
 
 // Shared by the screen renderer and the PDF exporter so they match.
@@ -41,7 +44,8 @@ export function bannerLayout(song, W, measure) {
   const padY = font * 0.38;
   const maxTextW = W - marginX * 2 - padX * 2;
   const lines = [];
-  for (const para of b.text.trim().split(/\n/)) {
+  const text = (b.text || '').trim();
+  for (const para of text ? text.split(/\n/) : []) {
     const words = para.split(/\s+/).filter(Boolean);
     let line = '';
     for (const w of words) {
@@ -52,8 +56,26 @@ export function bannerLayout(song, W, measure) {
     lines.push(line);
   }
   const lineH = font * 1.2;
-  const h = lines.length * lineH + padY * 2;
-  return { x: marginX, y: top, w: W - marginX * 2, h, font, lineH, padX, padY, lines, color: b.color || BANNER_COLORS[0] };
+  // Beats put on the banner (v1.81.0): beside the words where they fit, else on a row of their own. The banner grows to hold them.
+  const left = marginX + padX, gap = font * 0.5, rows = [];
+  if (lines.length) rows.push({ h: lines.length * lineH, used: [[left, left + Math.max(...lines.map(l => measure(l, font)))]], beats: [] });
+  for (const beat of [...(b.beats || [])].sort((p, q) => p.x - q.x)) {
+    const size = beatSize(beat, W), k = Math.min(1, maxTextW / size.w), w = size.w * k, bh = size.h * k;
+    const x = Math.max(left, Math.min(left + maxTextW - w, beat.x * W));
+    let row = rows.find(r => r.used.every(([from, to]) => x >= to + gap || x + w + gap <= from));
+    if (!row) rows.push(row = { h: 0, used: [], beats: [] });
+    row.h = Math.max(row.h, bh); row.used.push([x, x + w]); row.beats.push({ beat, x, w, h: bh, sp: beat.s * W * k });
+  }
+  let y = top + padY;
+  const beats = [];
+  rows.forEach((r, k) => {
+    if (k) y += font * 0.3;
+    r.y = y;
+    for (const q of r.beats) beats.push({ ...q, y: y + (r.h - q.h) / 2 });
+    y += r.h;
+  });
+  const textY = lines.length ? rows[0].y + (rows[0].h - lines.length * lineH) / 2 : top + padY;
+  return { x: marginX, y: top, w: W - marginX * 2, h: y + padY - top, font, lineH, padX, padY, textY, lines, beats, color: b.color || BANNER_COLORS[0] };
 }
 
 export function inkOn(color) {
@@ -126,8 +148,9 @@ export function drawBanner(ctx, song, W) {
   ctx.font = `700 ${L.font}px ${FONT_STACK}`;
   ctx.textBaseline = 'alphabetic';
   L.lines.forEach((line, k) => {
-    ctx.fillText(line, L.x + L.padX, L.y + L.padY + L.lineH * k + L.font * 0.95);
+    ctx.fillText(line, L.x + L.padX, L.textY + L.lineH * k + L.font * 0.95);
   });
+  for (const q of L.beats) drawBeat(ctx, q.beat, q.x, q.y, q.sp, inkOn(L.color));
 }
 
 export function drawText(ctx, tb, W, H) {
@@ -150,7 +173,7 @@ export function drawText(ctx, tb, W, H) {
 }
 
 let measureCtx = null;
-function screenLayout(song, W) {
+export function screenLayout(song, W) {
   measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
   return bannerLayout(song, W, (t, f) => { measureCtx.font = `700 ${f}px ${FONT_STACK}`; return measureCtx.measureText(t).width; });
 }
@@ -174,6 +197,7 @@ export function freeTop(song, i, W, H, blank) {
       if (st.arrow) { const s = arrowShape(st, W, H); top = Math.min(top, s.left[1], s.right[1]); }
     }
     for (const tb of a.texts || []) if (String(tb.t || '').trim()) top = Math.min(top, tb.y * H - (tb.s || TEXT_SIZES.m) * W * 0.11);   // the white outline
+    for (const b of a.beats || []) top = Math.min(top, b.y * H);
   }
   return Math.max(0, top);
 }
@@ -218,7 +242,7 @@ function drawUnder(ctx, strokes, W, H, offsetY) {
 
 // Draw everything for one page. W,H = the PDF page area; opts.offsetY = where the page starts
 // (under the banner; can be above the canvas, see bandFor). opts.layer = the editor's own see-through
-// drawing layer: strokes only, as its text boxes are live.
+// drawing layer: strokes only, as its text boxes and beats are live.
 export function drawAnnotations(ctx, song, i, W, H, opts = {}) {
   ctx.save();
   if (opts.banner !== false && hasBanner(song, i)) drawBanner(ctx, song, W);
@@ -227,16 +251,20 @@ export function drawAnnotations(ctx, song, i, W, H, opts = {}) {
   if (a) {
     if (opts.layer) for (const st of a.strokes || []) drawStroke(ctx, st, W, H);
     else drawUnder(ctx, a.strokes || [], W, H, opts.offsetY || 0);
-    if (!opts.layer) for (const tb of a.texts || []) drawText(ctx, tb, W, H);
+    if (!opts.layer) {
+      for (const tb of a.texts || []) drawText(ctx, tb, W, H);
+      for (const b of a.beats || []) drawBeat(ctx, b, b.x * W, b.y * H, b.s * W);
+    }
   }
   ctx.restore();
 }
 
 export function annCount(song) {
-  let strokes = 0, texts = 0;
+  let strokes = 0, texts = 0, beats = ((song.banner && song.banner.beats) || []).length;
   for (const k in song.ann || {}) {
     strokes += (song.ann[k].strokes || []).length;
     texts += (song.ann[k].texts || []).length;
+    beats += (song.ann[k].beats || []).length;
   }
-  return { strokes, texts };
+  return { strokes, texts, beats };
 }
