@@ -663,3 +663,60 @@ test('held near the edge of the music window, the sheet moves along; a second fi
   expect(c.page.w / b.page.w).toBeCloseTo(2, 1);
   expect((c.beat.x - c.page.x) / c.page.w, 'the beat is where it was').toBeCloseTo((b.beat.x - b.page.x) / b.page.w, 2);
 });
+
+// ---------- v1.86.0 (Muz): the first bar may have only some of its beats ----------
+const picks = async (page, id) => (await saved(page, id)).page.map(b => [b.pick, b.bars.map(x => x.map(n => n.d).join(' '))]);
+
+test('a pickup: two beats of 4/4, then full bars counted from the one after it', async ({ page }) => {
+  const id = await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, 'Crotchet'); await tap(page, 'Crotchet');
+  expect(await says(page)).toEqual(['Bar 1: 2 beats left']);
+  await tap(page, 'Pickup');
+  expect(await says(page)).toEqual(['✓ Pickup']);
+  for (const n of ['Minim', 'Minim', 'Crotchet']) await tap(page, n);
+  expect(await says(page)).toEqual(['✓ Pickup', '✓ Bar 1', 'Bar 2: 3 beats left']);
+  await tap(page, 'Repeat');                                     // from bar 1, not from the pickup
+  await expect(bt(page).locator('.bt-pick', { hasText: 'From bar' }).locator('b')).toHaveText('1');
+  await tap(page, 'From bar down');
+  await expect(bt(page).locator('.bt-pick', { hasText: 'From bar' }).locator('b')).toHaveText('Pickup');
+  await tap(page, 'No repeat');
+  await tap(page, 'Put on sheet');
+  await expect.poll(() => picks(page, id)).toEqual([[2, ['q q', 'h h', 'q']]]);
+  await page.mouse.click(...await centre(onSheet(page)));
+  await tap(page, 'Pickup'); await tap(page, 'Longer pickup');
+  expect((await says(page))[0]).toBe('Pickup: ½ beat left');
+  await tap(page, 'Undo'); expect((await says(page))[0]).toBe('✓ Pickup');
+  await tap(page, 'No pickup');
+  expect((await says(page)).slice(0, 2)).toEqual(['Bar 1: 2 beats left', '✓ Bar 2']);
+  await tap(page, 'Save');
+  await expect.poll(async () => 'pick' in (await saved(page, id)).page[0]).toBe(false);
+});
+
+test('a pickup goes in front of a first bar that is already full, and an empty one is not kept', async ({ page }) => {
+  const id = await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, 'Semibreve'); await tap(page, 'Pickup');
+  expect(await says(page)).toEqual(['Pickup: 1 beat left', '✓ Bar 1']);
+  await tap(page, 'No pickup');
+  expect(await says(page)).toEqual(['✓ Bar 1']);
+  await tap(page, 'Pickup'); await tap(page, 'Quaver'); await tap(page, 'Quaver');
+  expect(await says(page)).toEqual(['✓ Pickup', '✓ Bar 1']);
+  await tap(page, 'Put on sheet');
+  await expect.poll(() => picks(page, id)).toEqual([[1, ['e e', 'w']]]);
+});
+
+test('a pickup is joined like the end of a bar, follows time changes, and comes back from a backup', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.86.json'));
+  const beats = d => { const s = d.songs.find(x => x.id === 'song1'); return [s.ann[0].beats, s.banner.beats]; };
+  expect(beats(await makeBackup(page))).toEqual(beats(JSON.parse(fixture('backup-v1.86.json'))));
+  expect(await page.evaluate(async () => {
+    const { beatLayout, leftIn, removeBar, tidyTimes } = await import('/js/beat.js'), e = () => ({ d: 'e' });
+    const beat = pick => ({ ts: [4, 4], grp: null, sig: false, bars: [[e(), e(), e()], [{ d: 'w' }]], ...(pick ? { pick } : {}) });
+    // the three quavers of a pickup: one on its own, then two joined. In a whole bar the first two are.
+    const gaps = b => { const n = beatLayout(b).notes; return [n[1].x - n[0].x, n[2].x - n[1].x].map(v => v > 3); };
+    const a = beat(1.5), c = beat(1.5), d = beat(3); removeBar(a, 0); c.ts = [1, 4]; tidyTimes(c); d.ts = [3, 4]; tidyTimes(d);
+    return [gaps(beat(1.5)), gaps(beat()), leftIn(beat(1.5), 0), leftIn(beat(), 0), leftIn(beat(1.5), 1), 'pick' in a, 'pick' in c, 'pick' in d];
+  })).toEqual([[true, false], [false, false], 0, 2.5, 0, false, false, false]);
+});

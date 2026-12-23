@@ -9,6 +9,7 @@
 //   tie: held into the next note. tr (v1.82.0): in a triplet. Notes side by side with the same number are one triplet, three in the time of two.
 // reps (v1.82.0, left out when there are none): [{ a, z, n }], bars a to z (from 0) are played n times. n 1 (v1.82.1): the signs with no number. They never overlap.
 // tms (v1.85.0, left out when there are none): [{ k, ts, grp }], the time signature changes at bar k (from 0) and stays until the next change. In order of k.
+// pick (v1.86.0, left out when there is none): the first bar is a pickup, this long in crotchets. Bars are counted from the one after it.
 // Kept in song.ann[page].beats, or in song.banner.beats once it is put on the banner. Older app versions ignore both.
 import { GLYPHS } from '../vendor/bravura/glyphs.js';
 
@@ -80,6 +81,12 @@ export function fitTriplet(bar, i, note) {
 
 // ---------- time signature changes: they follow their bars too ----------
 export const timeAt = (b, k) => { let t = b; for (const q of b.tms || []) if (q.k <= k) t = q; return t; };      // the time bar k is in: { ts, grp }
+export const barName = (b, k) => (b.pick ? (k ? 'Bar ' + k : 'Pickup') : 'Bar ' + (k + 1));
+// Like barLeft, for bar k of a beat: a pickup is full when it has its own few beats
+export function leftIn(b, k) {
+  const bar = b.bars[k], t = timeAt(b, k), short = !k && b.pick && !bar.some(n => n.d === 'b') ? barLong(t) - b.pick : 0, d = barLeft(bar, t) - short;
+  return Math.abs(d) < EPS ? 0 : d;
+}
 export const changeAt = (b, k) => (b.tms || []).find(q => q.k === k) || null;
 // Leaves out changes to the time it is in already. One just after the last bar waits for the next bar, until done.
 export function tidyTimes(b, done) {
@@ -91,6 +98,7 @@ export function tidyTimes(b, done) {
     keep.push(q); now = q.ts;
   }
   if (keep.length) b.tms = keep; else delete b.tms;
+  if (b.pick && b.pick > barLong(b) - EPS) delete b.pick;            // the new time is as short as that: a whole bar
 }
 // ts null: no change at bar k. only: back to the time before it straight after this bar.
 export function changeTime(b, k, ts, only) {
@@ -112,6 +120,7 @@ export function insertBar(b, k, bar = []) {
 }
 export function removeBar(b, k) {
   b.bars.splice(k, 1);
+  if (!k) delete b.pick;
   if (b.tms) {                                                     // the change at this bar goes to the next one, unless that has its own
     b.tms = b.tms.filter(q => q.k !== k || !changeAt(b, k + 1));
     for (const q of b.tms) if (q.k > k) q.k--;
@@ -186,7 +195,7 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
     }
     const from = x - 0.3;
     x += 0.5;
-    let at = 0;
+    let at = !bi && b.pick ? Math.max(0, barLong(time) - b.pick) : 0;      // a pickup is the end of a bar, and its notes are joined that way
     for (const n of bar) { const e = ends.findIndex(v => at < v - EPS); row.push({ n, at, g: n.tr ? 't' + n.tr : e < 0 ? ends.length : e }); at += noteLong(n, time); }
     const flag = r => r && !r.n.r && (r.n.d === 'e' || r.n.d === 's'), joined = (p, q) => flag(p) && flag(q) && p.g === q.g;
     row.forEach((r, i) => {
@@ -237,7 +246,7 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
       if (!beam) d += rect(l, y - .07, m - .75 - l, .14) + rect(l, y, .14, .5) + rect(m + .75, y - .07, z - m - .75, .14) + rect(z - .14, y, .14, .5);
       i = to - 1;
     }
-    const left = barLeft(bar, time), gap = edit && left > 0 ? Math.max(1.6, Math.min(12, left * 3)) : 0;
+    const left = leftIn(b, bi), gap = edit && left > 0 ? Math.max(1.6, Math.min(12, left * 3)) : 0;
     bars.push({ x: from, end: x, gap, left });
     x += gap ? gap + .3 : 0;
     const last = bi === b.bars.length - 1;
@@ -311,6 +320,7 @@ export function signSvg(kind) {
   else if (kind === 'tr') { d = [0, 2, 4].map(x => glyph('black', x, 0) + stem(x, -2.9)).join('') + rect(1.06, -2.9, 4.13, .5) + glyph('3', 2.7, -3.9, .62); box = [-.3, -4.7, 5.9, 5.4]; }
   else if (kind === 'rep') { d = rect(0, -2, .5, 4) + rect(.84, -2, .16, 4) + rect(4.6, -2, .16, 4) + rect(5.1, -2, .5, 4) + [1.4, 3.75].map(x => glyph('dot', x, -.5, 1.2) + glyph('dot', x, .5, 1.2)).join(''); box = [-.2, -2.6, 6, 5.2]; }
   else if (kind === 'time') { d = digits(3, 0, -1.1) + digits(4, 0, 1.1); box = [-.6, -2.4, 3, 4.8]; }
+  else if (kind === 'pick') { d = glyph('black', 0, 0) + stem(0) + rect(2.7, -3.5, .2, 4.1) + glyph('black', 4.2, 0) + stem(4.2); box = [-.3, -3.8, 6.2, 4.6]; }
   else if (kind === 'dot') d = glyph('black', 0, 0) + stem(0) + glyph('dot', 1.6, -.3, 1.5);
   else if (kind === 'acc') { d = glyph('black', 0, 0) + stem(0, -2.8) + glyph('accent', -.05, -3.3); box = [-.8, -4.7, 3.2, 5.4]; }
   else if (kind[0] === 'r') { const r = kind[1]; d = glyph(REST[r], 0, -1.5) + (r === 'b' || r === 'h' ? rect(-.8, -1.57, 2.75, .14) : ''); }
