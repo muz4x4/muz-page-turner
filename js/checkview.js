@@ -75,9 +75,9 @@ export function makeIssues({ notes = [], dropped = [], origPages = 0, stdPages =
   return out;
 }
 
-// opts: { song, getStdBytes: async () => bytes, issues, page, onEdit(issue), onUse(), onCancel() }
+// opts: { song, getStdBytes: async () => bytes, issues, page, seen: { o, s } (the song with the graphics of each sheet, v1.90.0), onEdit(issue), onUse(), onCancel() }
 export function openCheck(opts) {
-  const { song, issues } = opts;
+  const { song, issues, seen = {} } = opts;
   let pg = opts.page || 0, nOrig = 0, nStd = 0, origDoc = null, stdDoc = null, alive = true, job = 0;
   const wrap = h('div', { class: 'ck-overlay', role: 'dialog', 'aria-label': 'Check standard sheet' });
   const lbl = h('b', { class: 'ck-pglbl' });
@@ -105,6 +105,7 @@ export function openCheck(opts) {
   const close = () => { alive = false; setPedalHandler(null); hint.hide(); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(letGo); };
   const hint = zoomHint(wrap, { title: 'Compare', points: () => [
     ['Both sheets', 'zoom and move together.'],
+    ['Your drawings, text, beats and banner', 'show on the sheet they were put on. Change them in Edit Song.'],
     ['The blue ‹ › or the pedal', 'turn both pages, back at normal size.'],
     ['Tap an item', 'in the list to light it up on both pages.'],
     ['Tap a highlight, or Edit,', 'to open the words at that line. Save brings you back here, on the same page.'],
@@ -202,7 +203,7 @@ export function openCheck(opts) {
       const r = cur[side]; if (!r) continue;
       const w = parseFloat(r.canvas.style.width), want = Math.min(w * z, 2600 / dpr);   // an iPad limits how big a picture can be
       if (want * dpr <= r.canvas.width * 1.1) continue;
-      const n = await draw(doc, shown[side] + 1, want).catch(() => null);
+      const n = await draw(doc, shown[side] + 1, want, seen[side]).catch(() => null);
       if (!alive || my !== job || !n) return;
       n.canvas.style.width = w + 'px'; n.canvas.style.height = r.canvas.style.height;
       r.canvas.replaceWith(n.canvas); r.canvas.width = r.canvas.height = 0;
@@ -246,8 +247,8 @@ export function openCheck(opts) {
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));
     const [o, s] = await Promise.all([
-      po < nOrig ? draw(origDoc, po + 1, w) : null,
-      ps < nStd ? draw(stdDoc, ps + 1, w) : null]);
+      po < nOrig ? draw(origDoc, po + 1, w, seen.o) : null,
+      ps < nStd ? draw(stdDoc, ps + 1, w, seen.s) : null]);
     if (!alive || my !== job) return;
     cur = { o, s }; shown = { o: po, s: ps };
     headO.textContent = po < wantO ? `ORIGINAL ENDS HERE (PAGE ${po + 1})` : nameO;

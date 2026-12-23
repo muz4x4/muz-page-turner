@@ -212,7 +212,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 5. Repeated parts stay on one page when they fit. If one is longer than a page, its brackets stay open at the page end and the ×2 comes at the real end. Smaller PDF text or 2 columns may fit it on one.
 6. Solos: type Guitar solo, Solo: Guitar, Drum solo, Bass solo and so on, on a line of its own, and it gets a grey band like Verse and Chorus. A plain Solo works too.
 7. Bold: select words and tap B.
-8. Standard | Original, at the top of Edit Song, chooses the sheet the song plays. The tick shows which one is on. One tap switches, and it stays that way until you tap the other. “Compare” shows both side by side without switching.
+8. Standard | Original, at the top of Edit Song, chooses the sheet the song plays. The tick shows which one is on. One tap switches, and it stays that way until you tap the other. “Compare” shows both side by side without switching, each with its own drawings, text, beats and banner. Coming back from Compare or Edit Words, you are on the same page at the same zoom, and Undo still works.
 9. Your original PDF is always kept. Each sheet keeps its own drawings.
 
 ## Paste chords
@@ -220,8 +220,9 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 1. For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.
 2. The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.
 3. Edit Words and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.
-4. Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.
-5. Cancel asks first if you have typed or pasted something.
+4. With a keyboard, the arrows move the cursor and Shift with the arrows highlights, as in any text editor. From the start of a line, Shift with Up takes the whole line above. Option goes by word, and Command goes to the end of the line or the song.
+5. Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.
+6. Cancel asks first if you have typed or pasted something.
 
 ## Send sets or gigs to a friend
 

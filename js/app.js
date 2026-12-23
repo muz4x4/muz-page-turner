@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.89.0';
+export const APP_VERSION = '1.90.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -365,7 +365,7 @@ function songRow(s, i, sel, list) {
 
 // inPlay: opened from the Edit Song button in Play (v1.67.0). The editor sits in its own layer above
 // Play, and every way out of it goes back to the sheet: { page, done, reopen } come from play.js.
-function openSongEditor(s, inPlay = null) {
+function openSongEditor(s, inPlay = null, back = null) {
   if (isVideoSong(s)) { videoSongEditor(s, inPlay); return; }
   if (editor) editor.cleanup();
   if (inPlay) {
@@ -373,26 +373,28 @@ function openSongEditor(s, inPlay = null) {
     document.body.append(layer);
     const leave = () => { editor = null; layer.remove(); };
     const { done, reopen } = inPlay;
-    editor = openEditor(layer, s, { page: inPlay.page, read: inPlay.read, onDone: () => { leave(); done(); },
-      onSheet: what => {
+    editor = openEditor(layer, s, { page: inPlay.page, read: inPlay.read, back: inPlay.back, onDone: () => { leave(); done(); },
+      onSheet: (what, at) => {
         // the editor stays up (it takes no taps) until the other sheet is ready, so a quick second tap can't land on Play
-        if (what === 'standard' || what === 'original') { switchSheet(s, what === 'standard', () => { leave(); reopen(); }, true); return; }
+        if (what === 'standard' || what === 'original') { switchSheet(s, what === 'standard', () => { leave(); reopen(null); }, true); return; }
         leave();
-        if (what === 'make') makeStandard(s, reopen, inPlay);
-        else if (what === 'edit') pasteChords(reopen, s, null, reopen, done);
-        else if (what === 'compare') pasteChords(reopen, s, null, reopen, done, { compare: true }); } });
+        const again = () => reopen(at);
+        if (what === 'make') makeStandard(s, () => reopen(null), inPlay);
+        else if (what === 'edit') pasteChords(again, s, null, again, done, { page: at.page });
+        else if (what === 'compare') pasteChords(again, s, null, again, done, { compare: true, page: at.page }); } });
     return;
   }
   tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === 'library'));
   view = 'library';
-  editor = openEditor(main, s, { onDone: () => { editor = null; render(); },
+  editor = openEditor(main, s, { page: back ? back.page : 0, back, onDone: () => { editor = null; render(); },
     // The switch: the editor stays up until the other sheet is ready. The rest: it closes, the change is made, then it opens again.
-    onSheet: what => { editor = null;
+    onSheet: (what, at) => { editor = null;
       if (what === 'standard' || what === 'original') { switchSheet(s, what === 'standard', () => openSongEditor(s), true); return; }
       render();
+      const again = () => openSongEditor(s, null, at);
       if (what === 'make') makeStandard(s, () => openSongEditor(s));
-      else if (what === 'edit') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s));
-      else if (what === 'compare') pasteChords(() => { render(); openSongEditor(s); }, s, null, () => openSongEditor(s), null, { compare: true }); } });
+      else if (what === 'edit') pasteChords(() => { render(); again(); }, s, null, again, null, { page: at.page });
+      else if (what === 'compare') pasteChords(() => { render(); again(); }, s, null, again, null, { compare: true, page: at.page }); } });
 }
 
 // A YouTube-only song has a note, not a sheet, so its button says what it does.

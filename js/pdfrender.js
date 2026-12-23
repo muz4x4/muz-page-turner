@@ -313,5 +313,7 @@ export async function drawPage(doc, i, cssWidth, song = null) {
   }
   lines.sort((a, b) => b.y - a.y);
   page.cleanup();
-  return { canvas: song ? await withNotes(c, doc, song, i - 1) : c, lines, height: vp1.height * scale };
+  const canvas = song ? await withNotes(c, doc, song, i - 1) : c, band = canvas.band ? vp1.height * scale * canvas.band / (1 - canvas.band) : 0;
+  for (const l of lines) l.box.y += band;                          // the banner's room pushes the page down
+  return { canvas, lines, height: vp1.height * scale + band };
 }

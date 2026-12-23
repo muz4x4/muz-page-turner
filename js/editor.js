@@ -55,7 +55,7 @@ const SVG = {
 };
 const svg = name => { const s = icon('x'); s.innerHTML = SVG[name]; s.setAttribute('width', '22'); s.setAttribute('height', '22'); return s; };
 
-export function openEditor(container, song, { onDone, onSheet, noBanner = false, page = 0, read = null }) {
+export function openEditor(container, song, { onDone, onSheet, noBanner = false, page = 0, read = null, back = null }) {
   let pi = Math.max(0, Math.min(page, song.pageCount - 1));
   let disp = { w: 0, h: 0 };     // page area size at zoom 1 (CSS px)
   let bandPx = 0;                // where the page starts (CSS px, zoom 1); below 0 when the banner covers only part of a big blank margin
@@ -67,7 +67,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   let picked = null;             // the selected drawing or arrow (its entry in strokes); never at the same time as a selected text box
   let reading = false;           // opened at the size of Half page in Play
   let panel = null;              // open panel name
-  const undo = [];
+  const undo = back && back.pages === song.pageCount ? back.undo : [];
   let saveTimer = null, renderToken = 0, lastOrient = orient();
 
   // Only save when something really changed (v1.54.0): opening a song and leaving it must not
@@ -176,10 +176,12 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const hasStd = !!(song.std && song.std.on), canEdit = hasStd || !!song.chordpro;   // a pasted song has only a standard sheet, so no switch
   const sheets = !!onSheet && !noBanner && song.kind !== 'runsheet';
   let leaving = false;
+  // Compare and Edit Words come back to this page, at this zoom, with Undo as it was (v1.90.0, Muz)
+  const place = () => ({ page: pi, z: view.z / fitPageZ, x: (stage.clientWidth / 2 - view.x) / (disp.w * view.z), y: (stage.clientHeight / 2 - view.y) / ((disp.h + bandPx) * view.z), undo, pages: song.pageCount });
   async function goSheet(what) {
     if (leaving) return;
     leaving = true;
-    try { if (await okToLeave()) { cleanup(); stage.inert = rail.inert = true; onSheet(what); } } finally { leaving = false; }
+    try { if (await okToLeave()) { cleanup(); const at = place(); stage.inert = rail.inert = true; onSheet(what, at); } } finally { leaving = false; }
   }
   const swBtn = (on, label, aria, what) => h('button', { class: 'sheet-btn' + (on ? ' on' : ''), 'aria-label': aria, 'aria-pressed': String(on), onclick: () => { if (!on) goSheet(what); } }, on ? svg('done') : null, h('span', null, label));
   const kept = hasStd || !!(song.std && song.std.cp);
@@ -1209,6 +1211,12 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     }, 120);
   });
   ro.observe(stage);
+  // Safari scrolls the stage to show the end of a highlight in a text box: move the sheet by that much instead, or every tap would land off (v1.90.0)
+  stage.addEventListener('scroll', () => {
+    const { scrollLeft: dx, scrollTop: dy } = stage;
+    if (!dx && !dy) return;
+    stage.scrollTo(0, 0); view.x -= dx; view.y -= dy; applyView();
+  });
   listen();
   refreshRail();
   refreshOpts();
@@ -1218,6 +1226,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (!root.isConnected) return;
     fit(false);
     (async () => { for (let p = 0; p < song.pageCount && root.isConnected; p++) await readyBanner(song, p); })();   // so turning the page doesn't make the banner jump
+    if (back && disp.w && back.page === pi && Number.isFinite(back.x + back.y)) {
+      const r = stage.getBoundingClientRect();
+      view.z = Math.max(fitPageZ, Math.min(5, back.z * fitPageZ));
+      view.x = r.width / 2 - back.x * disp.w * view.z; view.y = r.height / 2 - back.y * (disp.h + bandPx) * view.z;
+      clampView(); applyView(); hiRes(); refreshRail();
+      return;
+    }
     if (!read || !disp.w) return;   // opened from Half page in Play: full width, from the same line down. The remembered fit is not changed.
     view.z = Math.max(fitPageZ, Math.min(5, stage.getBoundingClientRect().width / disp.w));
     baseZ = view.z;

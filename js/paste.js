@@ -13,6 +13,7 @@ import { sheetSpot, moveSpot } from './taptext.js';
 import { sheetZoom } from './sheetzoom.js';
 import { zoomHint } from './zoomhint.js';
 import { openShorthand, repeatNow, repeatTimes, wrapEdit, insertEdit } from './shorthand.js';
+import { textKeys } from './textkeys.js';
 import { openCheck, makeIssues } from './checkview.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
@@ -50,8 +51,8 @@ function textInset() {
 // song given = change the chord text of a pasted song.
 // onClose runs however the window goes away (also a tap outside it), before onDone or onCancel.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
-// compare: open straight on the comparison with the kept original (Edit Song › Compare, v1.80.0)
-export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null, { compare = false } = {}) {
+// compare: open straight on the comparison with the kept original (Edit Song › Compare, v1.80.0). page: the one to start on.
+export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null, { compare = false, page = 0 } = {}) {
   const cs = conv && conv.song;
   // What Muz has added is drawn on the sheet here too (v1.87.0). Drawings on an original stay with the original, so a new standard sheet has only the banner.
   const notes = song || (cs ? { ...cs, ann: {} } : null);
@@ -154,18 +155,12 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     }
     // Shift + arrows, done here instead of by Safari (v1.79.1, Muz: the whole screen flashed). When Safari's own keys
     // stretch a highlight it forgets this window is pinned to the screen and scrolls the page under it to "show" the
-    // highlight. The same change made from here never scrolls the page, so the box is scrolled here instead.
-    ta.addEventListener('keydown', e => {
-      const way = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'backward', ArrowDown: 'forward' }[e.key], s = getSelection();
-      if (!way || !e.shiftKey || e.ctrlKey || e.isComposing || !s || !s.modify) return;
-      e.preventDefault();
-      const up = way === 'backward' || way === 'forward';
-      s.modify('extend', way, e.metaKey ? (up ? 'documentboundary' : 'lineboundary') : e.altKey ? (up ? 'paragraph' : 'word') : up ? 'line' : 'character');
-      showEnd();
-    });
+    // highlight. A highlight set from here never scrolls the page, so the box is scrolled here instead.
+    // Without Shift too (v1.90.0): both keep the same column, and it starts from where the cursor is.
+    textKeys(ta, showEnd, () => Math.max(1, Math.floor(ta.clientHeight / lineH()) - 1));
     // Scroll the box just enough to show the moving end of the highlight.
-    function showEnd() {
-      const cs = getComputedStyle(ta), at = ta.selectionDirection === 'backward' ? ta.selectionStart : ta.selectionEnd;
+    function showEnd(at) {
+      const cs = getComputedStyle(ta);
       const lines = ta.value.slice(0, at).split('\n'), lh = lineH(), top = parseFloat(cs.paddingTop) + (lines.length - 1) * lh;
       if (top < ta.scrollTop) ta.scrollTop = lines.length === 1 ? 0 : top;
       else if (top + lh > ta.scrollTop + ta.clientHeight) ta.scrollTop = top + lh - ta.clientHeight;
@@ -179,7 +174,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const prevHead = h('div', { class: 'pc-prev-head' }, 'Preview');
     const addBtn = h('button', { class: 'btn primary', disabled: true, onclick: save }, conv ? 'Use standard sheet' : song ? 'Save changes' : 'Add to Library');
     // Check view (v1.51.0): compare with the original, page by page (Make standard sheet only).
-    let issues = null, ckPage = 0, editing = null, editFrom = '', autoChecked = false;
+    let issues = null, ckPage = page, editing = null, editFrom = '', autoChecked = false;
     // A song that is already standard compares with its kept original (v1.51.1, Muz).
     const stdSong = song && isStandard(song) ? song : null;
     const ckSong = cs || stdSong;
@@ -191,6 +186,8 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       if (editing && ta.value !== editFrom) editing.done = 'edited';
       editing = null; checkBtn.textContent = 'Compare ›'; checkBtn.classList.remove('primary');
       openCheck({ song: ckSong, issues, page: ckPage,
+        // each sheet with its own graphics (v1.90.0, Muz): those on the original stay with the original
+        seen: { o: stdSong ? { ...stdSong, ...stdSong.std.orig } : cs, s: notes },
         useLabel: stdSong ? 'Save changes' : null,
         getOrigDoc: stdSong ? async () => { const r = await db.get('pdfs', ORIG(stdSong.id)); if (!r) throw new Error('the original PDF is not on this device'); return openBytes(r.data); } : null,
         getStdBytes: async () => (await sheetOut()).bytes,
@@ -303,7 +300,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       }));
     setT(0);
     // The preview shows one page at a time, with buttons to go left and right (Muz, v1.50.0)
-    let pgi = 0, pgs = [];
+    let pgi = page, pgs = [];
     // Zoom the sheet to tap the exact letter; another page starts at normal size (v1.68.0, Muz)
     let drawnFrom = null, sheetDoc = null;
     const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => zoom.reset() }, 'Normal size');
