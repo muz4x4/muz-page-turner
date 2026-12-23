@@ -335,8 +335,10 @@ test('repeats: pick the bars and how many times, they follow their bars, and a t
   await tap(page, 'To bar up');
   await expect(bt(page).getByRole('button', { name: 'To bar up' }), 'stops at the next repeat').toBeDisabled();
   await tap(page, 'Repeat');
-  const sign = await bt(page).locator('.bt-strip g text').nth(1).boundingBox();
-  await page.mouse.click(sign.x - 6, sign.y + sign.height / 2);
+  // asked of the page itself: boundingBox() is not reliable for words inside a drawing in Safari's engine
+  const sign = await bt(page).locator('.bt-strip g text').nth(1).evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2 }; });
+  await page.mouse.click(sign.x - 6, sign.y);
+  await expect(more).toBeVisible();
   await expect(more.locator('b')).toHaveText(['3', '4', '×4']);
   await tap(page, 'No repeat');
   await expect(more).toBeHidden();
