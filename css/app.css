@@ -1197,6 +1197,13 @@ body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
 .ed-bigpg.left { left: 8px; }
 .ed-bigpg.right { right: 8px; }
 .ed-bigpg[hidden] { display: none; }
+/* Something held on a page button turns the page (v1.84.0, Muz): it says so while dragging, and fills up while held */
+.ed-stage.carrying .ed-bigpg { flex-direction: column; font-size: 46px; background: linear-gradient(var(--amber), var(--amber)) bottom / 100% 0 no-repeat rgba(30,110,225,.92); }
+.ed-stage.carrying .ed-bigpg::after { content: 'Hold here'; width: 44px; text-align: center; font-size: 13px; line-height: 1.15; }
+.ed-stage.carrying .ed-bigpg.hold { background-size: 100% 100%; transition: background-size .55s linear; color: #111; }
+.mv-bar { position: absolute; z-index: 3; left: 0; top: 0; display: flex; gap: 6px; }
+.mv-bar[hidden] { display: none; }
+.mv-bar button { min-height: 40px; padding: 0 13px; border: 0; border-radius: 20px; background: #1e6ee1; color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.4); touch-action: manipulation; }
 @media (max-width: 700px), (max-height: 500px) { .ed-bigpg, .play-btn.pg-big { width: 46px; height: 100px; font-size: 46px; } }
 /* Check screen: the same big page buttons, kept in view while the pages scroll (v1.56.0) */
 .ck-bigpg { position: absolute; z-index: 5; }
