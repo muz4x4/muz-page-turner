@@ -62,6 +62,7 @@ export const HELP = [
   ] },
   { title: 'Sets', items: [
     'Tap a set at the top, or “All sets…” for every set and “+ New set”. Tap its name to rename it.',
+    'The 5 sets at the top are the ones you play most, counted once a day. They seldom move: a set goes up only after 3 more days of playing than the one before it.',
     '+ adds a library song (or drag it across). Adding a song twice asks first. Drag the dots to change the order.',
     '− takes a song out, with Undo. It stays in the Library.',
     'Tap a song to play from there, or “Play set” from the top. “Sheets” is for the stage; “YouTube” plays each song’s video.',

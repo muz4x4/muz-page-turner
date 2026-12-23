@@ -214,7 +214,7 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow(), { setId: sl.id }); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { if (play(setlistSongs(sl), sl.name, start, playModeNow(), { setId: sl.id }) !== false) noteUse(sl.id); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();

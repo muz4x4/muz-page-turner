@@ -564,6 +564,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .set-tile.on { border-color: var(--amber); border-width: 3px; background: var(--amber-soft); }
 .set-tile.on b { color: var(--amber); }
 .set-tile.all { border-color: rgba(90,160,255,.7); background: rgba(24,119,242,.14); }
+.set-tile.all.on { border-color: var(--amber); }
+.st-open { color: var(--amber); font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-tile.new { border-style: dashed; color: var(--muted); align-items: center; }
 .modal.modal-full { width: min(1100px, 100%); height: 92dvh; max-height: 92dvh; }
 .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; overflow: auto; align-content: start; flex: 1; min-height: 0; }

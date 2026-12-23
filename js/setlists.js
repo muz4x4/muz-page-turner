@@ -3,7 +3,7 @@ import { ytButton, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel, gigName } from './gigs.js';
 import { h, icon, confirmBox, toast, modal, alphaIndex, letterOf } from './ui.js';
 import { filterChips, filterSongs, getFilter, searchRow } from './songfilter.js';
-import { setTilesRow, noteUse, setTile } from './setpicker.js';
+import { setTilesRow, setTile } from './setpicker.js';
 import { nameParts, setArtistMany } from './artists.js';
 import { hasPlayChoice, playModeNow, playModeSwitch } from './playmode.js';
 import { sendDialog, importDialog } from './send.js';
@@ -22,11 +22,11 @@ export function renderSetlists(container, { onPlay, onPlaySong, onGigChange }) {
 
   const newSet = async () => {
     const s = await newSetlist(`Set ${state.setlists.length + 1}`);
-    currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender();
+    currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); rerender();
     setTimeout(() => { const i = container.querySelector('.sl-name'); if (i) { i.focus(); i.select(); } }, 50);
   };
   const tabs = setTilesRow({ sets: state.setlists, currentId, title: 'All sets in this gig', onNew: newSet,
-    onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); noteUse(s.id); rerender(); } });
+    onPick: s => { currentId = s.id; localStorage.setItem('mpt.currentSetlist', s.id); rerender(); } });
 
   const importSet = () => importDialog(async () => { await loadAll(); rerender(); });
   const view = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, 'Sets'), gigBar(() => { rerender(); onGigChange && onGigChange(); })), tabs);

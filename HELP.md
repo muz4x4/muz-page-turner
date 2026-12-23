@@ -97,11 +97,12 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 9. Add to this set
 
 1. Tap a set at the top, or “All sets…” for every set and “+ New set”. Tap its name to rename it.
-2. + adds a library song (or drag it across). Adding a song twice asks first. Drag the dots to change the order.
-3. − takes a song out, with Undo. It stays in the Library.
-4. Tap a song to play from there, or “Play set” from the top. “Sheets” is for the stage; “YouTube” plays each song’s video.
-5. The arrow button on a song moves or copies it to another set. For several songs, tap the ticked square first.
-6. ⋯ beside “Play set”: send, import, copy, move, merge or delete the whole set.
+2. The 5 sets at the top are the ones you play most, counted once a day. They seldom move: a set goes up only after 3 more days of playing than the one before it.
+3. + adds a library song (or drag it across). Adding a song twice asks first. Drag the dots to change the order.
+4. − takes a song out, with Undo. It stays in the Library.
+5. Tap a song to play from there, or “Play set” from the top. “Sheets” is for the stage; “YouTube” plays each song’s video.
+6. The arrow button on a song moves or copies it to another set. For several songs, tap the ticked square first.
+7. ⋯ beside “Play set”: send, import, copy, move, merge or delete the whole set.
 
 ## Gigs and Run Sheet
 
