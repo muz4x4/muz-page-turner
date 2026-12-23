@@ -24,10 +24,10 @@ const HARMLESS = [/\.md$/, /^help\//, /^icons\//, /^sw-files\.js$/, /^tools\/bui
 // Which tests cover which file. Tests that name a file (such as '/js/play.js') are added to it by themselves.
 const AREAS = {
   'css/app.css': ['phone', 'dragbars', 'play-bar', 'slide', 'youtube', 'zoomhint'],
-  'js/annot.js': ['banner', 'export', 'play-edit', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page'],
+  'js/annot.js': ['banner', 'export', 'play-edit', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page', 'cursor'],
   'js/beat.js': ['beats', 'banner', 'export'],
   'js/beatedit.js': ['beats', 'zoomhint'],
-  'js/beatview.js': ['beats', 'zoomhint'],
+  'js/beatview.js': ['beats', 'zoomhint', 'cursor'],
   'js/artists.js': ['artist-picker', 'library'],
   'js/checkview.js': ['zoom', 'zoomhint', 'use-original', 'section-names', 'solos'],
   'js/chordpro.js': ['chords', 'cursor', 'repeats', 'use-original', 'section-names', 'solos'],

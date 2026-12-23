@@ -121,6 +121,7 @@ export const HELP = [
   { title: 'Paste chords', items: [
     'For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.',
     'The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.',
+    'Edit standard and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.',
     'Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.',
     'Cancel asks first if you have typed or pasted something.',
   ] },
