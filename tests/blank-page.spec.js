@@ -10,6 +10,7 @@ const LINES = Array.from({ length: 32 }, (_, i) => `[G]Made up line [D]number ${
 async function openSong(page) {
   await page.setViewportSize({ width: 1366, height: 1024 });
   await page.addInitScript(() => {
+    localStorage.setItem('mpt.stdRedraw', '999');   // a new app draws its standard sheets once more in the background: not part of this
     const all = new Set(), real = HTMLCanvasElement.prototype.getContext;
     window.pictureMB = () => { let n = 0; for (const c of all) n += c.width * c.height * 4 / 1048576; return n; };
     window.pictureLimit = 1e6;
