@@ -12,7 +12,7 @@ import { previewPdf, resetPreviewWorker, drawPage } from './pdfrender.js';
 import { sheetSpot, moveSpot } from './taptext.js';
 import { sheetZoom } from './sheetzoom.js';
 import { zoomHint } from './zoomhint.js';
-import { openShorthand, repeatEdit, wrapEdit, insertEdit } from './shorthand.js';
+import { openShorthand, repeatNow, repeatTimes, wrapEdit, insertEdit } from './shorthand.js';
 import { openCheck, makeIssues } from './checkview.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
@@ -230,8 +230,25 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       if (ta.value !== want) { ta.value = want; ta.dispatchEvent(new Event('input', { bubbles: true })); }
       ta.setSelectionRange(from, to); showCursor(); ta.setSelectionRange(from, to);
     }
+    // Repeat starts at ×2 and shows the other numbers, for lines played 3 or 4 times (v1.74.0, Muz)
+    const times = n => words((v, a, b) => repeatTimes(v, a, b, n));
+    const timesRow = h('div', { class: 'pc-times', role: 'group', 'aria-label': 'How many times', hidden: true });
+    // the row moves the words box down or up: it must still stop above the on-screen keyboard
+    const rowOn = on => { if (timesRow.hidden === !on) return; timesRow.hidden = !on; if (vv) fitWords(); };
+    const showTimes = now => {
+      const pick = (label, name, n) => { const b = tool(label, name, () => { times(n); rowOn(false); }); b.classList.toggle('on', n === now); return b; };
+      timesRow.replaceChildren(...[...new Set([2, 3, 4, 5, 6, 7, 8, now])].map(n => pick('×' + n, n + ' times', n)), pick('No repeat', 'No repeat', 0));
+      rowOn(true);
+    };
+    ta.addEventListener('pointerdown', () => rowOn(false));
+    ta.addEventListener('keydown', () => rowOn(false));
     const toolRow = h('div', { class: 'pc-tools' },
-      tool([h('b', null, '×2'), ' Repeat'], 'Repeat the selected lines', () => { if (!words(repeatEdit)) toast('Select the lines that repeat, or tap one line, then tap Repeat'); }),
+      tool([h('b', null, '×'), ' Repeat'], 'Repeat the selected lines', () => {
+        if (!timesRow.hidden) { rowOn(false); return; }
+        const now = repeatNow(ta.value, ta.selectionStart, ta.selectionEnd);
+        if (now || times(2)) showTimes(now || 2);
+        else toast('Select the lines that repeat, or tap one line, then tap Repeat');
+      }),
       tool(h('b', null, 'B'), 'Bold', () => words((v, a, b) => wrapEdit(v, a, b, 'b', 'loud'))),
       tool('? Shorthand', 'Shorthand help', () => {
         spotSel = [ta.selectionStart, ta.selectionEnd];
@@ -276,7 +293,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     ] });
     prevOuter.append(hint.btn);
     let hinted = false;
-    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, h('div', { class: 'pc-bar' }, toolRow, sizeRow), taWrap, pills, optRow), splitter, prevOuter);
+    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, h('div', { class: 'pc-bar' }, toolRow, sizeRow, timesRow), taWrap, pills, optRow), splitter, prevOuter);
     const setFrac = f => { frac = Math.min(.75, Math.max(.25, f)); splitEl.style.setProperty('--pcl', frac + 'fr'); splitEl.style.setProperty('--pcr', (1 - frac) + 'fr'); };
     setFrac(frac);
     splitter.addEventListener('pointerdown', e => {

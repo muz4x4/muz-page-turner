@@ -63,6 +63,21 @@ test('the words box stops above the on-screen keyboard, with the cursor in view,
   expect(await box(page)).toEqual(full);
 });
 
+test('the words box still stops above the keyboard while the repeat numbers are showing', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  await select(page, 8, 60);
+  await page.evaluate(() => keyboard(420));
+  const before = await box(page);
+  await page.getByRole('button', { name: /Repeat/ }).first().click();
+  await expect(page.locator('.pc-times')).toBeVisible();
+  const during = await box(page);
+  expect(during.top).toBeGreaterThan(before.top);
+  expect(during.bottom).toBeLessThanOrEqual(1194 - 420);
+  await page.locator('.pc-times .btn', { hasText: '×4' }).click();
+  await expect(page.locator('.pc-times')).toBeHidden();
+  expect(await box(page)).toEqual(before);
+});
+
 test('a box low on the screen slides only far enough to clear the keyboard', async ({ page }) => {
   await openWords(page, { width: 834, height: 1194 });
   await page.evaluate(() => {
