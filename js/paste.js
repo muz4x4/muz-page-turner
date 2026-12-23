@@ -124,6 +124,31 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     // (moving the cursor by a long press or arrow keys only shows up here)
     const onSel = () => { if (ta.isConnected) markCursor(); else document.removeEventListener('selectionchange', onSel); };
     document.addEventListener('selectionchange', onSel);
+    // The words box stops above the on-screen keyboard, so the iPad has no reason to slide the page (v1.73.1, Muz).
+    // The gap goes under the box: nothing else in the window moves.
+    const vv = window.visualViewport;
+    function fitWords() {
+      if (!ta.isConnected) { vv.removeEventListener('resize', fitWords); return; }
+      const y = ta.scrollTop;
+      for (const el of [taWrap, ta]) el.style.minHeight = '';
+      taWrap.style.maxHeight = taWrap.style.marginBottom = '';
+      const r = taWrap.getBoundingClientRect(), room = Math.floor(vv.height - r.top - 8);
+      if (document.activeElement === ta && room >= 120 && room < r.height) {
+        for (const el of [taWrap, ta]) el.style.minHeight = '0';
+        taWrap.style.maxHeight = room + 'px'; taWrap.style.marginBottom = r.height - room + 'px';
+      }
+      ta.scrollTop = y;
+      // the cursor's line may have been in the part that went
+      if (document.activeElement === ta && ta.selectionStart === ta.selectionEnd) {
+        const low = parseFloat(getComputedStyle(ta).paddingTop) + ta.value.slice(0, ta.selectionStart).split('\n').length * lineH() + 8;
+        if (low > y + ta.clientHeight && low - lineH() < y + r.height) ta.scrollTop = low - ta.clientHeight;
+      }
+      markCursor();
+    }
+    if (vv) {
+      vv.addEventListener('resize', fitWords);
+      for (const ev of ['focus', 'blur']) ta.addEventListener(ev, () => setTimeout(fitWords));
+    }
     const pills = h('div', { class: 'pc-pills' });
     const prev = h('div', { class: 'pc-prev' });
     const prevHead = h('div', { class: 'pc-prev-head' }, 'Preview');
