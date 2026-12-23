@@ -135,14 +135,15 @@ test('Repeat and Bold change the right words, and the same button again takes it
   }, [fn, v, a, b, more]);
   const song = 'Verse\nG   D\nOne two\nThree\n\nChorus\nFour\nFive';
   const lines = await run('repeatEdit', song, 8, 20);
-  expect(lines).toMatchObject({ v: 'Verse\n{start_of_repeat: x2}\nG   D\nOne two\n{end_of_repeat}\nThree\n\nChorus\nFour\nFive', sel: '2' });
+  expect(lines).toMatchObject({ v: 'Verse\n{start_of_repeat: x2}\nG   D\nOne two\n{end_of_repeat}\nThree\n\nChorus\nFour\nFive', sel: 'G   D\nOne two' });   // the same lines stay highlighted (v1.79.2)
   expect((await run('repeatEdit', lines.v, 40, 40)).v).toBe(song);
   expect((await run('repeatEdit', lines.v, lines.from, lines.to)).v).toBe(song);
   const one = await run('repeatEdit', song, 23, 23);
   expect(one).toMatchObject({ v: song.replace('Three', 'Three x2'), sel: '2' });
   expect((await run('repeatEdit', one.v, 23, 23)).v).toBe(song);
   const at = song.indexOf('Chorus');
-  expect((await run('repeatEdit', song, at, song.length)).v).toBe(song.replace('Chorus', 'Chorus x2'));   // a section and all its lines
+  expect((await run('repeatEdit', song, at, song.length)).v).toBe(song.replace('Four\nFive', '{start_of_repeat: x2}\nFour\nFive\n{end_of_repeat}'));   // highlighted lines always get the brackets, never the name above them (v1.79.2)
+  expect((await run('repeatEdit', song, at, at)).v).toBe(song.replace('Chorus', 'Chorus x2'));   // a tap on the name: the whole section
   expect((await run('repeatEdit', '{start_of_chorus: Chorus}\nFour', 3, 3)).v).toBe('{start_of_chorus: Chorus x2}\nFour');
   expect(await run('repeatEdit', 'One\n\nTwo', 4, 4)).toBe(null);
   const bold = await run('wrapEdit', 'Play it loud here', 10, 10, 'b', 'loud');
@@ -190,6 +191,69 @@ test('the Repeat button takes any number, changes it later, and takes it off', a
   await expect(row).toBeHidden();
 });
 
+test('Repeat takes exactly the highlighted lines, however they were highlighted', async ({ page }) => {
+  await openApp(page);
+  // « » = the highlight before; after ×3, and then No repeat gives the words back
+  const cases = [
+    ['part of two lines', '[G]One t«wo\n[D]Thr»ee\nFour', '<\n[G]One two\n[D]Three\n>\nFour'],
+    ['from the end of the line above', 'One«\nTwo\nThree»\nFour', 'One\n<\nTwo\nThree\n>\nFour'],
+    ['to the start of the line below', '«One\nTwo\n»Three', '<\nOne\nTwo\n>\nThree'],
+    ['words without the chords above them', 'G  D\nOne two\nG   D\n«Three four»\nFive', 'G  D\nOne two\n<\nG   D\nThree four\n>\nFive'],
+    ['ending on chords, without their words', '«G  D\nOne two\nG   D»\nThree four', '<\nG  D\nOne two\nG   D\nThree four\n>'],
+    ['one line', 'One\n«Two»\nThree', 'One\n<\nTwo\n>\nThree'],
+    ['a section name and its lines', 'Chorus\nOne\n\n«Bridge\nTwo\nThree»', 'Chorus\nOne\n\nBridge\n<\nTwo\nThree\n>'],
+    ['the whole song', '«{title: Made Up}\n{key: G}\n{start_of_verse: Verse 1}\nOne\nTwo»', '{title: Made Up}\n{key: G}\n{start_of_verse: Verse 1}\n<\nOne\nTwo\n>'],
+    ['right under another repeat', '<\nOne\n>\n«Two\nThree»', '<\nOne\n>\n<\nTwo\nThree\n>'],
+    ['more than an old repeat', '«One\n<\nTwo\n>\nThree»', '<\nOne\nTwo\nThree\n>', 'One\nTwo\nThree'],
+    ['half of an old repeat', '<\nOne\n«Two\n>\nThree»\nFour', 'One\n<\nTwo\nThree\n>\nFour', 'One\nTwo\nThree\nFour'],
+    ['part of an old repeat', '<\nOne\nT«w»o\n>\nThree', '<\nOne\nTwo\n>\nThree', 'One\nTwo\nThree'],
+  ];
+  const long = t => t.replace(/^<$/gm, '{start_of_repeat: x3}').replace(/^>$/gm, '{end_of_repeat}');
+  for (const [name, before, after, off] of cases) {
+    const got = await page.evaluate(async t => {
+      const { repeatTimes } = await import('/js/shorthand.js');
+      const a = t.indexOf('«'), b = t.indexOf('»') - 1, v = t.replace(/[«»]/g, '');
+      const put = (v, x) => v.slice(0, x.a) + x.text + v.slice(x.b), x = repeatTimes(v, a, b, 3), on = put(v, x), y = repeatTimes(on, x.from, x.to, 0);
+      return { v, on, off: put(on, y) };
+    }, long(before));
+    expect(got.on, name).toBe(long(after));
+    expect(got.off, name).toBe(off || got.v);
+  }
+});
+
+test('the Repeat button keeps the lines highlighted and in place, and follows a new highlight', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
+  const ta = page.locator('.pc-text'), repeat = page.getByRole('button', { name: 'Repeat the selected lines' }), row = page.locator('.pc-times');
+  const L = i => `Line ${i} of a made up song`, song = Array.from({ length: 80 }, (_, i) => L(i)).join('\n');
+  const highlight = (from, to) => ta.evaluate((t, [f, e]) => { t.focus(); t.setSelectionRange(t.value.indexOf(f), t.value.indexOf(e) + e.length, 'backward'); }, [L(from), L(to)]);
+  const now = () => ta.evaluate(t => ({ words: t.value.slice(t.selectionStart, t.selectionEnd), y: (t.value.slice(0, t.selectionStart).split('\n').length - 1) * parseFloat(getComputedStyle(t).lineHeight) - t.scrollTop }));
+  await ta.fill(song);
+  await highlight(40, 43);
+  await ta.evaluate(t => { t.scrollTop = 36 * parseFloat(getComputedStyle(t).lineHeight); });
+  const before = await now();
+  await repeat.click();
+  await expect(row).toBeVisible();
+  for (const pick of [null, '4 times']) {
+    if (pick) await row.getByRole('button', { name: pick, exact: true }).click();
+    const after = await now();
+    expect(after.words).toBe(before.words);
+    expect(Math.abs(after.y - before.y)).toBeLessThan(3);   // the words did not jump
+  }
+  await expect(ta).toHaveValue(new RegExp(`${L(39)}\\n\\{start_of_repeat: x4\\}\\n${L(40)}`));
+  // other lines highlighted without a tap or a key, as the iPad's blue handles do: the numbers go, and one tap marks the new lines
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×4');
+  await highlight(50, 51);
+  await expect(row).toBeHidden();
+  await repeat.click();
+  await expect(ta).toHaveValue(new RegExp(`\\{start_of_repeat: x2\\}\\n${L(50)}\\n${L(51)}\\n\\{end_of_repeat\\}`));
+  // the box loses the keyboard before a number is picked: it is still for those lines
+  await ta.evaluate(t => { t.blur(); t.setSelectionRange(0, 0); });
+  await row.getByRole('button', { name: '3 times', exact: true }).click();
+  await expect(ta).toHaveValue(new RegExp(`\\{start_of_repeat: x3\\}\\n${L(50)}\\n${L(51)}\\n\\{end_of_repeat\\}`));
+});
+
 test('any number is read from the text and drawn', async ({ page }) => {
   await openApp(page);
   const s = await sheet(page, `Verse 1${WORDS}\nChorus x3\nG   D\nOne two (x 4)\nC G Am 5x\n| G | C | x16\n{start_of_repeat: x12}\nThree\nFour\n{end_of_repeat}`);
@@ -221,7 +285,7 @@ test('the shorthand pop-up shows every option on a real sheet, and a tap puts it
   await expect(ta).toHaveValue('Verse 1\nHello [D]there\nChorus x3\n');
   await ta.evaluate(t => t.setSelectionRange(0, 22));
   await page.getByRole('button', { name: 'Repeat the selected lines' }).click();
-  await expect(ta).toHaveValue('Verse 1 x2\nHello [D]there\nChorus x3\n');
+  await expect(ta).toHaveValue('Verse 1\n{start_of_repeat: x2}\nHello [D]there\n{end_of_repeat}\nChorus x3\n');
   // every example can be put in and drawn without an error
   for (let i = 0; i < 40; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();

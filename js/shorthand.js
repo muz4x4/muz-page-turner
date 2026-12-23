@@ -1,7 +1,8 @@
 // The shorthand of the words box (v1.72.0, Muz): the ? pop-up that shows every option with its result on a
 // real sheet, and the edits behind the Repeat and Bold buttons and the tap-to-insert examples.
 import { h, modal } from './ui.js';
-import { toChordPro, makeSheetPdf, repeatOf, isSection } from './chordpro.js';
+import { toChordPro, makeSheetPdf, repeatOf, isSection, isPair } from './chordpro.js';
+import { ACCENT_RE } from './transpose.js';
 import { previewPdf } from './pdfrender.js';
 
 // ---------- edits: each gives { a, b, text, from, to }: put text in place of a..b, then select from..to ----------
@@ -14,51 +15,92 @@ const START = /^\s*\{\s*start_of_repeat[^}]*\}\s*$/i, END = /^\s*\{\s*end_of_rep
 const HEAD = l => isSection(l);
 const startNumber = l => +(/\d+/.exec(l) || [2])[0];
 
-// Repeat: a line or a section heading gets x2 at its end; several lines get a start and an end. On again = off.
-// null = nothing there to repeat.
-export function repeatEdit(v, a, b) {
-  let [s, e] = lineAt(v, a, b);
-  const lines = v.split('\n'), at = i => lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
-  let i0 = v.slice(0, s).split('\n').length - 1, i1 = v.slice(0, e).split('\n').length - 1;
-  while (i0 < i1 && !lines[i0].trim()) i0++;
-  while (i1 > i0 && !lines[i1].trim()) i1--;
-  if (!lines[i0].trim()) return null;
-  // already between a start and an end (or on one of them): take both away
-  let up = i1; while (up >= 0 && !START.test(lines[up]) && !(up < i0 && END.test(lines[up]))) up--;
-  if (up >= 0 && START.test(lines[up])) {
-    const down = lines.findIndex((l, i) => i > up && (END.test(l) || START.test(l)));
-    if (down < 0 || down >= i0) {
-      const last = down >= 0 && END.test(lines[down]) ? down : -1, inside = lines.slice(up + 1, last < 0 ? up + 1 : last);
-      const from = at(up), text = inside.join('\n');
-      const to = last < 0 ? Math.min(v.length, at(up + 1)) : at(last) + lines[last].length;
-      return { a: from, b: to, text, from, to: from + text.length, off: true, n: startNumber(lines[up]), head: [from, from + lines[up].length] };
-    }
+const INFO = /^\s*(\{\s*(title|t|artist|subtitle|st|key|capo)\s*:|(key|capo)\b\s*:?\s*[A-G\d][#b]?m?\s*$)/i;   // the top of the sheet is never repeated
+
+// What the Repeat button is about to change (v1.79.2, Muz: it often marked the wrong lines).
+// { block: [first, last], drop, n }: these lines, between a start and an end. drop = the old starts and ends to take away.
+// { line, n, rest, tail }: one line or section name with x2 at its end. n = 0: not repeated yet. null = nothing to repeat.
+function repeatSpot(v, a, b) {
+  const lines = v.split('\n'), lineOf = p => v.slice(0, p).split('\n').length - 1, picked = b > a;
+  let i0 = lineOf(a), i1 = lineOf(b);
+  if (picked) {
+    // a highlight that starts at the very end of a line, or stops at the very start of one, does not mean that line
+    while (a < b && v[a] === '\n') { a++; i0++; }
+    if (i1 > i0 && v[b - 1] === '\n') i1--;
+    if (a === b) i0 = i1 = lineOf(a - 1);
   }
-  const whole = i1 > i0 && HEAD(lines[i0]) && !lines.slice(i0 + 1, i1 + 1).some(HEAD)
-    && (n => n == null || HEAD(n))(lines.slice(i1 + 1).find(l => l.trim()));   // a section and everything in it
-  if (i0 === i1 || whole) {
-    const l = lines[i0], start = at(i0), m = /^(.*?)(\s*\}\s*)$/.exec(l), body = (m ? m[1] : l).trimEnd(), tail = m ? m[2] : '';
-    const r = repeatOf(body);
-    if (r) { const t = r.rest.trimEnd(); return { a: start, b: start + l.length, text: t + tail, from: start + t.length, to: start + t.length, off: true, n: r.n, keep: t, tail }; }
-    const t = body + ' x2';
-    return { a: start, b: start + l.length, text: t + tail, from: start + t.length - 1, to: start + t.length };   // the 2 is selected: type another number
-  }
-  const open = '{start_of_repeat: x2}', from = at(i0), to = at(i1) + lines[i1].length;
-  return { a: from, b: to, text: `${open}\n${v.slice(from, to)}\n{end_of_repeat}`, from: from + open.length - 2, to: from + open.length - 1 };
+  const mark = l => START.test(l) || END.test(l);
+  // every repeat there is now: up = its start, down = its end or -1, last = the last line it covers
+  const reps = [];
+  lines.forEach((l, i) => {
+    if (START.test(l)) reps.push({ up: i, down: -1, n: startNumber(l) });
+    else if (END.test(l) && reps.length && reps[reps.length - 1].down < 0) reps[reps.length - 1].down = i;
+  });
+  reps.forEach(r => {   // one with no end stops at the next blank line, as on the sheet
+    r.last = r.down;
+    if (r.down < 0) { const stop = lines.findIndex((l, i) => i > r.up && (!l.trim() || START.test(l))); r.last = stop < 0 ? lines.length - 1 : stop - 1; }
+  });
+  const skip = l => !l.trim() || mark(l) || INFO.test(l);
+  let c0 = i0, c1 = i1;
+  while (c0 < c1 && skip(lines[c0])) c0++;
+  while (c1 > c0 && skip(lines[c1])) c1--;
+  // all of it inside one repeat (or on its start or end): that one
+  const inside = reps.find(r => c0 >= r.up && c1 <= r.last);
+  if (inside) return { block: [inside.up + 1, inside.down < 0 ? inside.last : inside.down - 1], drop: [inside.up, inside.down].filter(i => i >= 0), n: inside.n };
+  if (skip(lines[c0])) return null;
+  const single = i => {
+    const m = /^(.*?)(\s*\}\s*)$/.exec(lines[i]), body = (m ? m[1] : lines[i]).trimEnd(), r = repeatOf(body);
+    return { line: i, n: r ? r.n : 0, rest: r ? r.rest.trimEnd() : body, tail: m ? m[2] : '' };
+  };
+  // the name of a section is not played: the lines under it are repeated
+  const head = c0;
+  while (c0 < c1 && (HEAD(lines[c0]) || skip(lines[c0]))) c0++;
+  if (head < c0 && HEAD(lines[head]) && single(head).n) return single(head);   // “Chorus x3” and its lines: that number
+  if (HEAD(lines[c0])) return single(c0);
+  // chords and the words under them belong together, whichever of the two was touched
+  if (c0 > 0 && isPair(lines[c0 - 1], lines[c0])) c0--;
+  if (isPair(lines[c1], lines[c1 + 1])) c1++;
+  const one = c0 === c1 || (c1 === c0 + 1 && isPair(lines[c0], lines[c1]));
+  if (one) { const x = [c1, c0].map(single).find(y => y.n) || single(ACCENT_RE.test(lines[c1]) ? c0 : c1); if (!picked || x.n) return x; }
+  const drop = reps.filter(r => r.up <= c1 && r.last >= c0).flatMap(r => [r.up, r.down]).filter(i => i >= 0);
+  return { block: [c0, c1], drop, n: 0 };
 }
 
 // The number of times the selected lines are repeated now, 0 = not repeated (v1.74.0, Muz: any number, not only 2)
-export const repeatNow = (v, a, b) => { const x = repeatEdit(v, a, b); return x && x.off ? x.n : 0; };
-// Repeat them n times, whatever they had before; 0 takes the repeat away. The number is left selected.
+export const repeatNow = (v, a, b) => { const x = repeatSpot(v, a, b); return x ? x.n : 0; };
+// Repeat them n times, whatever they had before; 0 takes the repeat away. The same words stay highlighted.
 export function repeatTimes(v, a, b, n) {
-  const x = repeatEdit(v, a, b);
-  if (!x) return null;
-  if (!n) return x.off ? x : null;
-  if (!x.off) { const k = x.from - x.a; return { ...x, text: x.text.slice(0, k) + n + x.text.slice(k + 1), to: x.from + String(n).length }; }
-  const [s, e] = x.head || [x.a, x.b], line = x.head ? `{start_of_repeat: x${n}}` : `${x.keep} x${n}${x.tail}`;
-  const from = s + (x.head ? line.length - 1 : line.length - x.tail.length) - String(n).length;
-  return { a: s, b: e, text: line, from, to: from + String(n).length };
+  const x = repeatSpot(v, a, b);
+  if (!x || (!n && !x.n)) return null;
+  const lines = v.split('\n'), at = i => lines.slice(0, i).reduce((k, l) => k + l.length + 1, 0);
+  if (!x.block) {
+    const s = at(x.line), text = x.rest + (n ? ` x${n}` : '') + x.tail, to = s + text.length - x.tail.length;
+    return { a: s, b: s + lines[x.line].length, text, from: n ? to - String(n).length : to, to };   // the number is selected: type another
+  }
+  const [c0, c1] = x.block, first = Math.min(c0, ...x.drop), last = Math.max(c1, ...x.drop);
+  const out = [], ends = [];
+  for (let i = first; i <= last; i++) {
+    if (n && i === c0) out.push(`{start_of_repeat: x${n}}`);
+    if (!x.drop.includes(i)) { if (i === c0) ends[0] = out.length; out.push(lines[i]); if (i === c1) ends[1] = out.length; }
+    if (n && i === c1) out.push('{end_of_repeat}');
+  }
+  if (c1 < c0) { if (n) return null; ends[0] = ends[1] = 0; }   // a start and an end with nothing between
+  const s = at(first), len = k => out.slice(0, k).reduce((q, l) => q + l.length + 1, 0);
+  const from = s + len(ends[0]), text = out.join('\n'), to = Math.max(from, s + len(ends[1]) - 1);
+  const e = at(last) + lines[last].length;
+  // a cursor stays at its letter, a highlight becomes the repeated lines
+  if (a === b) {
+    const old = v.slice(0, a).split('\n'), row = old.length - 1, col = old[row].length;
+    const gone = x.drop.filter(i => i < row && i >= first).length, added = n ? (row > c1 ? 2 : row >= c0 ? 1 : 0) : 0;
+    const onMark = x.drop.includes(row), nl = (v.slice(0, s) + text + v.slice(e)).split('\n');
+    const r = onMark ? null : row - gone + added;
+    const p = r == null ? from : nl.slice(0, r).reduce((q, l) => q + l.length + 1, 0) + col;
+    return { a: s, b: e, text, from: p, to: p, rows: onMark ? 0 : added - gone };
+  }
+  return { a: s, b: e, text, from, to, rows: first + ends[0] - c0 };   // rows: how far the words moved down
 }
+// The button itself: on at ×2, or off
+export const repeatEdit = (v, a, b) => repeatTimes(v, a, b, repeatNow(v, a, b) ? 0 : 2);
 
 // <b>…</b> or a colour around the selection, the word at the cursor, or the example word. The same tag again takes it off.
 export function wrapEdit(v, a, b, tag, word) {
@@ -108,7 +150,7 @@ export const SHORTHAND = [
   { name: 'Sections', how: 'The name on a line of its own.', show: 'Chorus\n[C]Sing it [G]out',
     add: ['Verse 1', 'Chorus', 'Bridge', 'Intro', 'Outro'].map(t => [t, { line: t }]) },
   { name: 'Repeat a section', how: 'x2 after its name, or any number: x3, x4. x 3, (x3) and 3x work too.', show: 'Chorus x2', add: [['Chorus x2', { line: 'Chorus x2', pick: '2' }]] },
-  { name: 'Repeat a few lines', how: 'Select them, tap × Repeat above the words and choose how many times. For one line, type x3 at its end.',
+  { name: 'Repeat a few lines', how: 'Highlight them, tap × Repeat above the words and choose how many times. For one line, type x3 at its end.',
     show: '{start_of_repeat: x3}\n[G]Round and [D]round\n[C]Round we [G]go\n{end_of_repeat}', add: [['× Repeat', { repeat: '| G | C | x2' }]] },
   { name: 'Solos', how: 'Any instrument works: Drum solo or Solo: Drums. A plain Solo works too.', show: 'Drum solo',
     add: ['Solo', 'Guitar solo', 'Drum solo', 'Bass solo', 'Keys solo', 'Sax solo'].map(t => [t, { line: t }]) },
