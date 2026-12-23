@@ -3,7 +3,7 @@
 //  One finger: move the page.  Two fingers: zoom.  Apple Pencil: draws (or erases / adds text).
 //  "Finger draws" toggle lets a finger draw too.
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
-import { h, icon, confirmBox, modal } from './ui.js';
+import { h, icon, confirmBox, modal, toast } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
 import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
 import { drawAnnotations, drawBanner, bannerBottom, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
@@ -252,9 +252,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       body.append(inkRow(),
         h('div', { class: 'tool-row' }, ...['thin', 'thick'].map(w => h('button', { class: 'btn small' + (prefs.width === w ? ' on' : ''), onclick: () => { prefs.width = w; savePrefs(); refreshOpts(); } }, w === 'thin' ? 'Thin line' : 'Thick line'))),
         inl ? '' : fingerRow(),
-        h('button', { class: 'btn danger small', onclick: clearPage }, 'Clear this page'));
+        h('button', { class: 'btn danger small', onclick: () => clearKind('strokes') }, 'Clear all drawings on this page'));
     } else if (name === 'erase') {
-      body.append(h('p', { class: 'hint' }, 'Rub over a line with the Pencil to remove it.'), inl ? '' : fingerRow(), h('button', { class: 'btn danger small', onclick: clearPage }, 'Clear this page'));
+      body.append(h('p', { class: 'hint' }, 'Rub over a line with the Pencil to remove it.'), inl ? '' : fingerRow(), h('button', { class: 'btn danger small', onclick: () => clearKind('strokes') }, 'Clear all drawings on this page'));
     } else if (name === 'text') {
       const tb = selTb();
       body.append(h('p', { class: 'hint' }, 'Tap the page to add a box. Tap a box to select it, tap again to type. Drag a selected box to move it.'),
@@ -268,7 +268,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
         h('button', { class: 'btn small' + ((tb ? tb.halo !== false : prefs.halo) ? ' on' : ''), onclick: () => {
           prefs.halo = !(tb ? tb.halo !== false : prefs.halo); savePrefs(); const t = selTb(); if (t) { snapshot(); t.halo = prefs.halo; renderTexts(); save(); } refreshOpts();
         } }, 'White outline')),
-        tb ? h('button', { class: 'btn danger small', onclick: () => removeText(tb.id) }, 'Delete selected text') : '');
+        tb ? h('button', { class: 'btn danger small', onclick: () => removeText(tb.id) }, 'Delete selected text') : '',
+        // mousedown: a box being typed in must not close and redraw the panel under the tap
+        h('button', { class: 'btn danger small', onmousedown: e => e.preventDefault(), onclick: () => clearKind('texts') }, 'Clear all text on this page'));
     } else if (name === 'banner') {
       const ta = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. INTRO: 4 bars drums, then riff x2', rows: 3 });
       ta.value = song.banner.text || '';
@@ -630,14 +632,18 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     save(); refreshRail();
   }
 
-  async function clearPage() {
-    const a = pageAnn(song, pi);
-    if (!a.strokes.length && !a.texts.length) return;
-    if (!await confirmBox('Clear this page?', 'Removes the drawings and text boxes on this page. The banner stays. You can undo.', 'Clear page', true)) return;
+  // Each tool clears only its own thing on this page (Muz, v1.78.0): Draw and Erase the drawings, Text the text boxes
+  async function clearKind(kind) {
+    endEdit();
+    const text = kind === 'texts', n = pageAnn(song, pi)[kind].length;
+    if (!n) { toast(text ? 'No text on this page' : 'No drawings on this page'); return; }
+    if (!await (text
+      ? confirmBox('Clear all text on this page?', `Removes ${n === 1 ? 'the text box' : `all ${n} text boxes`} on this page. Drawings and the banner stay. You can undo.`, 'Clear text', true)
+      : confirmBox('Clear all drawings on this page?', 'Removes everything drawn on this page. Text boxes and the banner stay. You can undo.', 'Clear drawings', true))) return;
     snapshot();
-    song.ann[pi] = { strokes: [], texts: [] };
-    selected = null; editing = null;
-    redrawAnn(); renderTexts(); save(); refreshRail();
+    pageAnn(song, pi)[kind] = [];
+    if (text) { selected = null; renderTexts(); } else redrawAnn();
+    save(); refreshRail(); refreshOpts();
   }
 
   function go(n) {
