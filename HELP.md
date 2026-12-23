@@ -174,6 +174,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 21. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings, text boxes or beats.
 22. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
 23. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
+24. If it says “The sheet did not draw”, your song is still saved. Tap Try again. If that doesn’t work, close the app and open it again.
 
 ## Standard sheet
 

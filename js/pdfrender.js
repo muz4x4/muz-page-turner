@@ -223,6 +223,8 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
   return job;
 }
 
+// Short of picture memory: let go of every page kept only to be quick.
+export function freePages() { for (const k of [...cache.keys()]) evict(k); }
 export function clearRenderCache() { forgetTops(); for (const k of [...cache.keys()]) evict(k); }
 
 // Draw every page of PDF bytes into canvases (Paste chords preview). Not cached.
@@ -255,12 +257,16 @@ async function withNotes(c, doc, song, i) {
   return out;
 }
 
-// song: draw what Muz has added to it on the pages too
+// Give back the memory of pictures no longer on show. An iPad can only hold so much, and counts them until their size is
+// 0: Edit Words kept them all, and Edit Song then came up blank (v1.90.1). Safe to call twice.
+export function freeCanvases(list) { for (const c of list) if (c) { c.width = 0; c.height = 0; } }
+
+// Draw what Muz has added to it on the pages too, when a song is given. The caller frees the pictures.
 export async function previewPdf(bytes, cssWidth, song = null) {
   const doc = await pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)), worker: previewWorker() }).promise;
   const out = [];
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  for (let i = 1; i <= doc.numPages; i++) {
+  try { for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     const vp1 = page.getViewport({ scale: 1 });
     const vp = page.getViewport({ scale: cssWidth * dpr / vp1.width });
@@ -272,9 +278,10 @@ export async function previewPdf(bytes, cssWidth, song = null) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: ctx, canvas: c, viewport: vp, background: '#ffffff' }).promise;
     page.cleanup();
-    out.push(song ? await withNotes(c, doc, song, i - 1) : c);
-  }
-  await doc.loadingTask.destroy();
+    out[i - 1] = c;                         // kept at once, so it is freed if the next step fails
+    if (song) out[i - 1] = await withNotes(c, doc, song, i - 1);
+  } } catch (e) { freeCanvases(out); throw e; }
+  finally { doc.loadingTask.destroy().catch(() => {}); }
   return out;
 }
 

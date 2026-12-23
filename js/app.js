@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.90.0';
+export const APP_VERSION = '1.90.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -54,6 +54,9 @@ function fixPageScroll() {
 }
 const queueFix = (ms = 0) => { if (fixQueued) return; fixQueued = true; setTimeout(fixPageScroll, ms); };
 window.addEventListener('scroll', () => queueFix(60), { passive: true });
+// A box that goes away with its window (Edit Words) says nothing in Safari, and while the keyboard is still going down the
+// iPad ignores being put back: the app stayed under the status bar (v1.90.1). So look again until it has settled.
+const settle = () => { for (const ms of [120, 450, 1000]) setTimeout(fixPageScroll, ms); };
 document.addEventListener('focusout', () => queueFix(120));
 if (window.visualViewport) window.visualViewport.addEventListener('resize', () => queueFix(150));
 window.addEventListener('orientationchange', () => setTimeout(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); }, 300));
@@ -367,6 +370,7 @@ function songRow(s, i, sel, list) {
 // Play, and every way out of it goes back to the sheet: { page, done, reopen } come from play.js.
 function openSongEditor(s, inPlay = null, back = null) {
   if (isVideoSong(s)) { videoSongEditor(s, inPlay); return; }
+  settle();
   if (editor) editor.cleanup();
   if (inPlay) {
     const layer = h('div', { class: 'play-edit' });

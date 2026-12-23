@@ -8,7 +8,7 @@
 //  Beats (beat.js): the same, but tap again opens the Beat editor, and the corner changes the size. One dropped on the banner stays on it.
 import { h, icon, confirmBox, modal, toast } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
-import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
+import { renderPage, freePages, freeCanvases, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
 import { drawAnnotations, drawStroke, drawBanner, screenLayout, bannerBottom, pageAnn, hasBanner, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS, outline, ovalPoints } from './annot.js';
 import { BEAT_SIZES, MIN_SIZE, MAX_SIZE, beatSize, beatSvg, isEmpty } from './beat.js';
 import { openBeatEditor } from './beatedit.js';
@@ -119,6 +119,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // Beside the bin of whatever is selected: send it to the page before or after (v1.84.0, Muz)
   const moveBar = h('div', { class: 'mv-bar', hidden: true });
   const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
+  // The page could not be drawn: say so, so a blank page is never taken for a lost song (v1.90.1)
+  const noPage = h('div', { class: 'ed-nopage', role: 'alert', hidden: true },
+    h('b', null, 'The sheet did not draw'),
+    h('span', null, 'Your song is still saved. The iPad may be short of memory. If this keeps happening, close the app and open it again.'),
+    h('button', { class: 'btn primary', onclick: () => { noPage.hidden = true; hiRes(); } }, 'Try again'));
   function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
   let lastError = null;
   // Before closing: everything must be saved, or the person says to drop it. false = stay in the editor.
@@ -145,7 +150,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   // “Normal size” here is the size the page opened at (v1.72.0, Muz)
   let baseZ = 1;
   const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => { const r = stage.getBoundingClientRect(); zoomAt(baseZ, r.width / 2, r.height / 2); hiRes(); } }, 'Normal size');
-  stage.append(wrap, bigPrev, bigNext, moveBar, panelEl, normal, showTab, unsavedEl);
+  stage.append(wrap, bigPrev, bigNext, moveBar, panelEl, normal, showTab, unsavedEl, noPage);
   const hint = zoomHint(stage, { title: 'Edit Song', says: () => (prefs.fingerDraw ? 'Pinch to zoom · drag with two fingers to move' : ZOOM_SAYS),
     zoom: () => [['Pinch', 'zooms the sheet in and out.'], prefs.fingerDraw ? ['Two fingers', 'move it, because “Finger draw” is on and one finger draws.'] : ['One finger', 'moves it.'], ['Normal size', 'at the bottom right goes back.']],
     points: () => [
@@ -429,11 +434,30 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     clampView(); applyView();
   }
 
-  // Draw the page, drawings and banner sharp at the current zoom.
+  // Draw the page, drawings and banner sharp at the current zoom. An iPad short of picture memory draws nothing, so
+  // let go of the pages kept only to be quick, try again, then try a smaller picture (v1.90.1).
+  const AGAIN = [150, 500, 1200, 1500];   // ms before each new try
+  let againT = null, drawnPage = -1;
   function hiRes() {
     if (!disp.w) return;
+    clearTimeout(againT);
+    const my = ++renderToken;
+    const go = async n => {
+      try { await drawSheet(my, n === AGAIN.length ? 0.5 : 1); if (my === renderToken) noPage.hidden = true; }
+      catch (e) {
+        if (my !== renderToken) return;
+        console.warn('page', pi + 1, 'try', n + 1, e);
+        freePages();
+        if (drawnPage !== pi) freeCanvases([pdfCanvas]);   // never another page's words under these graphics
+        if (n < AGAIN.length) againT = setTimeout(() => { if (my === renderToken) go(n + 1); }, AGAIN[n]);
+        else noPage.hidden = drawnPage === pi;   // the page is there, only less sharp: say nothing
+      }
+    };
+    go(0);
+  }
+  async function drawSheet(my, sharp) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const res = Math.min(dpr * Math.max(1, view.z), Math.sqrt(8e6 / Math.max(1, disp.w * (disp.h + Math.max(0, bandPx)))));
+    const res = sharp * Math.min(dpr * Math.max(1, view.z), Math.sqrt(8e6 / Math.max(1, disp.w * (disp.h + Math.max(0, bandPx)))));
     annCanvas.width = Math.round(disp.w * res);
     annCanvas.height = Math.round(disp.h * res);
     redrawAnn();
@@ -442,12 +466,22 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       bannerCanvas.height = Math.round(coverPx * res);
       paintBanner();
     }
-    const my = ++renderToken;
-    renderPage(song, pi, disp.w * res, { annotations: false }).then(c => {
-      if (my !== renderToken) return;
-      pdfCanvas.width = c.width; pdfCanvas.height = c.height;
-      pdfCanvas.getContext('2d').drawImage(c, 0, 0);
-    }).catch(e => console.error(e));
+    const c = await renderPage(song, pi, disp.w * res, { annotations: false });
+    if (my !== renderToken) return;
+    if (!c.width) throw new Error('the page was let go of');
+    drawnPage = -1;
+    pdfCanvas.width = c.width; pdfCanvas.height = c.height;
+    pdfCanvas.getContext('2d').drawImage(c, 0, 0);
+    if (!painted(pdfCanvas)) throw new Error('nothing was drawn');
+    drawnPage = pi;
+  }
+  // A drawn sheet has white paper right to its corner. Short of memory, Safari can also draw nothing without saying so.
+  let dot = null;
+  function painted(c) {
+    dot = dot || h('canvas', { width: 1, height: 1 });
+    const x = dot.getContext('2d', { willReadFrequently: true });
+    x.clearRect(0, 0, 1, 1); x.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1);
+    return x.getImageData(0, 0, 1, 1).data[3] > 0;
   }
   function paintBanner() {
     const ctx = bannerCanvas.getContext('2d');
@@ -477,7 +511,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }, true);
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved, .mv-bar')) return;   // no drawing starts on the page buttons
+    if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved, .ed-nopage, .mv-bar')) return;   // no drawing starts on the page buttons
     if (e.target.closest('.tbox .del, .pick-del, .beat .del')) return;
     const tbEl = e.target.closest('.tbox, .beat');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it
@@ -1244,6 +1278,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   function cleanup() {
     ro.disconnect(); setPedalHandler(null); hint.hide();
+    renderToken++; clearTimeout(againT);
     for (const c of [pdfCanvas, annCanvas, bannerCanvas]) { c.width = 0; c.height = 0; } // free iPad canvas memory
   }
   return { cleanup: () => { if (beatEd) beatEd.close(); endEdit(); flush(); cleanup(); } };

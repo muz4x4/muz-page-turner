@@ -254,6 +254,9 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .panel-head b { font-size: 16px; }
 .panel-body { display: flex; flex-direction: column; gap: 10px; }
 .ed-unsaved { position: absolute; z-index: 7; left: 50%; top: 10px; transform: translateX(-50%); min-height: 52px; padding: 0 20px; border: 2px solid #fff; border-radius: 26px; background: #c62f2f; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.ed-nopage { position: absolute; z-index: 6; left: 50%; top: 45%; transform: translate(-50%, -50%); width: min(420px, 80%); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: center; line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.ed-nopage[hidden] { display: none; }
+.ed-nopage b { font-size: 20px; } .ed-nopage .btn { min-height: 52px; padding: 0 24px; }
 @media (orientation: landscape) {
   .ed { flex-direction: row; }
   .ed-rail { order: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--line); width: clamp(260px, 25vw, 360px); padding: 8px 10px; gap: 8px; overflow-y: auto; overflow-x: hidden; }

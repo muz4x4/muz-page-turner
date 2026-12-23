@@ -8,7 +8,7 @@ import { applyStandard, isStandard, ORIG } from './standard.js';
 import { db } from './db.js';
 import { openBytes } from './pdfrender.js';
 import { keyName } from './transpose.js';
-import { previewPdf, resetPreviewWorker, drawPage } from './pdfrender.js';
+import { previewPdf, resetPreviewWorker, drawPage, freeCanvases } from './pdfrender.js';
 import { sheetSpot, moveSpot } from './taptext.js';
 import { sheetZoom } from './sheetzoom.js';
 import { zoomHint } from './zoomhint.js';
@@ -362,7 +362,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     function later(ms = 450) { clearTimeout(timer); timer = setTimeout(update, ms); }
     async function update() {
       const raw = ta.value;
-      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); pgs = []; drawnFrom = null; closeDoc(); bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'Preview'; return; }
+      if (!raw.trim()) { pills.replaceChildren(); prev.replaceChildren(h('p', { class: 'hint pc-empty' }, 'The sheet shows here after you paste.')); freeCanvases(pgs); pgs = []; drawnFrom = null; closeDoc(); bigPrev.hidden = bigNext.hidden = true; addBtn.disabled = true; cur = null; prevHead.textContent = 'Preview'; return; }
       const info = readBox();
       if (!nameTyped && info.name) name.value = info.name;
       if (!artistTyped && info.artist) artist.value = info.artist;
@@ -396,12 +396,13 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         // side by side on iPad: the whole page fits the height (no scrolling to see the bottom)
         if (getComputedStyle(splitEl).display === 'grid') { const at = prev.parentNode, ph = at.clientHeight - (prev.getBoundingClientRect().top - at.getBoundingClientRect().top + at.scrollTop) - 8; if (ph > 300) high = ph, w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
         const pages = await previewPdf(out.bytes, w, notes);
-        if (my !== job) return;
+        if (my !== job) return freeCanvases(pages);
         if (high) for (const c of pages) if (w * c.height / c.width > high) c.style.width = Math.floor(high * c.width / c.height) + 'px';      // the banner makes a page taller
         prev.replaceChildren(h('div', { class: 'pc-zoom-box' }, zoom.el, normal));
         if (!hinted) { hinted = true; hint.show(); }
         closeDoc(); drawnFrom = { map: out.map, from: info.from, raw, bytes: out.bytes };
-        pgs = pages; showPg(pgi, true);   // stays on the page you were looking at
+        const old = pgs; pgs = pages; showPg(pgi, true);   // stays on the page you were looking at
+        freeCanvases(old);
         if ((conv || (compare && stdSong)) && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison
       } catch (e) {
         if (my === job) { prevHead.textContent = 'Preview'; prev.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the sheet: ' + e.message + ' ', h('button', { class: 'btn small', onclick: () => { resetPreviewWorker(); update(); } }, 'Try again'))); }
@@ -463,7 +464,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         close(); toast(`Added “${nm}”`); onDone && onDone(s);
       } catch (e) { addBtn.disabled = false; toast('Could not save: ' + e.message); }
     }
-    shut = () => { job++; clearTimeout(timer); zoom.reset(); closeDoc(); };
+    shut = () => { job++; clearTimeout(timer); zoom.reset(); closeDoc(); freeCanvases(pgs); pgs = []; };
     setTimeout(update, 0);   // after the window is on screen, so the preview knows its width
   }, { mayClose: () => mayDrop(), onClose: () => { shut(); onClose && onClose(); } });
 }
