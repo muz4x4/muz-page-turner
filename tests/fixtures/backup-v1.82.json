@@ -1,0 +1,297 @@
+{
+ "app": "muz-page-turner",
+ "format": 1,
+ "exportedAt": "2026-12-23T00:00:00.000Z",
+ "setlists": [
+  {
+   "id": "base",
+   "kind": "gig",
+   "name": "Basic Set",
+   "base": true,
+   "date": "",
+   "runsheetId": "runsheet",
+   "createdAt": 0
+  },
+  {
+   "id": "gig2",
+   "kind": "gig",
+   "name": "Example Hall",
+   "base": false,
+   "date": "2026-12-31",
+   "runsheetId": null,
+   "createdAt": 5
+  },
+  {
+   "id": "set1",
+   "name": "Example Set",
+   "songIds": [
+    "song1",
+    "song2"
+   ],
+   "gigId": "base",
+   "createdAt": 1
+  },
+  {
+   "id": "set2",
+   "name": "Hall Set",
+   "songIds": [
+    "song2",
+    "video1"
+   ],
+   "gigId": "gig2",
+   "createdAt": 6
+  }
+ ],
+ "songs": [
+  {
+   "id": "song1",
+   "name": "Example Song One",
+   "pageCount": 2,
+   "pageSizes": [
+    [
+     595,
+     842
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "banner": {
+    "text": "Count in 4",
+    "color": "#f5a623",
+    "size": "m",
+    "allPages": false,
+    "beats": [
+     {
+      "id": "b2",
+      "x": 0.45,
+      "y": 0,
+      "s": 0.0098,
+      "c": "#111111",
+      "box": false,
+      "sig": true,
+      "ts": [
+       4,
+       4
+      ],
+      "grp": null,
+      "bars": [
+       [
+        {
+         "d": "h",
+         "tie": 1
+        },
+        {
+         "d": "h"
+        }
+       ]
+      ],
+      "reps": [
+       {
+        "a": 0,
+        "z": 0,
+        "n": 2
+       }
+      ]
+     }
+    ]
+   },
+   "ann": {
+    "0": {
+     "strokes": [
+      {
+       "id": "arrow1",
+       "arrow": true,
+       "c": "#1f4fd8",
+       "w": 0.007,
+       "p": [
+        0.2,
+        0.6,
+        0.5,
+        0.45
+       ]
+      }
+     ],
+     "texts": [],
+     "beats": [
+      {
+       "id": "b1",
+       "x": 0.45,
+       "y": 0.3,
+       "s": 0.0098,
+       "c": "#111111",
+       "box": false,
+       "sig": true,
+       "ts": [
+        4,
+        4
+       ],
+       "grp": null,
+       "bars": [
+        [
+         {
+          "d": "e",
+          "tr": 1,
+          "t": "E"
+         },
+         {
+          "d": "e",
+          "tr": 1,
+          "r": 1
+         },
+         {
+          "d": "e",
+          "tr": 1,
+          "tie": 1
+         },
+         {
+          "d": "q",
+          "tr": 2,
+          "t": "G"
+         },
+         {
+          "d": "e",
+          "tr": 2
+         },
+         {
+          "d": "h",
+          "tie": 1
+         }
+        ],
+        [
+         {
+          "d": "q"
+         },
+         {
+          "d": "q",
+          "dot": 1,
+          "acc": 1
+         },
+         {
+          "d": "q",
+          "dot": 1,
+          "r": 1
+         }
+        ]
+       ],
+       "reps": [
+        {
+         "a": 0,
+         "z": 1,
+         "n": 3
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "source": {
+    "type": "file",
+    "name": "one.pdf"
+   },
+   "createdAt": 1,
+   "updatedAt": 1,
+   "pdf": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUiA2IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvQ291cmllciA+PgplbmRvYmoKNCAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDU5NSA4NDJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDMgMCBSID4+ID4+IC9Db250ZW50cyA1IDAgUiA+PgplbmRvYmoKNSAwIG9iago8PCAvTGVuZ3RoIDE1NyA+PgpzdHJlYW0KQlQgL0YxIDE2IFRmIDYwIDc2MCBUZCAyMiBUTCAoRXhhbXBsZSBTb25nIE9uZSkgVGogVCogKCkgVGogVCogKEcgICAgICAgIEMpIFRqIFQqIChtYWRlIHVwIHdvcmRzIGhlcmUpIFRqIFQqIChEICAgICAgICBHKSBUaiBUKiAobW9yZSBtYWRlIHVwIHdvcmRzKSBUaiBUKiBFVAplbmRzdHJlYW0KZW5kb2JqCjYgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSAzIDAgUiA+PiA+PiAvQ29udGVudHMgNyAwIFIgPj4KZW5kb2JqCjcgMCBvYmoKPDwgL0xlbmd0aCAxMTUgPj4Kc3RyZWFtCkJUIC9GMSAxNiBUZiA2MCA3NjAgVGQgMjIgVEwgKEV4YW1wbGUgU29uZyBPbmUgcGFnZSAyKSBUaiBUKiAoKSBUaiBUKiAoRW0gICAgICAgQykgVGogVCogKHRoZSBzZWNvbmQgcGFnZSkgVGogVCogRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgOAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTIxIDAwMDAwIG4gCjAwMDAwMDAxODkgMDAwMDAgbiAKMDAwMDAwMDMxNSAwMDAwMCBuIAowMDAwMDAwNTIzIDAwMDAwIG4gCjAwMDAwMDA2NDkgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA4IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo4MTUKJSVFT0YK"
+  },
+  {
+   "id": "song2",
+   "name": "Example Song Two",
+   "pageCount": 1,
+   "pageSizes": [
+    [
+     595,
+     842
+    ]
+   ],
+   "banner": {
+    "text": "",
+    "color": "#f5a623",
+    "size": "m",
+    "allPages": false
+   },
+   "ann": {},
+   "source": {
+    "type": "file",
+    "name": "two.pdf"
+   },
+   "createdAt": 2,
+   "updatedAt": 2,
+   "pdf": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvQ291cmllciA+PgplbmRvYmoKNCAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDU5NSA4NDJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDMgMCBSID4+ID4+IC9Db250ZW50cyA1IDAgUiA+PgplbmRvYmoKNSAwIG9iago8PCAvTGVuZ3RoIDExMyA+PgpzdHJlYW0KQlQgL0YxIDE2IFRmIDYwIDc2MCBUZCAyMiBUTCAoRXhhbXBsZSBTb25nIFR3bykgVGogVCogKCkgVGogVCogKEFtICAgICAgIEYpIFRqIFQqIChhbm90aGVyIG1hZGUgdXAgbGluZSkgVGogVCogRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAxODMgMDAwMDAgbiAKMDAwMDAwMDMwOSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQ3MwolJUVPRgo=",
+   "artist": "Example Artist",
+   "key": {
+    "orig": {
+     "pc": 9,
+     "minor": true
+    },
+    "detected": {
+     "pc": 9,
+     "minor": true
+    },
+    "to": 11,
+    "set": true
+   },
+   "std": {
+    "on": true,
+    "cp": "[Am]another made up line"
+   },
+   "pdfOrig": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvQ291cmllciA+PgplbmRvYmoKNCAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDU5NSA4NDJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDMgMCBSID4+ID4+IC9Db250ZW50cyA1IDAgUiA+PgplbmRvYmoKNSAwIG9iago8PCAvTGVuZ3RoIDExMyA+PgpzdHJlYW0KQlQgL0YxIDE2IFRmIDYwIDc2MCBUZCAyMiBUTCAoRXhhbXBsZSBTb25nIFR3bykgVGogVCogKCkgVGogVCogKEFtICAgICAgIEYpIFRqIFQqIChhbm90aGVyIG1hZGUgdXAgbGluZSkgVGogVCogRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAxODMgMDAwMDAgbiAKMDAwMDAwMDMwOSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQ3MwolJUVPRgo="
+  },
+  {
+   "id": "runsheet",
+   "kind": "runsheet",
+   "name": "Example Run Sheet",
+   "pageCount": 1,
+   "pageSizes": [
+    [
+     595,
+     842
+    ]
+   ],
+   "banner": {
+    "text": "",
+    "color": "#f5a623",
+    "size": "m",
+    "allPages": false
+   },
+   "ann": {},
+   "source": {
+    "type": "file",
+    "name": "run.pdf"
+   },
+   "createdAt": 3,
+   "updatedAt": 3,
+   "pdf": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvQ291cmllciA+PgplbmRvYmoKNCAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDU5NSA4NDJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDMgMCBSID4+ID4+IC9Db250ZW50cyA1IDAgUiA+PgplbmRvYmoKNSAwIG9iago8PCAvTGVuZ3RoIDU3ID4+CnN0cmVhbQpCVCAvRjEgMTYgVGYgNjAgNzYwIFRkIDIyIFRMIChFeGFtcGxlIFJ1biBTaGVldCkgVGogVCogRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAxODMgMDAwMDAgbiAKMDAwMDAwMDMwOSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQxNgolJUVPRgo="
+  },
+  {
+   "id": "video1",
+   "name": "Example Video",
+   "pageCount": 0,
+   "pageSizes": [],
+   "youtube": "AAAAAAAAAAA",
+   "banner": {
+    "text": "",
+    "color": "#f5a623",
+    "size": "m",
+    "allPages": false
+   },
+   "ann": {},
+   "source": {
+    "type": "youtube",
+    "id": "AAAAAAAAAAA"
+   },
+   "createdAt": 7,
+   "updatedAt": 7,
+   "pdf": null
+  }
+ ],
+ "keymap": {
+  "next": [
+   "ArrowRight",
+   " "
+  ],
+  "back": [
+   "ArrowLeft"
+  ]
+ }
+}
