@@ -89,7 +89,7 @@ test('a box low on the screen slides only far enough to clear the keyboard', asy
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1140 - 774 + 8);
 });
 
-test('Edit Song: Shift with an arrow highlights in a text box, and the pedal still turns the page', async ({ page }) => {
+test('Edit Song: Shift with an arrow highlights in a text box, and the pedal turns the page once typing ends', async ({ page }) => {
   await openApp(page);
   await restore(page, fixture('backup-v1.65.json'));
   await page.locator('#modeSw [data-m=full]').click();
@@ -103,6 +103,7 @@ test('Edit Song: Shift with an arrow highlights in a text box, and the pedal sti
   for (let i = 0; i < 4; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(150); }
   await expect(at).toHaveText('Page 1 of 2');
   expect(await words.evaluate(t => [t.selectionStart, t.selectionEnd])).toEqual([5, 9]);
+  await page.locator('.ed .rail-page').click();   // typing ends (v1.80.4: until then a plain arrow moves the cursor)
   await page.keyboard.press('ArrowRight');   // the pedal: no Shift
   await expect(at).toHaveText('Page 2 of 2');
 });

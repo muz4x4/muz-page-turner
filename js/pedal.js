@@ -1,6 +1,6 @@
 // BlueTurn pedal = a Bluetooth keyboard. We listen on window in the CAPTURE phase,
 // so pedal keys are seen before anything else (including a focused text box)
-// and always turn the page.
+// and turn the page. The one exception: in Edit Song, arrows move the cursor while you type (v1.80.4, Muz).
 
 const DEFAULT_MAP = {
   next: ['ArrowRight', 'ArrowDown', 'PageDown', ' '],
@@ -10,6 +10,7 @@ const LS_KEY = 'mpt.keymap';
 
 let keymap = load();
 let handler = null;     // (dir: 'next'|'back', key) => void
+let arrowsType = false; // this screen lets the arrow keys move the cursor in a text box
 let learning = null;    // { dir, resolve }
 let listeners = new Set(); // indicator listeners (key, dir)
 let lastAt = 0;
@@ -26,7 +27,7 @@ function save() { localStorage.setItem(LS_KEY, JSON.stringify(keymap)); }
 export function getKeymap() { return keymap; }
 export function resetKeymap() { keymap = structuredClone(DEFAULT_MAP); save(); }
 export function setKeymap(m) { keymap = m; save(); }
-export function setPedalHandler(fn) { handler = fn; }
+export function setPedalHandler(fn, opts = {}) { handler = fn; arrowsType = !!opts.arrowsType; }
 export function onPedalSeen(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 export function keyLabel(k) {
@@ -53,6 +54,15 @@ function dirFor(key) {
   return null;
 }
 
+// A key that belongs to the text box being typed in, not to the pedal.
+function forTyping(e) {
+  if (!isTyping(e.target)) return false;
+  return !handler                                      // outside Play and the editor there is no page to turn
+    || e.key.length === 1                              // Space and other printable keys are typed
+    || e.shiftKey                                      // Shift + arrow highlights; the pedal never holds Shift (v1.73.1, Muz)
+    || (arrowsType && e.key.startsWith('Arrow'));      // Page Up and Page Down still turn the page
+}
+
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (learning) {
@@ -70,12 +80,7 @@ window.addEventListener('keydown', e => {
   }
   const dir = dirFor(e.key);
   if (!dir) return;
-  // Printable keys (like Space) are still typed into a text box; arrows and Page keys never are.
-  if (e.key.length === 1 && isTyping(e.target)) return;
-  // Shift + arrow highlights text. The pedal never holds Shift, so in a text box this is not a pedal press (v1.73.1, Muz).
-  if (e.shiftKey && isTyping(e.target)) return;
-  // Outside Play and the editor (no page to turn), arrows work normally in text fields.
-  if (!handler && isTyping(e.target)) return;
+  if (forTyping(e)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   for (const fn of listeners) fn(e.key, dir);
@@ -87,6 +92,5 @@ window.addEventListener('keydown', e => {
 }, true);
 
 window.addEventListener('keyup', e => {
-  const dir = dirFor(e.key);
-  if (dir && !(e.shiftKey && isTyping(e.target)) && !(e.key.length === 1 && isTyping(e.target)) && !(!handler && isTyping(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (dirFor(e.key) && !forTyping(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);

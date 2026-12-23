@@ -222,6 +222,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   let optsFor = null;
   // Banner and Key: inline sections in the landscape panel, pop-up panels in portrait.
   function secTap(name) {
+    endEdit();
     if (inline()) { prefs.landOpen[name] = !prefs.landOpen[name]; savePrefs(); refreshSec(name); refreshRail(); }
     else togglePanel(name);
   }
@@ -248,6 +249,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   // ---------- panels (one at a time) ----------
   function toolTap(m) {
+    if (m !== 'text') endEdit();   // done typing: the pedal turns pages again
     if (prefs.mode !== m) pick(null);
     if (inline()) { if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); } refreshOpts(); }
     else if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); openPanel(m); }
@@ -443,6 +445,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const pagePt = e => { const r = annCanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   const onPage = p => p.x >= 0 && p.x <= 1 && p.y >= Math.max(0, coverPx - bandPx) / disp.h && p.y <= 1;   // not on the banner
 
+  // A touch anywhere else ends typing in the banner, so the pedal turns pages again (v1.80.4). The page cancels
+  // its touches, so the iPad would leave the cursor in the box.
+  root.addEventListener('pointerdown', e => {
+    const a = document.activeElement;
+    if (a && a.matches('.banner-text') && root.contains(a) && e.target !== a) a.blur();
+  }, true);
+
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
     if (e.target.closest('.tbox .del, .pick-del')) return;
@@ -471,6 +480,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (grab) { g = { type: 'move', id: e.pointerId, st: selDrawing(), part: grab, p, p0: [...selDrawing().p], s: sp, moved: false }; return; }
     const drawMode = prefs.mode === 'erase' || (prefs.mode === 'draw' && prefs.drawTool !== 'select');
     if ((!tb || selected !== tb.id) && drawMode && draws && onPage(p)) {   // draw straight over unselected text
+      endEdit();
       pick(null);
       snapshot();
       if (prefs.mode === 'erase') { g = { type: 'erase', id: e.pointerId, hit: false }; eraseAt(p.x, p.y); }
@@ -833,7 +843,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     }, 120);
   });
   ro.observe(stage);
-  setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)));
+  setPedalHandler(dir => go(pi + (dir === 'next' ? 1 : -1)), { arrowsType: true });
   refreshRail();
   refreshOpts();
   refreshSec('banner'); refreshSec('key');
