@@ -2,6 +2,7 @@
 import { PDFDocument, StandardFonts, rgb, degrees, LineCapStyle, drawSvgPath, drawObject, setGraphicsState, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
 import { loadPdfBytes, readyBanner, blankTop } from './pdfrender.js';
 import { arrowShape, bannerLayout, bandFor, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
+import { beatLayout } from './beat.js';
 import { songShift, targetKey, transposeChords } from './transpose.js';
 
 function hex(c) {
@@ -78,6 +79,20 @@ export async function exportAnnotatedPdf(song) {
     page.pushOperators(pushGraphicsState(), setGraphicsState(blend), drawObject(page.node.newXObject('MptNotes', group)), popGraphicsState());
   }
 
+  // x, y: its corner, measured from the top of the space `top` points up. The same layout as on the screen (beat.js).
+  function drawBeat(page, b, x, y, sp, top, color = b.c) {
+    const L = beatLayout(b), fill = hex(b.box ? b.c : color);
+    if (b.box) page.drawRectangle({ x, y: top - y - L.h * sp, width: L.w * sp, height: L.h * sp, color: rgb(1, 1, 1) });
+    page.drawSvgPath(L.path, { x, y: top - y + L.y0 * sp, scale: sp, color: fill, borderWidth: 0 });
+    for (const n of L.names) {
+      const t = safeText(bold, n.t);
+      let size = 2.15 * sp;
+      const room = n.w * 1.06 * sp, tw = bold.widthOfTextAtSize(t, size);
+      if (tw > room) size *= room / tw;
+      page.drawText(t, { x: x + (n.x + n.w / 2) * sp - bold.widthOfTextAtSize(t, size) / 2, y: top - y - L.nameY * sp, size, font: bold, color: fill });
+    }
+  }
+
   function drawNotes(page, i, W, H, m) {
     // Transposed chords: white out the old chord name and write the new one.
     if (shift) for (const { ch, text } of transposeChords(song, i)) {
@@ -91,7 +106,7 @@ export async function exportAnnotatedPdf(song) {
     if (hasBanner(song, i)) {
       // The banner goes over the blank top margin, as on the screen. The page gets taller if it needs
       // more room than that, and shorter if the margin is bigger than the banner (band below 0).
-      const L = bannerLayout({ banner: { ...song.banner, text: safeText(bold, song.banner.text) } }, W,
+      const L = bannerLayout({ banner: { ...song.banner, text: safeText(bold, song.banner.text || '') } }, W,
         (t, f) => bold.widthOfTextAtSize(t, f));
       const band = bandFor(L, song, i, W, H, blankTop(song, i));
       const at = (u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
@@ -102,8 +117,9 @@ export async function exportAnnotatedPdf(song) {
       const top = H + band;
       page.drawRectangle({ x: L.x, y: top - L.y - L.h, width: L.w, height: L.h, color: hex(L.color) });
       L.lines.forEach((line, k) => {
-        page.drawText(line, { x: L.x + L.padX, y: top - (L.y + L.padY + L.lineH * k + L.font * 0.95), size: L.font, font: bold, color: hex(inkOn(L.color)) });
+        page.drawText(line, { x: L.x + L.padX, y: top - (L.textY + L.lineH * k + L.font * 0.95), size: L.font, font: bold, color: hex(inkOn(L.color)) });
       });
+      for (const q of L.beats) drawBeat(page, q.beat, q.x, q.y, q.sp, top, inkOn(L.color));
     }
     const a = song.ann && song.ann[i];
     if (!a) return;
@@ -124,5 +140,6 @@ export async function exportAnnotatedPdf(song) {
         page.drawText(line, { x, y, size, font: bold, color: hex(tb.c) });
       });
     }
+    for (const b of a.beats || []) drawBeat(page, b, b.x * W, b.y * H, b.s * W, H);
   }
 }

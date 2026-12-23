@@ -42,7 +42,7 @@ export function sendDialog(currentSet) {
     }
     const oPdf = optTile('Song PDFs', '', true);
     const oYt = optTile('YouTube links and start marks', '', true);
-    const oNotes = optTile('My notes', 'Banners, drawings and text boxes. Leave off to send clean sheets.', false);
+    const oNotes = optTile('My notes', 'Banners, drawings, text boxes and beats. Leave off to send clean sheets.', false);
     const oRs = optTile('The gig’s Run Sheet', 'Only when sending a whole gig', false);
     [oPdf, oYt, oNotes, oRs].forEach(o => o.box.addEventListener('change', update));
     const info = h('div', { class: 'snd-info' });
@@ -107,13 +107,13 @@ async function songOut(s, o) {
   const out = { ...s };
   delete out.ytPos;
   delete out.std;   // a friend gets the sheet in use; the kept original (standard sheet songs) stays here
-  if (!o.notes) { out.banner = { ...(s.banner || {}), text: '' }; out.ann = {}; }
+  if (!o.notes) { out.banner = { ...(s.banner || {}), text: '', beats: undefined }; out.ann = {}; }
   if (!o.youtube) { delete out.youtube; delete out.ytStart; delete out.ytRate; }
   out.pdf = null;
   if (o.pdfs && !isVideoSong(s)) { const r = await db.get('pdfs', s.id); out.pdf = r ? toBase64(r.data) : null; }
   return out;
 }
-async function buildFile({ gigs, sets }, o) {
+export async function buildFile({ gigs, sets }, o) {
   const out = { app: 'muz-page-turner', format: 1, send: 1, exportedAt: new Date().toISOString(), opts: o, gigs: [], sets: [], songs: [] };
   const ids = new Set();
   for (const g of gigs) {

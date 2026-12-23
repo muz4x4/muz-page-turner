@@ -56,6 +56,8 @@ function colourChords(l) {
 // Does a sheet made before v1.72.0 look different now? Only with a repeat or a row of coloured chords.
 export const looksNew = text => /start_of_repeat/i.test(text) || text.split('\n').some(l => !!colourChords(l) || /(^|[\s(\[*{:>])([x×]\s?\d{1,2}|\d{1,2}[x×])(?=[\s)\]|}:<]|$)/i.test(l));
 // Does it have a section name on a grey band?
+// Nothing on the line under the title but the date: before v1.81.0 the first grey band ran into it
+export const onlyDate = x => !x.artist && !(x.key && x.key.orig) && !parseSong(x.chordpro.text).capo;
 export const hasBand = text => parseSong(text).items.some(it => it.type === 'tag');
 // A solo that names its instrument, other than "Guitar solo", which already was a section before v1.75.0
 export const hasSolo = text => text.split('\n').some(l => { const p = stripColours(l), s = /solo/i.test(p) && !/\{\s*start_of/i.test(p) && sectionLabel(p.trim()); return !!s && /solo/i.test(s.label) && !/^(guitar )?solo( \d+)?$/i.test(s.label); });
@@ -685,7 +687,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   // Header style (design options for Muz, v1.47.1): 'A' plain, 'B' page pill, 'C' dark band. Title + page number on every page.
   const hdr = extra.hdr || 'A';
   const bandH = 34;
-  const headH = (hdr === 'C' ? bandH + 6 : 22 + 14) + (artist || tk || song.capo ? 18 : 0) + 10;
+  const headH = (hdr === 'C' ? bandH + 6 : 22 + 14) + (artist || tk || song.capo || extra.date ? 18 : 0) + 10;
   // Later pages: music starts at the same height as on page 1 (Muz, v1.47.1)
 
   const plan = fs => {

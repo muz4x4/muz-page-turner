@@ -1,0 +1,229 @@
+import { test, expect, openApp, restore, fixture, makeBackup } from './helpers.js';
+
+// Beats (v1.81.0, Muz): a few bars of rhythm made in the Beat editor, on the sheet or on the banner.
+const BEAT = { id: 'b1', x: 0.3, y: 0.4, s: 0.0098, c: '#ff0000', box: false, sig: true, ts: [4, 4], grp: null,
+  bars: [[{ d: 'q', t: 'E' }, { d: 'e', t: 'G' }, { d: 'e', t: 'F♯' }, { d: 'q', r: 1 }, { d: 'q' }]] };
+
+async function openEditor(page, { beats = [], held = [], text = 'Count in 4', pages = 2 } = {}) {
+  await openApp(page);
+  const id = await page.evaluate(async ([beats, held, text, pages]) => {
+    const { PDFDocument, rgb } = await import('/vendor/pdf-lib/pdf-lib.esm.min.js');
+    const { addSongFromPdf, saveSong } = await import('/js/store.js');
+    const d = await PDFDocument.create();
+    for (let i = 0; i < pages; i++) d.addPage([595, 842]).drawRectangle({ x: 60, y: 760, width: 475, height: 20, color: rgb(0, 0, 0) });
+    const s = await addSongFromPdf('Made up', (await d.save()).slice().buffer, { type: 'file', name: 'x' });
+    s.banner = { text, color: '#f5a623', size: 'm', allPages: false, ...(held.length ? { beats: held } : {}) };
+    if (beats.length) s.ann = { 0: { strokes: [], texts: [], beats } };
+    // the app reads a new song's key in the background, but never while Edit Song is open: have that done first
+    await (await import('/js/transpose.js')).analyseSong(s);
+    await saveSong(s);
+    const el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;z-index:50;display:grid'; document.body.append(el);
+    (await import('/js/editor.js')).openEditor(el, s, { onDone() {} });
+    return s.id;
+  }, [beats, held, text, pages]);
+  await expect(page.locator('.ed .rail-page')).toHaveText(`Page 1 of ${pages}`);
+  await expect.poll(() => page.evaluate(() => !!document.querySelector('.ed .page-area').offsetWidth)).toBe(true);
+  await page.waitForTimeout(300);
+  return id;
+}
+// what is really stored on the device
+const saved = (page, id) => page.evaluate(async i => { const s = await (await import('/js/db.js')).db.get('songs', i); return { page: (s.ann[0] || {}).beats || [], banner: s.banner.beats || [] }; }, id);
+const bt = page => page.locator('.ed .bt');
+const tap = (page, name) => bt(page).getByRole('button', { name, exact: true }).click();
+const says = page => bt(page).locator('.bt-strip .say').allTextContents();
+const onSheet = page => page.locator('.ed .beat');
+const centre = async loc => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+async function drag(page, a, b) {
+  await page.mouse.move(...a); await page.mouse.down();
+  await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 }); await page.mouse.move(...b, { steps: 4 });
+  await page.mouse.up();
+}
+const chosen = page => page.evaluate(() => { const s = document.querySelector('.bt-strip .sel'); return s ? Math.round(+s.getAttribute('x')) : null; });
+
+for (const [shape, size] of [['iPad', { width: 820, height: 1180 }], ['iPad sideways', { width: 1180, height: 820 }], ['iPhone', { width: 390, height: 844 }]])
+  test(`make a beat, move it, resize it by its corner and edit it again: ${shape}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const id = await openEditor(page);
+    await page.getByRole('button', { name: 'New beat' }).click();
+    for (const n of ['Crotchet', 'Quaver', 'Quaver', 'Crotchet rest', 'Crotchet', 'Minim']) await tap(page, n);
+    expect(await says(page)).toEqual(['✓ Bar 1', 'Bar 2: 2 beats left']);
+    await tap(page, 'Put on sheet');
+    await expect(onSheet(page)).toHaveClass(/sel/);
+    await expect.poll(async () => (await saved(page, id)).page.map(b => b.bars)).toEqual([[[{ d: 'q' }, { d: 'e' }, { d: 'e' }, { d: 'q', r: 1 }, { d: 'q' }], [{ d: 'h' }]]]);
+    const r0 = await onSheet(page).boundingBox(), at = await centre(onSheet(page));
+    await drag(page, at, [at[0] + 20, at[1] + 40]);
+    const r1 = await onSheet(page).boundingBox();
+    expect(r1.x - r0.x).toBeCloseTo(20, 0); expect(r1.y - r0.y).toBeCloseTo(40, 0);
+    await drag(page, [r1.x + r1.width, r1.y + r1.height], [r1.x + r1.width * 1.3, r1.y + r1.height * 1.3]);
+    const r2 = await onSheet(page).boundingBox();
+    expect(r2.width / r1.width).toBeCloseTo(1.3, 1);
+    expect(r2.width / r2.height, 'the same shape').toBeCloseTo(r1.width / r1.height, 1);
+    expect(Math.abs(r2.x - r1.x) + Math.abs(r2.y - r1.y), 'the other corner stays').toBeLessThan(2);
+    await expect.poll(async () => (await saved(page, id)).page[0].s).toBeGreaterThan(0.012);
+    const before = (await saved(page, id)).page[0];
+    await page.mouse.click(...await centre(onSheet(page)));      // it is selected, so this opens it
+    await expect(bt(page)).toBeVisible();
+    await tap(page, 'Minim');
+    await tap(page, 'Save');
+    await expect.poll(async () => (await saved(page, id)).page[0].bars[1]).toEqual([{ d: 'h' }, { d: 'h' }]);
+    expect((await saved(page, id)).page[0]).toMatchObject({ x: before.x, y: before.y, s: before.s });
+    for (let i = 0; i < 4; i++) await page.locator('.ed .rail-btn', { hasText: 'Undo' }).click();
+    await expect(onSheet(page)).toHaveCount(0);
+    await expect.poll(async () => (await saved(page, id)).page).toEqual([]);
+  });
+
+test('the bars follow the time signature, and say what is missing or over', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: 'New beat' }).click();
+  await tap(page, '3/4');
+  for (let i = 0; i < 4; i++) await tap(page, 'Crotchet');
+  expect(await says(page)).toEqual(['✓ Bar 1', 'Bar 2: 2 beats left']);
+  await tap(page, 'Dot');
+  expect(await says(page)).toEqual(['✓ Bar 1', 'Bar 2: 1½ beats left']);
+  await tap(page, 'Semibreve');
+  expect((await says(page))[1]).toBe('Bar 2: 2½ beats over');
+  await tap(page, 'Delete note'); await tap(page, 'Delete note');
+  expect(await says(page)).toEqual(['✓ Bar 1']);
+  await tap(page, 'Whole bar rest');
+  expect(await says(page)).toEqual(['✓ Bar 1', '✓ Bar 2']);
+  await tap(page, 'Copy bar');
+  expect(await says(page)).toHaveLength(3);
+  await tap(page, 'Custom');
+  await tap(page, 'Bottom 8');
+  for (let i = 0; i < 4; i++) await bt(page).getByRole('button', { name: 'Top number up' }).click();
+  await expect(bt(page).getByRole('button', { name: '7/8 custom' })).toBeVisible();
+  expect(await says(page)).toEqual(['Bar 1: 1 quaver left', '✓ Bar 2', '✓ Bar 3']);
+  await tap(page, '3+2+2');
+  await expect(bt(page).getByRole('button', { name: '3+2+2' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('quavers are joined by the beat, and by the chosen way in 7/8', async ({ page }) => {
+  await openApp(page);
+  const beams = await page.evaluate(async () => {
+    const { beatLayout } = await import('/js/beat.js');
+    // a beam is the only thing half a space thick, along the top of the stems
+    const count = (ts, grp, n) => (beatLayout({ ts, grp, sig: false, s: 0.01, bars: [Array.from({ length: n }, () => ({ d: 'e' }))] }).path.match(/M[\d.]+ -2L[\d.]+ -2L[\d.]+ -1\.5L/g) || []).length;
+    return [count([4, 4], null, 8), count([3, 4], null, 6), count([6, 8], null, 6), count([7, 8], [2, 2, 3], 7), count([12, 8], null, 12)];
+  });
+  expect(beams).toEqual([4, 3, 2, 3, 4]);
+});
+
+test('arrow keys go from note to note and never turn the page; Delete removes one; they move the cursor in a name', async ({ page }) => {
+  const id = await openEditor(page, { beats: [BEAT] });
+  await page.mouse.click(...await centre(onSheet(page)));
+  await page.mouse.click(...await centre(onSheet(page)));
+  await expect(bt(page)).toBeVisible();
+  const press = async k => { await page.waitForTimeout(140); await page.keyboard.press(k); return chosen(page); };
+  const last = await press('ArrowLeft'), before = await press('ArrowLeft'), first = await press('ArrowUp');
+  expect(before).toBeLessThan(last); expect(first).toBeLessThan(before);
+  expect(await press('ArrowRight')).toBe(before);
+  await press('PageDown'); await press('PageUp');                 // a pedal set to page keys does the same
+  expect(await chosen(page)).toBe(before);
+  await press('Delete');                                         // the crotchet rest goes
+  expect(await says(page)).toEqual(['Bar 1: 1 beat left']);
+  await tap(page, 'Type…');
+  const box = bt(page).getByRole('textbox', { name: 'Name under the note' });
+  await box.fill('ab');
+  await page.waitForTimeout(140);
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.type('x'); await page.keyboard.press('Backspace'); await page.keyboard.type('c');
+  await expect(box).toHaveValue('acb');
+  await page.keyboard.press('Enter');
+  await tap(page, 'Save');
+  await expect(page.locator('.ed .rail-page')).toHaveText('Page 1 of 2');
+  await expect.poll(async () => (await saved(page, id)).page[0].bars[0].map(n => n.t || n.d)).toEqual(['E', 'G', 'acb', 'q']);
+  await page.waitForTimeout(140);
+  await page.keyboard.press('ArrowRight');                       // back on the sheet, the pedal turns pages again
+  await expect(page.locator('.ed .rail-page')).toHaveText('Page 2 of 2');
+});
+
+test('a beat dropped on the banner stays on it, the banner grows, and it can be taken off again', async ({ page }) => {
+  const id = await openEditor(page, { beats: [BEAT] });
+  const banner = page.locator('.ed .banner-cv'), small = await banner.boundingBox();
+  await page.mouse.click(...await centre(onSheet(page)));
+  await drag(page, await centre(onSheet(page)), [small.x + small.width * 0.65, small.y + small.height / 2]);
+  await expect.poll(async () => { const s = await saved(page, id); return [s.page.length, s.banner.length]; }).toEqual([0, 1]);
+  const big = await banner.boundingBox(), on = await onSheet(page).boundingBox();
+  expect(big.height).toBeGreaterThan(small.height + 10);
+  expect(on.y).toBeGreaterThan(big.y); expect(on.y + on.height).toBeLessThan(big.y + big.height);
+  await drag(page, await centre(onSheet(page)), [big.x + big.width / 2, big.y + 500]);
+  await expect.poll(async () => { const s = await saved(page, id); return [s.page.length, s.banner.length]; }).toEqual([1, 0]);
+  expect((await banner.boundingBox()).height).toBeCloseTo(small.height, 0);
+  await page.locator('.ed .rail-btn', { hasText: 'Undo' }).click();
+  await expect.poll(async () => (await saved(page, id)).banner.length).toBe(1);
+});
+
+test('Play and the PDF with notes show a beat in the same place, on the sheet and on the banner', async ({ page }) => {
+  await openApp(page);
+  const r = await page.evaluate(async beat => {
+    const { PDFDocument } = await import('/vendor/pdf-lib/pdf-lib.esm.min.js'), { addSongFromPdf } = await import('/js/store.js');
+    const { renderPage, openBytes, drawPage } = await import('/js/pdfrender.js'), { exportAnnotatedPdf } = await import('/js/export.js');
+    const d = await PDFDocument.create(); d.addPage([595, 842]);
+    const box = (c, is) => {
+      const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, u = 595 / c.width; let b = [9e9, 9e9, -1, -1];
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (is(g[k], g[k + 1], g[k + 2])) b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }
+      return b.map(n => n * u);
+    };
+    const out = [];
+    for (const color of ['#f5a623', '#ffffff']) {
+      const s = await addSongFromPdf('Made up', (await d.save()).slice().buffer, { type: 'file', name: 'x' });
+      s.ann = { 0: { strokes: [], texts: [], beats: [beat] } };
+      s.banner = { text: '', color, size: 'm', allPages: false, beats: [{ ...beat, id: 'b2', x: 0.5 }] };
+      const doc = await openBytes((await exportAnnotatedPdf(s)).slice().buffer);
+      for (const c of [await renderPage(s, 0, 1190), (await drawPage(doc, 1, 1190)).canvas]) out.push([box(c, (r, g, b) => r > 200 && g < 80 && b < 80), box(c, (r, g, b) => r < 60 && g < 60 && b < 60)]);
+    }
+    return out;
+  }, BEAT);
+  for (const [seen, pdf] of [[r[0], r[1]], [r[2], r[3]]]) for (const k of [0, 1]) {
+    expect(seen[k][2] - seen[k][0], 'it is there').toBeGreaterThan(60);
+    for (let i = 0; i < 4; i++) expect(Math.abs(seen[k][i] - pdf[k][i])).toBeLessThan(2.5);
+  }
+});
+
+test('opening Edit Song or the Beat editor and leaving changes nothing', async ({ page }) => {
+  const id = await openEditor(page, { beats: [BEAT] });
+  const all = () => page.evaluate(async i => JSON.stringify(await (await import('/js/db.js')).db.get('songs', i)), id);
+  const was = await all();
+  await page.mouse.click(...await centre(onSheet(page)));
+  await page.mouse.click(...await centre(onSheet(page)));
+  await tap(page, 'Crotchet');
+  await tap(page, 'Cancel');
+  await page.getByRole('button', { name: 'Leave' }).click();
+  await expect(bt(page)).toHaveCount(0);
+  await page.locator('.ed').getByRole('button', { name: 'Done', exact: true }).click();
+  await page.waitForTimeout(500);
+  expect(await all()).toBe(was);
+});
+
+test('a backup with beats comes back the same', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.81.json'));
+  const beats = d => { const s = d.songs.find(x => x.id === 'song1'); return [s.ann[0].beats, s.banner.beats]; };
+  expect(beats(await makeBackup(page))).toEqual(beats(JSON.parse(fixture('backup-v1.81.json'))));
+});
+
+test('the date under the title is clear of the first grey band when there is no artist or key', async ({ page }) => {
+  await openApp(page);
+  const [plain, artist] = await page.evaluate(async () => {
+    const { makeSheetPdf } = await import('/js/chordpro.js'), { openBytes, drawPage } = await import('/js/pdfrender.js');
+    const top = async extra => {
+      const { bytes } = await makeSheetPdf('{start_of_verse: Verse}\nMade up words', { size: 'm' }, null, { name: 'Made Up', date: '23 Dec 2026', ...extra });
+      const { canvas: c } = await drawPage(await openBytes(bytes.slice().buffer), 1, 595), g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (let y = 0; y < c.height; y++) { const k = (y * c.width + Math.round(c.width * .8)) * 4; if (g[k] > 200 && g[k] < 240) return y; }
+    };
+    return [await top({}), await top({ artist: 'Example Band' })];
+  });
+  expect(plain).toBeGreaterThan(0);
+  expect(plain).toBe(artist);
+});
+
+test('sending a set without my notes leaves the beats out, and with my notes takes them along', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.81.json'));
+  const [clean, noted] = await page.evaluate(async () => {
+    const { buildFile } = await import('/js/send.js');
+    const sent = async notes => { const f = JSON.parse(await buildFile({ gigs: [], sets: [{ name: 'Set', songIds: ['song1'] }] }, { notes })); return f.songs.map(s => [(s.ann[0] || {}).beats || [], s.banner.beats || []].map(b => b.length)); };
+    return [await sent(false), await sent(true)];
+  });
+  expect(clean).toEqual([[0, 0]]);
+  expect(noted).toEqual([[1, 1]]);
+});
