@@ -4,6 +4,9 @@ import { test, expect, openApp, restore, fixture, makeBackup } from './helpers.j
 const BEAT = { id: 'b1', x: 0.3, y: 0.4, s: 0.0098, c: '#ff0000', box: false, sig: true, ts: [4, 4], grp: null,
   bars: [[{ d: 'q', t: 'E' }, { d: 'e', t: 'G' }, { d: 'e', t: 'F♯' }, { d: 'q', r: 1 }, { d: 'q' }]] };
 
+// v1.82.0: triplets (one with a rest, one long and short, one with an accent), ties and repeats
+const BEAT82 = { ...BEAT, bars: [[{ d: 'e', tr: 1, t: 'E' }, { d: 'e', tr: 1, r: 1 }, { d: 'e', tr: 1, tie: 1 }, { d: 'q', tr: 2 }, { d: 'e', tr: 2 }, { d: 'h', tie: 1 }], [{ d: 'q', tr: 1, acc: 1 }, { d: 'q', tr: 1 }, { d: 'q', tr: 1 }, { d: 'h', tie: 1 }]], reps: [{ a: 0, z: 0, n: 3 }, { a: 1, z: 1, n: 2 }] };
+
 async function openEditor(page, { beats = [], held = [], text = 'Count in 4', pages = 2 } = {}) {
   await openApp(page);
   const id = await page.evaluate(async ([beats, held, text, pages]) => {
@@ -152,7 +155,7 @@ test('a beat dropped on the banner stays on it, the banner grows, and it can be 
   await expect.poll(async () => (await saved(page, id)).banner.length).toBe(1);
 });
 
-test('Play and the PDF with notes show a beat in the same place, on the sheet and on the banner', async ({ page }) => {
+for (const [what, beat] of [['a beat', BEAT], ['triplets, ties and repeats', BEAT82]]) test(`Play and the PDF with notes show ${what} in the same place, on the sheet and on the banner`, async ({ page }) => {
   await openApp(page);
   const r = await page.evaluate(async beat => {
     const { PDFDocument } = await import('/vendor/pdf-lib/pdf-lib.esm.min.js'), { addSongFromPdf } = await import('/js/store.js');
@@ -172,7 +175,7 @@ test('Play and the PDF with notes show a beat in the same place, on the sheet an
       for (const c of [await renderPage(s, 0, 1190), (await drawPage(doc, 1, 1190)).canvas]) out.push([box(c, (r, g, b) => r > 200 && g < 80 && b < 80), box(c, (r, g, b) => r < 60 && g < 60 && b < 60)]);
     }
     return out;
-  }, BEAT);
+  }, beat);
   for (const [seen, pdf] of [[r[0], r[1]], [r[2], r[3]]]) for (const k of [0, 1]) {
     expect(seen[k][2] - seen[k][0], 'it is there').toBeGreaterThan(60);
     for (let i = 0; i < 4; i++) expect(Math.abs(seen[k][i] - pdf[k][i])).toBeLessThan(2.5);
@@ -194,11 +197,11 @@ test('opening Edit Song or the Beat editor and leaving changes nothing', async (
   expect(await all()).toBe(was);
 });
 
-test('a backup with beats comes back the same', async ({ page }) => {
+for (const v of ['v1.81', 'v1.82']) test(`a backup with beats comes back the same: ${v}`, async ({ page }) => {
   await openApp(page);
-  await restore(page, fixture('backup-v1.81.json'));
+  await restore(page, fixture(`backup-${v}.json`));
   const beats = d => { const s = d.songs.find(x => x.id === 'song1'); return [s.ann[0].beats, s.banner.beats]; };
-  expect(beats(await makeBackup(page))).toEqual(beats(JSON.parse(fixture('backup-v1.81.json'))));
+  expect(beats(await makeBackup(page))).toEqual(beats(JSON.parse(fixture(`backup-${v}.json`))));
 });
 
 test('the date under the title is clear of the first grey band when there is no artist or key', async ({ page }) => {
@@ -226,4 +229,130 @@ test('sending a set without my notes leaves the beats out, and with my notes tak
   });
   expect(clean).toEqual([[0, 0]]);
   expect(noted).toEqual([[1, 1]]);
+});
+
+// ---------- v1.82.0 (Muz): triplets, repeats, and ties across both ----------
+// The notes in the editor, saved through “Put on sheet”: q, e. (dotted), re (rest), e3 (in a triplet), ~ (tied)
+const short = bars => bars.map(bar => bar.map(n => (n.r ? 'r' : '') + n.d + (n.dot ? '.' : '') + (n.tr ? '3' : '') + (n.tie ? '~' : '')).join(' '));
+async function put(page, id) {
+  await tap(page, 'Put on sheet');
+  await expect.poll(async () => (await saved(page, id)).page.length).toBe(1);
+  return (await saved(page, id)).page[0];
+}
+const newBeat = async page => { const id = await openEditor(page); await page.getByRole('button', { name: 'New beat' }).click(); return id; };
+// ‹: from the note just added (it is the one lit up), 1 is the note before it. Just opened, 1 is the last note.
+const left = async (page, n = 1) => { for (let i = 0; i < n; i++) await bt(page).getByRole('button', { name: 'Note before' }).click(); };
+
+test('triplets go in with one tap and are counted right', async ({ page }) => {
+  const id = await newBeat(page);
+  await tap(page, 'Triplet');
+  await tap(page, 'Triplet: Three quavers');
+  expect(await says(page)).toEqual(['Bar 1: 3 beats left']);
+  await tap(page, 'Triplet: Crotchet, quaver');
+  await tap(page, 'Triplet: Three crotchets');
+  expect(await says(page)).toEqual(['✓ Bar 1']);
+  await tap(page, 'Triplet: Three semiquavers');                 // the bar is full: a new one
+  expect(await says(page)).toEqual(['✓ Bar 1', 'Bar 2: 3½ beats left']);
+  const b = await put(page, id);
+  expect(short(b.bars)).toEqual(['e3 e3 e3 q3 e3 q3 q3 q3', 's3 s3 s3']);
+  expect(b.bars[0].map(n => n.tr)).toEqual([1, 1, 1, 2, 2, 3, 3, 3]);
+});
+
+test('a triplet stays full when its notes are changed or deleted', async ({ page }) => {
+  const id = await newBeat(page), now = () => page.evaluate(() => [...document.querySelectorAll('.bt-strip .say')].map(e => e.textContent).join());
+  await tap(page, 'Triplet');
+  await tap(page, 'Triplet: Three quavers');
+  await left(page, 2);                                           // the first note
+  await tap(page, 'Crotchet');                                   // takes the second one's room
+  expect(await now()).toBe('Bar 1: 3 beats left');
+  await tap(page, 'Minim');                                      // too long: nothing changes
+  await tap(page, 'Quaver');                                     // short again: a rest fills it
+  await tap(page, 'Dot');                                        // takes half of the rest
+  expect(await now()).toBe('Bar 1: 3 beats left');
+  await bt(page).getByRole('button', { name: 'Add after it' }).click();
+  await tap(page, 'Crotchet');                                   // goes after the triplet, never inside it
+  expect(await now()).toBe('Bar 1: 2 beats left');
+  expect(short((await put(page, id)).bars)).toEqual(['e.3 rs3 e3 q']);
+  await page.mouse.click(...await centre(onSheet(page)));
+  await left(page, 2);
+  await tap(page, 'Delete note');                                // turns into a rest
+  await tap(page, 'Save');
+  await expect.poll(async () => short((await saved(page, id)).page[0].bars)).toEqual(['e.3 rs3 re3 q']);
+  await page.mouse.click(...await centre(onSheet(page)));
+  await left(page, 2);
+  await tap(page, 'Delete note');                                // a rest: the whole triplet goes
+  await tap(page, 'Save');
+  await expect.poll(async () => short((await saved(page, id)).page[0].bars)).toEqual(['q']);
+});
+
+test('notes already there become a triplet, and the 3 comes off again', async ({ page }) => {
+  const id = await newBeat(page);
+  for (const n of ['Crotchet', 'Quaver', 'Quaver', 'Quaver']) await tap(page, n);
+  await left(page, 2);
+  await tap(page, 'Triplet');
+  await tap(page, 'Make these 3 notes a triplet');
+  expect(await says(page)).toEqual(['Bar 1: 2 beats left']);
+  await tap(page, 'Take the 3 off');
+  expect(await says(page)).toEqual(['Bar 1: 1½ beats left']);
+  await tap(page, 'Undo');
+  expect(short((await put(page, id)).bars)).toEqual(['q e3 e3 e3']);
+});
+
+test('ties go in and out of triplets, over bar lines and repeat signs, but not to a rest', async ({ page }) => {
+  await newBeat(page);
+  const arcs = () => page.evaluate(() => (document.querySelector('.bt-strip g path').getAttribute('d').match(/M[\d.]+ 1\.9C/g) || []).length);
+  await tap(page, 'Minim'); await tap(page, 'Crotchet'); await tap(page, 'Tie');
+  expect(await arcs()).toBe(0);
+  await expect(bt(page).locator('.bt-says')).toHaveText('The tie goes to the next note you add.');
+  await tap(page, 'Triplet'); await tap(page, 'Triplet: Three quavers'); await tap(page, 'Tie');
+  expect(await arcs(), 'into the triplet').toBe(1);
+  await tap(page, 'Semibreve'); await tap(page, 'Tie');
+  expect(await arcs(), 'out of it, over the bar line').toBe(2);
+  await tap(page, 'Repeat');
+  expect(await arcs(), 'back to the start of the repeat').toBe(3);
+  await tap(page, 'Whole bar rest');
+  expect(await arcs(), 'nothing to hold into now').toBe(2);
+  await left(page, 1);
+  await tap(page, 'Tie'); await tap(page, 'Tie');                // off, then refused
+  await expect(page.locator('.toast', { hasText: 'A tie needs a note next' })).toBeVisible();
+});
+
+test('repeats: pick the bars and how many times, they follow their bars, and a tap on the sign opens them', async ({ page }) => {
+  const id = await newBeat(page), more = bt(page).locator('.bt-more');
+  for (let i = 0; i < 3; i++) await tap(page, 'Semibreve');
+  await tap(page, 'Repeat');
+  await expect(more.locator('b')).toHaveText(['1', '3', '×2']);
+  await tap(page, 'From bar up'); await tap(page, 'Times up'); await tap(page, 'Times up');
+  await expect(more.locator('b')).toHaveText(['2', '3', '×4']);
+  await expect(bt(page).locator('.bt-strip g text')).toHaveText(['×4']);
+  await tap(page, 'Repeat');                                     // closes it
+  await expect(more).toBeHidden();
+  await left(page, 2);                                           // bar 1
+  await tap(page, 'Copy bar');
+  await left(page, 1);
+  await tap(page, 'Repeat');                                     // bar 1 gets one of its own, up to where it is
+  await expect(more.locator('b')).toHaveText(['1', '1', '×2']);
+  await tap(page, 'To bar up');
+  await expect(bt(page).getByRole('button', { name: 'To bar up' }), 'stops at the next repeat').toBeDisabled();
+  await tap(page, 'Repeat');
+  const sign = await bt(page).locator('.bt-strip g text').nth(1).boundingBox();
+  await page.mouse.click(sign.x - 6, sign.y + sign.height / 2);
+  await expect(more.locator('b')).toHaveText(['3', '4', '×4']);
+  await tap(page, 'No repeat');
+  await expect(more).toBeHidden();
+  await tap(page, 'Undo');
+  await tap(page, 'Delete note');                                // the chosen note is bar 1's: the whole bar goes
+  const b = await put(page, id);
+  expect([b.bars.length, b.reps]).toEqual([3, [{ a: 0, z: 0, n: 2 }, { a: 1, z: 2, n: 4 }]]);
+});
+
+test('a beat from v1.81.0 opens, and saving it unchanged keeps it the same', async ({ page }) => {
+  const old = JSON.parse(fixture('backup-v1.81.json')).songs.find(s => s.id === 'song1').ann[0].beats[0];
+  const id = await openEditor(page, { beats: [old] });
+  await page.mouse.click(...await centre(onSheet(page)));
+  await page.mouse.click(...await centre(onSheet(page)));
+  expect(await says(page)).toEqual(['✓ Bar 1', '✓ Bar 2']);
+  await tap(page, 'Save');
+  await page.waitForTimeout(500);
+  expect((await saved(page, id)).page).toEqual([old]);
 });

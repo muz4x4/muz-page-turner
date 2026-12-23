@@ -89,7 +89,7 @@ export async function exportAnnotatedPdf(song) {
       let size = 2.15 * sp;
       const room = n.w * 1.06 * sp, tw = bold.widthOfTextAtSize(t, size);
       if (tw > room) size *= room / tw;
-      page.drawText(t, { x: x + (n.x + n.w / 2) * sp - bold.widthOfTextAtSize(t, size) / 2, y: top - y - L.nameY * sp, size, font: bold, color: fill });
+      page.drawText(t, { x: x + (n.x + n.w / 2) * sp - bold.widthOfTextAtSize(t, size) / 2, y: top - y - n.y * sp, size, font: bold, color: fill });
     }
   }
 

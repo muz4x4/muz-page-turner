@@ -4,8 +4,10 @@
 // beat = { id, x, y, s, c, box, sig, ts: [top, bottom], grp: [2, 2, 3] | null, bars: [[note, ...], ...] }
 //   x, y: its top left corner as fractions of the page. s: one staff space (the size) as a fraction of the page's width.
 //   box: a white box behind it. sig: the time signature shows. grp: how notes are joined in an odd time, in units of the bottom number.
-// note = { d: 'w'|'h'|'q'|'e'|'s'|'b', r, dot, tie, acc, t }
+// note = { d: 'w'|'h'|'q'|'e'|'s'|'b', r, dot, tie, acc, tr, t }
 //   semibreve, minim, crotchet, quaver, semiquaver, or 'b' for a whole bar rest. r: a rest. t: the name under it.
+//   tie: held into the next note. tr (v1.82.0): in a triplet. Notes side by side with the same number are one triplet, three in the time of two.
+// reps (v1.82.0, left out when there are none): [{ a, z, n }], bars a to z (from 0) are played n times. They never overlap.
 // Kept in song.ann[page].beats, or in song.banner.beats once it is put on the banner. Older app versions ignore both.
 import { GLYPHS } from '../vendor/bravura/glyphs.js';
 
@@ -17,11 +19,74 @@ const HEAD = 1.2, TOP = -2, STEM = 1.12, NAME = 2.15;                    // note
 const EPS = 1e-6;
 
 export const barLong = b => b.ts[0] * 4 / b.ts[1];
-export const noteLong = (n, b) => (n.d === 'b' ? barLong(b) : LONG[n.d] * (n.dot ? 1.5 : 1));
+export const written = n => LONG[n.d] * (n.dot ? 1.5 : 1);               // as it is written, triplet or not
+export const noteLong = (n, b) => (n.d === 'b' ? barLong(b) : written(n) * (n.tr ? 2 / 3 : 1));
 export const barHas = (bar, b) => bar.reduce((a, n) => a + noteLong(n, b), 0);
 // Above 0: that much is missing. Below 0: too much. In crotchets.
 export const barLeft = (bar, b) => { const d = barLong(b) - barHas(bar, b); return Math.abs(d) < EPS ? 0 : d; };
 export const isEmpty = b => !b || !(b.bars || []).some(x => x.length);
+
+// ---------- triplets: always whole, so a bar's sum always comes out even ----------
+const TRIPLES = [0.75, 1.5, 3];                                          // three semiquavers, quavers or crotchets
+// The triplet that note i of a bar is in: { from, to } (to is not included), or null
+export function tripletAt(bar, i) {
+  const k = bar[i] && bar[i].tr;
+  if (!k) return null;
+  let from = i, to = i + 1;
+  while (from && bar[from - 1].tr === k) from--;
+  while (to < bar.length && bar[to].tr === k) to++;
+  return { from, to };
+}
+export const newTriplet = bar => 1 + Math.max(0, ...bar.map(n => n.tr || 0));
+// The notes from i on that make a whole triplet as they are: how many, or 0
+export function canJoin(bar, i) {
+  let sum = 0;
+  for (let k = i; k < bar.length && bar[k].d !== 'b' && !bar[k].tr && sum < 3; k++) {
+    sum += written(bar[k]);
+    if (k > i && TRIPLES.some(t => Math.abs(t - sum) < EPS)) return k - i + 1;
+  }
+  return 0;
+}
+// A written length as the fewest notes or rests that make it up, longest first. Null when it can't be written.
+function pieces(long) {
+  const out = [];
+  for (const [d, dot] of [['w'], ['h', 1], ['h'], ['q', 1], ['q'], ['e', 1], ['e'], ['s']]) {
+    while (long > EPS && written({ d, dot }) < long + EPS) { out.push(dot ? { d, dot } : { d }); long -= written({ d, dot }); }
+  }
+  return long > EPS ? null : out;
+}
+// Puts note in place of note i of a triplet, and keeps the triplet whole: a longer one takes the room from the notes
+// after it, a shorter one leaves a rest. False, with nothing changed, when it does not fit.
+export function fitTriplet(bar, i, note) {
+  const { to } = tripletAt(bar, i), tr = bar[i].tr, after = bar.slice(i + 1, to);
+  if (note.d === 'b') return false;
+  let need = written(note) - written(bar[i]);
+  while (need > EPS && after.length) {
+    const n = after.shift(), long = written(n);
+    if (long <= need + EPS) { need -= long; continue; }
+    const [p, ...rest] = pieces(long - need) || [];
+    if (!p) return false;
+    const same = { ...n, ...p }; if (!p.dot) delete same.dot;
+    after.unshift(same, ...rest.map(q => ({ ...q, r: 1, tr })));
+    need = 0;
+  }
+  if (need > EPS) return false;
+  if (need < -EPS) { const rests = pieces(-need); if (!rests) return false; after.unshift(...rests.map(q => ({ ...q, r: 1, tr }))); }
+  bar.splice(i, to - i, { ...note, tr }, ...after);
+  return true;
+}
+
+// ---------- repeats: they follow their bars when a bar is put in or taken out ----------
+export const repeatAt = (b, k) => (b.reps || []).find(r => r.a <= k && k <= r.z) || null;
+export function insertBar(b, k, bar = []) {
+  b.bars.splice(k, 0, bar);
+  for (const r of b.reps || []) { if (r.a >= k) r.a++; if (r.z >= k) r.z++; }
+}
+export function removeBar(b, k) {
+  b.bars.splice(k, 1);
+  for (const r of b.reps || []) { if (r.a > k) r.a--; if (r.z >= k) r.z--; }
+  if (b.reps) { b.reps = b.reps.filter(r => r.z >= r.a); if (!b.reps.length) delete b.reps; }
+}
 
 // Where notes are joined: each group's end, in crotchets from the start of the bar
 function groupEnds(b) {
@@ -65,11 +130,11 @@ const REST = { b: 'restBar', w: 'restBar', h: 'restH', q: 'restQ', e: 'restE', s
 const HEADS = { w: 'whole', h: 'half' };
 
 // Sets a beat out, in staff spaces from its top left corner: { w, h, path, names, notes, bars }.
-// edit: room for what a short bar is missing, and always room for names and accents, so nothing jumps while editing.
-export function beatLayout(b, { edit = false } = {}) {
-  const all = b.bars.flat(), named = edit || all.some(n => n.t), acc = edit || all.some(n => n.acc && !n.r);
-  const y0 = acc ? -3.55 : -2.35, y1 = named ? 4.55 : 2.55, ends = groupEnds(b);
-  const notes = [], bars = [], names = [];
+// bare: no bar line at the end. edit: room for what a short bar is missing, and always room for names and accents, so nothing jumps while editing.
+export function beatLayout(b, { edit = false, bare = false } = {}) {
+  const all = b.bars.flat(), trip = all.some(n => n.tr), high = all.some(n => n.tr && n.acc && !n.r), named = edit || all.some(n => n.t), acc = edit || all.some(n => n.acc && !n.r);
+  const y0 = high ? -4.75 : acc || trip ? -3.55 : -2.35, y1 = named ? 4.55 : 2.55, ends = groupEnds(b);
+  const notes = [], bars = [], names = [], signs = [], nameY = 4.2 - y0;
   let x = 0.9, d = '';
   if (b.sig !== false || edit) {
     const w = Math.max(digitsW(b.ts[0]), digitsW(b.ts[1]));
@@ -77,10 +142,16 @@ export function beatLayout(b, { edit = false } = {}) {
     x += w + 1;
   }
   b.bars.forEach((bar, bi) => {
-    const from = x - 0.3, row = [];
+    const rep = repeatAt(b, bi), row = [];
+    if (rep && rep.a === bi) {                                     // start of a repeat: thick line, thin line, dots
+      d += rect(x, -2, .5, 4) + rect(x + .84, -2, .16, 4) + glyph('dot', x + 1.3, -.5, 1.1) + glyph('dot', x + 1.3, .5, 1.1);
+      signs.push({ x: x - .4, w: 2.4, b: bi });
+      x += 1.8;
+    }
+    const from = x - 0.3;
     x += 0.5;
     let at = 0;
-    for (const n of bar) { const e = ends.findIndex(v => at < v - EPS); row.push({ n, at, g: e < 0 ? ends.length : e }); at += noteLong(n, b); }
+    for (const n of bar) { const e = ends.findIndex(v => at < v - EPS); row.push({ n, at, g: n.tr ? 't' + n.tr : e < 0 ? ends.length : e }); at += noteLong(n, b); }
     const flag = r => r && !r.n.r && (r.n.d === 'e' || r.n.d === 's'), joined = (p, q) => flag(p) && flag(q) && p.g === q.g;
     row.forEach((r, i) => {
       const n = r.n, lone = flag(r) && !joined(row[i - 1], r) && !joined(r, row[i + 1]);
@@ -99,7 +170,7 @@ export function beatLayout(b, { edit = false } = {}) {
         if (n.acc) d += glyph('accent', nx - .08, -2.35);
         if (name) for (const p of name.parts) {
           const px = nx + .59 - name.w / 2 + p.x;
-          if (p.g) d += glyph(p.g, px + .08, 3.5, .72); else names.push({ t: p.t, x: px, w: p.w });
+          if (p.g) d += glyph(p.g, px + .08, 3.5, .72); else names.push({ t: p.t, x: px, w: p.w, y: nameY });
         }
       }
       x += w;
@@ -121,22 +192,41 @@ export function beatLayout(b, { edit = false } = {}) {
       } else if (a.n.d === 'e' || a.n.d === 's') d += glyph(a.n.d === 'e' ? 'flag8' : 'flag16', sx(a), TOP);
       i = j;
     }
+    for (let i = 0; i < row.length; i++) {                         // the 3 of a triplet, with a bracket unless one beam joins it all
+      if (!row[i].n.tr) continue;
+      const { from: f, to } = tripletAt(bar, i), set = row.slice(f, to), y = set.some(r => r.n.acc && !r.n.r) ? -4.1 : -2.85;
+      const l = set[0].x - .1, z = set[set.length - 1].x + 1.35, beam = set.every((r, k) => !k || joined(set[k - 1], r));
+      const m = beam ? (l + z) / 2 + .5 : (l + z) / 2;
+      d += glyph('3', m - .46, y, .55);
+      if (!beam) d += rect(l, y - .07, m - .75 - l, .14) + rect(l, y, .14, .5) + rect(m + .75, y - .07, z - m - .75, .14) + rect(z - .14, y, .14, .5);
+      i = to - 1;
+    }
     const left = barLeft(bar, b), gap = edit && left > 0 ? Math.max(1.6, Math.min(12, left * 3)) : 0;
     bars.push({ x: from, end: x, gap, left });
     x += gap ? gap + .3 : 0;
     const last = bi === b.bars.length - 1;
-    d += last && !edit ? rect(x, -2, .16, 4) + rect(x + .5, -2, .5, 4) : rect(x, -2, .16, 4);
     bars[bi].w = x - from;
-    x += last ? (edit ? .16 : 1) : .7;
+    if (rep && rep.z === bi) {                                     // end of a repeat: dots, thin line, thick line, how many times
+      d += glyph('dot', x - .1, -.5, 1.1) + glyph('dot', x - .1, .5, 1.1) + rect(x + .64, -2, .16, 4) + rect(x + 1.14, -2, .5, 4);
+      const t = '×' + rep.n, w = nameParts(t).w;
+      names.push({ t, x: x + 2.1, w, y: .78 - y0 });
+      signs.push({ x: x - .3, w: 2.5 + w, b: bi });
+      bars[bi].sign = x + .3;
+      x += 2.1 + w + (last ? 0 : .8);
+    } else if (!last && repeatAt(b, bi + 1) && repeatAt(b, bi + 1).a === bi + 1) x += .2;      // the next repeat's own sign is the bar line
+    else if (!(bare && last)) {
+      d += last && !edit ? rect(x, -2, .16, 4) + rect(x + .5, -2, .5, 4) : rect(x, -2, .16, 4);
+      x += last ? (edit ? .16 : 1) : .7;
+    }
   });
   notes.forEach((p, k) => {                                        // ties
-    const q = notes[k + 1];
-    if (!p.n.tie || p.n.r || !q || q.n.r) return;
-    const a = p.x + .75, z = q.x + .45, m = (a + z) / 2;
+    const q = notes[k + 1], loop = !q && bars[p.b].sign;             // on the last note of a repeat it goes to the sign: held into the start
+    if (!p.n.tie || p.n.r || (q ? q.n.r : !loop)) return;
+    const a = p.x + .75, z = q ? q.x + .45 : loop, m = (a + z) / 2;
     const arc = (from, to, y) => `C${num(from + (m - from) * .667)} ${y} ${num(to + (m - to) * .667)} ${y} ${num(to)} 1.9`;
     d += `M${num(a)} 1.9${arc(a, z, 2.55)}${arc(z, a, 2.28)}Z`;
   });
-  return { w: num(x + .5), h: y1 - y0, y0, path: d, names, nameY: 4.2 - y0, notes, bars };
+  return { w: num(x + .5), h: y1 - y0, y0, path: d, names, notes, bars, signs };
 }
 
 // Its size on the page, in the same units as W
@@ -151,7 +241,7 @@ export function drawBeat(ctx, b, x, y, sp, color = b.c) {
   if (b.box) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L.w * sp, L.h * sp); color = b.c; }
   ctx.fillStyle = color;
   ctx.font = `700 ${NAME * sp}px ${FONT}`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
-  for (const n of L.names) ctx.fillText(n.t, (n.x + n.w / 2) * sp, L.nameY * sp, n.w * 1.06 * sp);
+  for (const n of L.names) ctx.fillText(n.t, (n.x + n.w / 2) * sp, n.y * sp, n.w * 1.06 * sp);
   ctx.scale(sp, sp); ctx.translate(0, -L.y0);
   ctx.fill(new Path2D(L.path));
   ctx.restore();
@@ -165,16 +255,23 @@ export function svgEl(tag, attrs = {}, ...kids) {
   return el;
 }
 export function beatSvg(b, L = beatLayout(b), color = b.c) {
-  const names = L.names.map(n => svgEl('text', { x: n.x + n.w / 2, y: L.nameY, 'text-anchor': 'middle', 'font-size': NAME, 'font-weight': 700, 'font-family': FONT }, n.t));
+  const names = L.names.map(n => svgEl('text', { x: n.x + n.w / 2, y: n.y, 'text-anchor': 'middle', 'font-size': NAME, 'font-weight': 700, 'font-family': FONT }, n.t));
   return svgEl('svg', { viewBox: `0 0 ${L.w} ${L.h}`, 'aria-hidden': 'true' },
     ...(b.box ? [svgEl('rect', { width: L.w, height: L.h, fill: '#fff' })] : []),
     svgEl('g', { fill: color }, svgEl('path', { d: L.path, transform: `translate(0 ${-L.y0})` }), ...names));
+}
+// The notes of a triplet on their own, for a button of the editor
+export function shapeSvg(notes) {
+  const L = beatLayout({ ts: [4, 4], sig: false, s: 1, bars: [notes.map(n => ({ ...n, tr: 1 }))] }, { bare: true }), a = L.notes[0].x - .5, z = L.bars[0].end - .5;
+  return svgEl('svg', { viewBox: `${num(a)} -3.6 ${num(z - a)} 5.7`, class: 'bt-sign', 'aria-hidden': 'true' }, svgEl('path', { d: L.path, fill: 'currentColor' }));
 }
 // One sign on a button of the editor
 export function signSvg(kind) {
   const stem = (x, y0 = -3.4) => rect(x + STEM - .06, y0, .13, -.17 - y0), h = d => (HEADS[d] || 'black');
   let d, box = [-.8, -3.7, 3.2, 4.4];
   if (kind === 'tie') { d = glyph('black', 0, 0) + stem(0) + glyph('black', 3.6, 0) + stem(3.6) + 'M.6 .8C2 1.9 3 1.9 4.3 .8C3 1.6 2 1.6 .6 .8Z'; box = [-.4, -3.7, 5.8, 5.4]; }
+  else if (kind === 'tr') { d = [0, 2, 4].map(x => glyph('black', x, 0) + stem(x, -2.9)).join('') + rect(1.06, -2.9, 4.13, .5) + glyph('3', 2.7, -3.9, .62); box = [-.3, -4.7, 5.9, 5.4]; }
+  else if (kind === 'rep') { d = rect(0, -2, .5, 4) + rect(.84, -2, .16, 4) + rect(4.6, -2, .16, 4) + rect(5.1, -2, .5, 4) + [1.4, 3.75].map(x => glyph('dot', x, -.5, 1.2) + glyph('dot', x, .5, 1.2)).join(''); box = [-.2, -2.6, 6, 5.2]; }
   else if (kind === 'dot') d = glyph('black', 0, 0) + stem(0) + glyph('dot', 1.6, -.3, 1.5);
   else if (kind === 'acc') { d = glyph('black', 0, 0) + stem(0, -2.8) + glyph('accent', -.05, -3.3); box = [-.8, -4.7, 3.2, 5.4]; }
   else if (kind[0] === 'r') { const r = kind[1]; d = glyph(REST[r], 0, -1.5) + (r === 'b' || r === 'h' ? rect(-.8, -1.57, 2.75, .14) : ''); }
