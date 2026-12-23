@@ -993,7 +993,7 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 .pc-modal { max-width: 860px !important; width: 96vw !important; max-height: 94vh; overflow: auto; gap: 10px !important; }
 .pc-headbtns { display: flex; gap: 10px; }
 .pc-names { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
-.pc-names label { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pc-names label, .pc-artist { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pc-names .text-input { flex: 1; min-width: 0; }
 .pc-text { font-family: "SF Mono", Menlo, "Courier New", monospace; font-size: 14px; line-height: 1.35; min-height: 150px; max-height: 32vh; resize: vertical; white-space: pre; overflow: auto; border-style: dashed; }
 .pc-pills { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1338,3 +1338,8 @@ body.simple .full-only { display: none !important; }
   .yt-win .btn.rs-b { font-size: 0 !important; } .yt-win .yt-mini-g { font-size: 18px; }
   .yt-win .rs-b svg { margin: 0; }
 }
+
+/* ===== Artist drop-down in the chord text window (v1.71.0) ===== */
+.ar-pick .ar-ico { z-index: 1; }
+.ar-pick .ar-search-in { font-weight: 400; min-height: 44px; }
+.ar-pick .ar-pop { left: auto; width: max(100%, 280px); }

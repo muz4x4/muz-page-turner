@@ -153,6 +153,26 @@ export function artistInput(value, onPick) {
   return { el: h('div', { class: 'ar-box' }, clearable(inp), list), input: inp };
 }
 
+// Artist box with the same drop-down as the Library's, for a song's own artist (v1.71.0, Muz): tap it for every artist,
+// type to narrow the list, or type a new name. Picking one sends an ordinary input event, so callers listen to the box.
+export function artistPicker(value = '') {
+  const input = h('input', { class: 'ar-search-in', value, placeholder: 'Artist', 'aria-label': 'Artist', autocomplete: 'off', autocapitalize: 'words' });
+  const pop = h('div', { class: 'ar-pop', hidden: true });
+  const row = (name, n, cls = '') => h('button', { class: 'ar-row' + cls, onmousedown: e => e.preventDefault(), onclick: () => { input.value = name; input.dispatchEvent(new Event('input')); input.blur(); pop.hidden = true; } }, h('b', null, n == null ? `+ New artist “${name}”` : name), n == null ? null : h('span', { class: 'chip' }, String(n)));
+  const draw = all => {
+    const typed = cleanArtist(input.value), t = all ? '' : norm(typed), list = allArtists(), exact = list.find(a => norm(a.name) === norm(typed));
+    const rows = list.filter(a => !t || norm(a.name).includes(t)).map(a => row(a.name, a.n, a === exact ? ' on' : ''));
+    if (typed && !exact) rows.unshift(row(typed, null, ' ar-new'));
+    pop.replaceChildren(...rows); pop.hidden = !rows.length;
+  };
+  input.addEventListener('focus', () => { input.select(); draw(true); });
+  input.addEventListener('input', () => { if (document.activeElement === input) draw(false); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { pop.hidden = true; input.blur(); } });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) pop.hidden = true; }, 150));
+  const ico = icon('person'); ico.classList.add('ar-ico');
+  return { el: h('div', { class: 'ar-search ar-pick' }, ico, clearable(input), pop), input };
+}
+
 // The name popup: two fields, Song name and Artist. Changing the artist can change it for every song by that artist.
 export function editSongName(song, onDone) {
   modal((box, close) => {
