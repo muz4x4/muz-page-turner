@@ -3,7 +3,7 @@
 //  One finger: move the page.  Two fingers: zoom.  Apple Pencil: draws (or erases / adds text).
 //  "Finger draws" toggle lets a finger draw too.
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
-import { h, icon, confirmBox, modal } from './ui.js';
+import { h, icon, confirmBox, modal, toast } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
 import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
 import { drawAnnotations, drawBanner, bannerBottom, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
@@ -268,7 +268,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
         h('button', { class: 'btn small' + ((tb ? tb.halo !== false : prefs.halo) ? ' on' : ''), onclick: () => {
           prefs.halo = !(tb ? tb.halo !== false : prefs.halo); savePrefs(); const t = selTb(); if (t) { snapshot(); t.halo = prefs.halo; renderTexts(); save(); } refreshOpts();
         } }, 'White outline')),
-        tb ? h('button', { class: 'btn danger small', onclick: () => removeText(tb.id) }, 'Delete selected text') : '');
+        tb ? h('button', { class: 'btn danger small', onclick: () => removeText(tb.id) }, 'Delete selected text') : '',
+        // mousedown: a box being typed in must not close and redraw the panel under the tap
+        h('button', { class: 'btn danger small', onmousedown: e => e.preventDefault(), onclick: clearText }, 'Clear all text on this page'));
     } else if (name === 'banner') {
       const ta = h('textarea', { class: 'text-input banner-text', placeholder: 'e.g. INTRO: 4 bars drums, then riff x2', rows: 3 });
       ta.value = song.banner.text || '';
@@ -628,6 +630,18 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     selected = null;
     if (u.pi !== pi) { pi = u.pi; fit(false); } else { redrawAnn(); renderTexts(); }
     save(); refreshRail();
+  }
+
+  // Text tool: only the text boxes on this page, drawings stay (Muz, v1.78.0)
+  async function clearText() {
+    endEdit();
+    const a = pageAnn(song, pi), n = a.texts.length;
+    if (!n) { toast('No text on this page'); return; }
+    if (!await confirmBox('Clear all text on this page?', `Removes ${n === 1 ? 'the text box' : `all ${n} text boxes`} on this page. Drawings and the banner stay. You can undo.`, 'Clear text', true)) return;
+    snapshot();
+    a.texts = [];
+    selected = null;
+    renderTexts(); save(); refreshRail(); refreshOpts();
   }
 
   async function clearPage() {
