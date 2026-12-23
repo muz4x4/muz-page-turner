@@ -144,7 +144,7 @@ async function drawExamples() {
     const pi = map.pages.findIndex(p => p.some(r => rawLine(r) >= at[i][0] && rawLine(r) < at[i][1]));
     const rows = map.pages[pi].filter(r => rawLine(r) >= at[i][0] && rawLine(r) < at[i][1]);
     const right = Math.max(...rows.flatMap(r => r.toks.map(t => t.b)));
-    return cut(pi, 10, Math.min(...rows.map(r => r.top)) - 1, Math.max(210, right + 12), Math.max(...rows.map(r => r.bot)) + 3);
+    return cut(pi, 10, Math.min(...rows.map(r => r.top)) - 1, Math.max(210, right + 12), Math.max(...rows.map(r => r.bot)));
   });
   for (const p of pages) p.width = p.height = 0;
   return out;

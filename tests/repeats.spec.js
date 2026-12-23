@@ -227,6 +227,29 @@ test('the shorthand pop-up shows every option on a real sheet, and a tap puts it
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();
 });
 
+test('repeated lines get brackets with the number at the end, and stay on one page unless they are longer than one', async ({ page }) => {
+  await openApp(page);
+  const spans = (raw, opts) => page.evaluate(async ([raw, opts]) => {
+    const { toChordPro, makeSheetPdf } = await import('/js/chordpro.js');
+    const { map, fs } = await makeSheetPdf(toChordPro(raw, { name: 'Made Up' }).text, opts, null, { name: 'Made Up' });
+    return { fs, W: map.W, rows: map.pages, reps: map.repeats || [] };
+  }, [raw, opts]);
+  for (const cols of [1, 2]) for (const size of ['m', 'fit']) for (const join of ['\n', '\n\n']) for (let n = 1; n < 26; n += 4) {
+    const s = await spans(`Verse 1\n${block('verse', n)}${join}{start_of_repeat: x${n % 3 ? 4 : 12}}\n${block('repeat', 4)}\n\n${block('repeat', 4)}\n{end_of_repeat}${join}${block('after', 3)}`, { size, cols });
+    const say = `${cols} columns, ${size}, ${n} lines before`;
+    expect(s.reps, say).toHaveLength(1);
+    const [r] = s.reps, inside = s.rows[r.page].filter(x => x.top >= r.top - 2 && x.bot <= r.bot + 2 && x.x0 > r.left && x.x0 < r.right);
+    expect(r, say).toMatchObject({ starts: true, stops: true, n: n % 3 ? 4 : 12 });
+    expect(inside.filter(x => x.toks.map(t => t.s).join('').startsWith('madeuprepeat')), say).toHaveLength(8);
+    expect(Math.max(...inside.flatMap(x => x.toks.map(t => t.b))), say).toBeLessThan(r.right);   // the bracket is clear of the words
+    expect(r.end, say).toBeLessThan(s.W);
+  }
+  // longer than a page: open at the page end, the number only at the real end
+  const long = await spans(`{start_of_repeat: x3}\n${block('repeat', 30)}\n{end_of_repeat}`, { size: 'm', cols: 1 });
+  expect(long.reps.map(r => [r.page, r.starts, r.stops])).toEqual([[0, true, false], [1, false, true]]);
+  expect((await spans(`Chorus x3\n${block('repeat', 3)}`, { size: 'm', cols: 1 })).reps).toEqual([]);   // a section has its number in the grey band
+});
+
 test('after the update, sheets with repeats are redrawn once; sheets with drawings are left alone', async ({ page }) => {
   await openApp(page);
   await restore(page, fixture('backup-v1.65.json'));
@@ -243,4 +266,15 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
   await expect(page.locator('.toast')).toContainText('1 standard sheet with your drawings left as before', { timeout: 15000 });
   const state = await page.evaluate(async () => { const { db } = await import('/js/db.js'); const out = {}; for (const id of ['rep', 'drawn', 'plain']) out[id] = (await db.get('songs', id)).updatedAt !== 5; return out; });
   expect(state).toEqual({ rep: true, drawn: false, plain: false });
+  // from v1.72.0 on, only repeated lines look different again
+  await page.evaluate(async () => {
+    const { db } = await import('/js/db.js'), rep = await db.get('songs', 'rep'), pdf = await db.get('pdfs', 'song2');
+    await db.put('songs', { ...rep, updatedAt: 5 });
+    await db.put('songs', { ...rep, id: 'lines', name: 'lines', updatedAt: 5, chordpro: { ...rep.chordpro, text: '{title: Made Up}\n{start_of_repeat: x3}\n[G]Made up words\n[D]More of them\n{end_of_repeat}' } });
+    await db.put('pdfs', { ...pdf, id: 'lines' });
+    localStorage.setItem('mpt.stdRedraw', '10');
+  });
+  await openApp(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('11');
+  expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); return [(await db.get('songs', 'rep')).updatedAt !== 5, (await db.get('songs', 'lines')).updatedAt !== 5]; })).toEqual([false, true]);
 });
