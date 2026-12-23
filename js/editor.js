@@ -703,14 +703,27 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const selTb = () => selected && pageAnn(song, pi).texts.find(t => t.id === selected);
 
   function renderTexts() {
-    textLayer.replaceChildren(...pageAnn(song, pi).texts.map(textEl));
+    const texts = pageAnn(song, pi).texts;
+    // The box being typed in stays on the page and is only restyled: taking it out, even for a moment, drops the
+    // cursor. This runs whenever the space for the page changes, such as when a keyboard connects (v1.80.4).
+    const typing = editing ? texts.findIndex(t => t.id === editing) : -1;
+    const el = typing < 0 ? null : textLayer.querySelector(`[data-id="${editing}"]`);
+    if (!el) { textLayer.replaceChildren(...texts.map(textEl)); return; }
+    for (const other of [...textLayer.children]) if (other !== el) other.remove();
+    el.before(...texts.slice(0, typing).map(textEl));
+    el.after(...texts.slice(typing + 1).map(textEl));
+    placeText(el, texts[typing]);
+  }
+  function placeText(el, tb) {
+    el.classList.toggle('halo', tb.halo !== false);
+    Object.assign(el.style, { left: (tb.x * disp.w - 4) + 'px', top: (tb.y * disp.h - 2) + 'px', fontSize: (tb.s * disp.w) + 'px', color: tb.c });
   }
   function textEl(tb) {
     const tx = h('span', { class: 'tx', spellcheck: 'false', autocapitalize: 'sentences' });
     tx.textContent = tb.t;
     const del = h('button', { class: 'del', 'aria-label': 'Delete text', onclick: e => { e.stopPropagation(); removeText(tb.id); } }, svg('trash'));
-    const el = h('div', { class: 'tbox' + (tb.halo !== false ? ' halo' : '') + (tb.id === selected ? ' sel' : '') + (tb.id === editing ? ' editing' : ''), 'data-id': tb.id }, del, tx);
-    Object.assign(el.style, { left: (tb.x * disp.w - 4) + 'px', top: (tb.y * disp.h - 2) + 'px', fontSize: (tb.s * disp.w) + 'px', color: tb.c });
+    const el = h('div', { class: 'tbox' + (tb.id === selected ? ' sel' : '') + (tb.id === editing ? ' editing' : ''), 'data-id': tb.id }, del, tx);
+    placeText(el, tb);
     tx.addEventListener('input', () => { tb.t = tx.innerText.replace(/\n$/, ''); save(); });
     tx.addEventListener('blur', () => { if (editing === tb.id) endEdit(); });
     return el;

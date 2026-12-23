@@ -100,3 +100,21 @@ test('Page Down is never a cursor key here: it turns the page even while typing 
   await press(page, 'PageUp');
   await expect(pageNo(page)).toHaveText('Page 1 of 2');
 });
+
+test('the cursor stays in a text box when the space for the page changes, as when a keyboard connects', async ({ page }) => {
+  await openSong(page, { width: 820, height: 1180 });
+  await tool(page, 'Text');
+  await page.locator('.ed-panel').getByRole('button', { name: 'Close' }).click();
+  await tapSheet(page, 0.3, 0.6);
+  const box = page.locator('.ed .tbox.editing .tx');
+  await expect(box).toBeFocused();
+  await page.keyboard.type('one');
+  const wide = await page.locator('.ed .page-area').boundingBox();
+  await page.setViewportSize({ width: 700, height: 1000 });
+  await expect.poll(async () => (await page.locator('.ed .page-area').boundingBox()).width).toBeLessThan(wide.width);
+  await expect(box).toBeFocused();
+  await press(page, 'ArrowLeft');
+  await page.keyboard.type('X');
+  await expect(box).toHaveText('onXe');
+  await expect(pageNo(page)).toHaveText('Page 1 of 2');
+});
