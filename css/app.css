@@ -942,7 +942,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .mode-sw button { background: var(--panel2); color: var(--muted); border: 0; padding: 0 14px; min-height: 40px; font-weight: 700; font-size: 15px; }
 .mode-sw button.on { background: #2f7de1; color: #fff; }
 body.simple .add-one, body.simple .tidy-btn, body.simple .lib-view-hint, body.simple .edit-song-btn,
-body.simple .song-row .btn.icon, body.simple .yt-btn.yt-none, body.simple .song-row .key-chip, body.simple .song-row .pages-chip, body.simple .sf-chips,
+body.simple .song-row .btn.icon, body.simple .yt-btn.yt-none, body.simple .song-row .key-chip, body.simple .song-row .pages-chip,
 body.simple .sl-cols > :not(:first-child), body.simple .sl-hintrow, body.simple .sl-row .handle, body.simple .sl-send, body.simple .sl-row .take-out, body.simple .sl-more,
 body.simple .dropzone, body.simple .sl-actions, body.simple .sl-name, body.simple .set-tile.all .st-sub { display: none !important; }
 .simple-only { display: none !important; } body.simple .simple-only { display: block !important; }

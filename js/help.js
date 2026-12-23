@@ -117,7 +117,7 @@ export const HELP = [
     'Restore is in Settings, in Full only. It replaces everything on the device. It shows which backup and how many songs first, and warns you about changes that aren’t backed up.',
   ] },
   { title: 'Simple or Full', items: [
-    'The switch at the top. Simple is for playing: find a song, pick a set, Play. It hides everything that adds, edits, restores or deletes, so it is safe to hand over.',
+    'The switch at the top. Simple is for playing: find a song (All, Sheets or Videos), pick a set, Play. It hides everything that adds, edits, restores or deletes, so it is safe to hand over.',
     'There is no code: anyone can tap Full. Each device remembers its own choice.',
   ] },
   { title: 'Updates and fixes', items: [

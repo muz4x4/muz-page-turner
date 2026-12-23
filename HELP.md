@@ -216,7 +216,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Simple or Full
 
-1. The switch at the top. Simple is for playing: find a song, pick a set, Play. It hides everything that adds, edits, restores or deletes, so it is safe to hand over.
+1. The switch at the top. Simple is for playing: find a song (All, Sheets or Videos), pick a set, Play. It hides everything that adds, edits, restores or deletes, so it is safe to hand over.
 2. There is no code: anyone can tap Full. Each device remembers its own choice.
 
 ## Updates and fixes
