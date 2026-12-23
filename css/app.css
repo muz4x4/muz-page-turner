@@ -192,6 +192,8 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .page-wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #fff; box-shadow: 0 6px 30px rgba(0,0,0,.45); }
 .page-area { position: absolute; left: 0; right: 0; }
 .page-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.page-area { isolation: isolate; }
+.page-area canvas.ann { mix-blend-mode: multiply; }   /* drawings look as if they are under the words, as drawUnder() in annot.js does */
 .page-wrap .banner-cv { position: absolute; z-index: 1; left: 0; top: 0; width: 100%; display: block; }
 .page-wrap .banner-cv[hidden] { display: none; }
 .page-wrap.moving .banner-cv { opacity: .45; }   /* a text box dragged up under the banner stays in sight */
@@ -212,6 +214,18 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 }
 .tbox.sel .del { display: flex; }
 .tbox .del svg { width: 18px; height: 18px; }
+/* the selected drawing or arrow: same size on screen at any zoom */
+.pick-layer { position: absolute; inset: 0; pointer-events: none; }
+.pick-layer[hidden] { display: none; }
+.pick-box { position: absolute; outline: calc(2px * var(--unzoom, 1)) dashed var(--amber); background: rgba(245,166,35,.1); border-radius: 3px; }
+.pick-layer.arrow .pick-box, .pick-layer:not(.arrow) .arrow-end { display: none; }
+.arrow-end, .pick-del { position: absolute; transform: translate(-50%, -50%) scale(var(--unzoom, 1)); border-radius: 50%; }
+.arrow-end { width: 26px; height: 26px; border: 3px solid var(--amber); box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
+.pick-del { pointer-events: auto; width: 40px; height: 40px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--red); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.pick-del svg { width: 20px; height: 20px; }
+.tool-row.draw-tools { flex-wrap: nowrap; }
+.draw-tools .btn { display: inline-flex; align-items: center; gap: 3px; margin-left: 0; padding: 6px 9px; }
+@media (orientation: landscape) { .rail-opts .draw-tools .btn { flex: 1; justify-content: center; padding: 6px 2px; } }
 
 .ed-rail { order: -1; flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px; background: #17181b; border-bottom: 1px solid var(--line); padding: 5px 4px; scrollbar-width: none; }
 .ed-rail::-webkit-scrollbar { display: none; }

@@ -149,11 +149,14 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 10. Done
 
 1. Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.
-2. Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.
-3. “Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.
-4. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings or text boxes.
-5. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
-6. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
+2. Drawings and arrows sit under the printed words, so you can still read them. Black on black words is the exception. Text boxes and the banner stay on top.
+3. Arrows: Draw › Arrow, then drag from the tail to the head.
+4. To move or delete a drawing or arrow: Draw › Select, tap it, then drag it. The bin deletes it, and a colour or line width changes it. Drag either end of an arrow to move just that end. Each stroke moves on its own.
+5. Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.
+6. “Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.
+7. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings or text boxes.
+8. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
+9. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
 
 ## Standard sheet
 

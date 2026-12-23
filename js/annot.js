@@ -5,6 +5,8 @@
 // song.ann = { [pageIndex]: { strokes: [{ c, w, p: [x0,y0,x1,y1,...] }],
 //                             texts:   [{ id, x, y, t, c, s, halo }] } }
 //   stroke w and text s are fractions of the page width.
+//   An arrow (v1.79.0) is a stroke with { id, arrow: true, p: [tail x, tail y, head x, head y] }.
+//   App versions before that show it as a plain line.
 
 export const BANNER_COLORS = ['#f5a623', '#4cc38a', '#6cb4ff', '#f06a6a', '#ffffff'];
 export const INK_COLORS = ['#e03a3a', '#1f4fd8', '#16a34a', '#111111', '#f5a623'];
@@ -73,9 +75,29 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// The shape of an arrow in the same units as W and H, shared by the screen and the PDF exporter.
+// tip, left and right are the corners of the head; the shaft runs from the tail to neck, inside the head.
+export function arrowShape(st, W, H) {
+  const [x0, y0, x1, y1] = [st.p[0] * W, st.p[1] * H, st.p[2] * W, st.p[3] * H];
+  const long = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / long, uy = (y1 - y0) / long;
+  const len = Math.min(long * 0.75, (0.018 + st.w * 3.2) * W), half = len * 0.44;
+  const bx = x1 - ux * len, by = y1 - uy * len;
+  return { tail: [x0, y0], neck: [x1 - ux * len * 0.8, y1 - uy * len * 0.8], tip: [x1, y1],
+    left: [bx - uy * half, by + ux * half], right: [bx + uy * half, by - ux * half] };
+}
+
 export function drawStroke(ctx, st, W, H) {
   const p = st.p;
   if (!p || p.length < 2) return;
+  if (st.arrow) {
+    const a = arrowShape(st, W, H);
+    ctx.strokeStyle = ctx.fillStyle = st.c;
+    ctx.lineWidth = Math.max(1, st.w * W);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(...a.tail); ctx.lineTo(...a.neck); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...a.tip); ctx.lineTo(...a.left); ctx.lineTo(...a.right); ctx.closePath(); ctx.fill();
+    return;
+  }
   ctx.strokeStyle = st.c;
   ctx.lineWidth = Math.max(1, st.w * W);
   ctx.lineCap = 'round';
@@ -147,7 +169,10 @@ export function freeTop(song, i, W, H, blank) {
   let top = blank * H;
   const a = song.ann && song.ann[i];
   if (a) {
-    for (const st of a.strokes || []) for (let k = 1; k < (st.p || []).length; k += 2) top = Math.min(top, st.p[k] * H - st.w * W / 2);
+    for (const st of a.strokes || []) {
+      for (let k = 1; k < (st.p || []).length; k += 2) top = Math.min(top, st.p[k] * H - st.w * W / 2);
+      if (st.arrow) { const s = arrowShape(st, W, H); top = Math.min(top, s.left[1], s.right[1]); }
+    }
     for (const tb of a.texts || []) if (String(tb.t || '').trim()) top = Math.min(top, tb.y * H - (tb.s || TEXT_SIZES.m) * W * 0.11);   // the white outline
   }
   return Math.max(0, top);
@@ -159,16 +184,50 @@ export function bannerBand(song, i, W, H, blank) {
   return hasBanner(song, i) ? bandFor(screenLayout(song, W), song, i, W, H, blank) : 0;
 }
 
+// Drawings and arrows look as if they are under the printing (v1.79.0): they are multiplied into the page,
+// so black words stay black on top of them, on scans too. They are first drawn together on a layer of their own,
+// so lines that cross don't darken each other. The editor's drawing layer does the same in CSS (canvas.ann).
+function drawUnder(ctx, strokes, W, H, offsetY) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const st of strokes) {
+    if (!st.p || st.p.length < 2) continue;
+    const pts = st.p.map((n, k) => n * (k % 2 ? H : W)), pad = Math.max(1, st.w * W);
+    if (st.arrow) { const a = arrowShape(st, W, H); pts.push(...a.left, ...a.right); }
+    for (let k = 0; k < pts.length; k += 2) {
+      x0 = Math.min(x0, pts[k] - pad); x1 = Math.max(x1, pts[k] + pad);
+      y0 = Math.min(y0, pts[k + 1] - pad); y1 = Math.max(y1, pts[k + 1] + pad);
+    }
+  }
+  // only as big as the drawings, and only the part on the sheet: iPads are short of canvas memory
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(-offsetY, Math.floor(y0));
+  x1 = Math.min(ctx.canvas.width, Math.ceil(x1)); y1 = Math.min(ctx.canvas.height - offsetY, Math.ceil(y1));
+  if (!(x1 > x0 && y1 > y0)) return;
+  const layer = document.createElement('canvas');
+  layer.width = x1 - x0; layer.height = y1 - y0;
+  const lc = layer.getContext('2d');
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  if (lc) {
+    lc.translate(-x0, -y0);
+    for (const st of strokes) drawStroke(lc, st, W, H);
+    ctx.drawImage(layer, x0, y0);
+  } else for (const st of strokes) drawStroke(ctx, st, W, H);   // no memory for the layer
+  ctx.restore();
+  layer.width = layer.height = 0;
+}
+
 // Draw everything for one page. W,H = the PDF page area; opts.offsetY = where the page starts
-// (under the banner; can be above the canvas, see bandFor). opts.skipTexts lets the editor show live text boxes instead.
+// (under the banner; can be above the canvas, see bandFor). opts.layer = the editor's own see-through
+// drawing layer: strokes only, as its text boxes are live.
 export function drawAnnotations(ctx, song, i, W, H, opts = {}) {
   ctx.save();
   if (opts.banner !== false && hasBanner(song, i)) drawBanner(ctx, song, W);
   if (opts.offsetY) ctx.translate(0, opts.offsetY);
   const a = song.ann && song.ann[i];
   if (a) {
-    for (const st of a.strokes || []) drawStroke(ctx, st, W, H);
-    if (!opts.skipTexts) for (const tb of a.texts || []) drawText(ctx, tb, W, H);
+    if (opts.layer) for (const st of a.strokes || []) drawStroke(ctx, st, W, H);
+    else drawUnder(ctx, a.strokes || [], W, H, opts.offsetY || 0);
+    if (!opts.layer) for (const tb of a.texts || []) drawText(ctx, tb, W, H);
   }
   ctx.restore();
 }

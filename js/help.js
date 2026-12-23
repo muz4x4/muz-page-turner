@@ -87,6 +87,9 @@ export const HELP = [
   ] },
   { title: 'Edit Song', items: [
     'Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.',
+    'Drawings and arrows sit under the printed words, so you can still read them. Black on black words is the exception. Text boxes and the banner stay on top.',
+    'Arrows: Draw › Arrow, then drag from the tail to the head.',
+    'To move or delete a drawing or arrow: Draw › Select, tap it, then drag it. The bin deletes it, and a colour or line width changes it. Drag either end of an arrow to move just that end. Each stroke moves on its own.',
     'Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.',
     '“Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.',
     'Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings or text boxes.',
