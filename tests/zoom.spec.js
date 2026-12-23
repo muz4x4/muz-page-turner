@@ -133,3 +133,21 @@ test('Check: closing it while pages are still being drawn gives no error', async
     await page.waitForTimeout(300);
   }
 });   // the page itself fails the test if it reports an error
+
+test('Check: the original keeps turning when the app lets go of that song in the background', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.evaluate(async () => {
+    const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+    pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60), notes: [] });
+  });
+  const original = page.locator('.ck-page').first().locator('canvas');
+  await expect(original).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await original.evaluate(c => { c.id = 'first-page'; });
+  await page.evaluate(async () => (await import('/js/pdfrender.js')).forgetDoc('song1'));   // what reading its key does at the end
+  await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#first-page')).toHaveCount(0);   // page 2 took its place
+  await expect(original).toHaveCount(1);
+});

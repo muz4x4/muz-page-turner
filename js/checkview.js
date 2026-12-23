@@ -3,7 +3,7 @@
 // blue = just so you know. Tap a highlight (or Edit) to open the song text at that line; Save
 // brings you back here on the same page.
 import { h } from './ui.js';
-import { openDoc, openBytes, drawPage } from './pdfrender.js';
+import { loadPdfBytes, openBytes, drawPage } from './pdfrender.js';
 import { shownText, stripColours } from './chordpro.js';
 import { parseChord } from './transpose.js';
 import { pinchZoom } from './pinch.js';
@@ -98,7 +98,8 @@ export function openCheck(opts) {
   // Pages still being drawn. Closing waits for them before it lets the PDF go: pulling it away part way gave an error (v1.70.0).
   const drawing = new Set();
   const draw = (...a) => { const p = drawPage(...a); drawing.add(p); p.catch(() => {}).finally(() => drawing.delete(p)); return p; };
-  const close = () => { alive = false; setPedalHandler(null); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(() => stdDoc && stdDoc.loadingTask.destroy()).catch(() => {}); };
+  const letGo = () => { for (const d of [origDoc, stdDoc]) if (d) d.loadingTask.destroy().catch(() => {}); };
+  const close = () => { alive = false; setPedalHandler(null); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(letGo); };
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
@@ -248,9 +249,9 @@ export function openCheck(opts) {
   (async () => {
     try {
       lbl.textContent = 'Loading…';
-      origDoc = opts.getOrigDoc ? await opts.getOrigDoc() : await openDoc(song.id);
+      origDoc = opts.getOrigDoc ? await opts.getOrigDoc() : await openBytes(await loadPdfBytes(song.id));   // its own copy: the app lets go of the shared one after reading a song's key, and the pages stopped turning (v1.70.0)
       stdDoc = await openBytes(await opts.getStdBytes());
-      if (!alive) return;
+      if (!alive) { letGo(); return; }   // closed while loading
       nOrig = origDoc.numPages; nStd = stdDoc.numPages;
       if (!issues.some(x => x.kind === 'pages')) issues.push(...makeIssues({ origPages: nOrig, stdPages: nStd }));
       await locate(origDoc, nOrig, 'o'); await locate(stdDoc, nStd, 's');
