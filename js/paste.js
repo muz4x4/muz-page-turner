@@ -30,6 +30,21 @@ function siteRow() {
     h('div', null, h('span', { class: 'lbl' }, 'Jazz standards'), ...CHORD_SITES.jazz.map(a)));
 }
 
+// iPad and iPhone Safari may indent the words in a text box by a few points more than its padding, and it has varied.
+// So measure it: how much wider than the words must a box be before they fit on one line? Half of that is on the left (v1.71.0).
+let inset = null;
+function textInset() {
+  if (inset != null) return inset;
+  const css = 'position:absolute;left:0;top:0;visibility:hidden;margin:0;border:0;padding:0;font:16px/20px monospace;';
+  const words = h('span', { style: css + 'white-space:pre' }, 'nnnnnnnnnn'), t = h('textarea', { tabindex: '-1', style: css + 'height:0;min-height:0;min-width:0;overflow:hidden;white-space:pre-wrap;word-break:break-all;box-sizing:content-box' });
+  t.value = 'nnnnnnnnnn'; document.body.append(words, t);
+  const w = Math.ceil(words.getBoundingClientRect().width);
+  let extra = 0;
+  for (; extra <= 16; extra++) { t.style.width = w + extra + 'px'; if (t.scrollHeight < 30) break; }
+  words.remove(); t.remove();
+  return (inset = extra > 16 ? 0 : extra / 2);
+}
+
 // song given = change the chord text of a pasted song.
 // onClose runs however the window goes away (also a tap outside it), before onDone or onCancel.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
@@ -63,11 +78,12 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     };
     ta.addEventListener('input', later);
     // The iPad's own cursor is a hair-thin line: an amber band marks its line and a thick bar its letter (v1.67.1, Muz).
+    // The bar flashes and the thin one is hidden behind it, so there is only ever one (v1.71.0, Muz).
     // The hidden copy of the words before the cursor puts the bar at the right spot, tabs and all.
     const curBefore = h('span', { class: 'pc-cur-before' }), curBar = h('span', { class: 'pc-cur-bar' });
     const curLine = h('div', { class: 'pc-cur-line', hidden: true }, curBefore, curBar);
     const taWrap = h('div', { class: 'pc-tawrap' }, ta, h('div', { class: 'pc-cur', 'aria-hidden': 'true' }, curLine));
-    let placed = false;
+    let placed = false, was = '';
     const lineH = () => parseFloat(getComputedStyle(ta).lineHeight) || tsz * 1.4;
     function markCursor() {
       const at = ta.selectionStart;
@@ -76,7 +92,13 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       // putting the iPad keyboard away leaves the mark, dimmed; typing in another box takes it off (v1.68.0)
       curLine.hidden = !placed || (on !== ta && /^(INPUT|TEXTAREA)$/.test(on && on.tagName)) || at !== ta.selectionEnd || !ta.value;
       curLine.classList.toggle('dim', on !== ta);
+      // the thin one comes back for an empty box or a selection: hiding it may hide the iPad's selection handles too
+      ta.classList.toggle('marked', on === ta && !curLine.hidden);
       if (curLine.hidden) return;
+      // solid for a moment after every move, like any cursor
+      const now = at + ta.value;
+      if (now !== was) { was = now; curBar.style.animation = 'none'; void curBar.offsetWidth; curBar.style.animation = ''; }
+      curBefore.style.paddingLeft = textInset() + 'px';
       const before = ta.value.slice(0, at), start = before.lastIndexOf('\n') + 1, cs = getComputedStyle(ta);
       curBefore.textContent = before.slice(start);
       Object.assign(curLine.style, { font: cs.font, letterSpacing: cs.letterSpacing, height: lineH() + 'px', lineHeight: lineH() + 'px', paddingLeft: cs.paddingLeft,

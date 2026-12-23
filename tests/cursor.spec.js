@@ -199,3 +199,18 @@ for (const [name, size, least] of [['portrait', { width: 834, height: 1194 }, 42
     await expect(page.locator('.pc-seg .lbl').first()).toHaveText('PDF text');
   });
 }
+
+test('there is only one cursor, it flashes, and a selection or an empty box gets the usual one', async ({ page }) => {
+  await openWords(page, REPEATS);
+  const look = () => page.evaluate(() => { const b = document.querySelector('.pc-cur-bar'), t = document.querySelector('.pc-text'); return [getComputedStyle(t).caretColor, getComputedStyle(b).animationName, b.offsetParent !== null]; });
+  await page.locator(WORDS).evaluate(t => { t.focus(); t.setSelectionRange(5, 5); });
+  await expect.poll(look).toEqual(['rgba(0, 0, 0, 0)', 'pc-blink', true]);
+  await page.locator(WORDS).evaluate(t => t.setSelectionRange(2, 8));
+  await expect.poll(look).toEqual(['rgb(245, 166, 35)', 'pc-blink', false]);
+  await page.locator(WORDS).evaluate(t => t.setSelectionRange(5, 5));
+  await expect.poll(look).toEqual(['rgba(0, 0, 0, 0)', 'pc-blink', true]);
+  await page.locator(WORDS).evaluate(t => t.blur());
+  await expect.poll(look).toEqual(['rgb(245, 166, 35)', 'none', true]);   // keyboard put away: a still, dim mark
+  await page.locator(WORDS).fill('');
+  await expect.poll(async () => (await look())[0]).toBe('rgb(245, 166, 35)');
+});
