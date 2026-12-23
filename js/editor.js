@@ -93,7 +93,6 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
   // a cue on the page that it zooms, gone while zoomed in (v1.68.6, Muz)
-  const zoomCue = h('div', { class: 'ed-zcue' }, 'Pinch to zoom in · one finger moves the page');
   const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
   function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
   let lastError = null;
@@ -118,13 +117,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     Object.assign(song, JSON.parse(lastSaved), { updatedAt: Date.now() });
     savedLook = lastSaved = look(); sheetStale = false;
   }
-  stage.append(wrap, bigPrev, bigNext, panelEl, hintEl, showTab, zoomCue, unsavedEl);
+  stage.append(wrap, bigPrev, bigNext, panelEl, hintEl, showTab, unsavedEl);
 
   const railBtn = (name, label, onclick, extra = {}) => h('button', { class: 'rail-btn', 'aria-label': extra.aria || label, onclick, ...extra }, svg(name), h('span', null, label));
   const doneBtn = h('button', { class: 'rail-btn done', onclick: done, 'aria-label': 'Done' }, svg('done'), h('span', null, 'Done'));
-  const prevBtn = h('button', { class: 'rail-btn', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, icon('left'), h('span', null, 'Page'));
   const pageLbl = h('span', { class: 'rail-page' });
-  const nextBtn = h('button', { class: 'rail-btn', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, icon('right'), h('span', null, 'Page'));
   const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = reading || prefs.fit[orient()] === 'width' ? 'page' : 'width'; reading = false; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
   const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
@@ -153,7 +150,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
-    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn)),
+    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, pageLbl)),
     h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
@@ -176,8 +173,6 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (bannerBtn) bannerBtn.classList.toggle('on', secOn('banner'));
     if (keyBtn) keyBtn.classList.toggle('on', secOn('key'));
     undoBtn.disabled = !undo.length;
-    prevBtn.disabled = pi === 0;
-    nextBtn.disabled = pi >= song.pageCount - 1;
     bigPrev.hidden = pi === 0; bigNext.hidden = pi >= song.pageCount - 1;
     pageLbl.textContent = `Page ${pi + 1} of ${song.pageCount}`;
     const w = reading || prefs.fit[o] === 'width';
@@ -369,7 +364,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     view.x = cw <= r.width ? (r.width - cw) / 2 : Math.min(0, Math.max(r.width - cw, view.x));
     view.y = ch <= r.height ? (r.height - ch) / 2 : Math.min(0, Math.max(r.height - ch, view.y));
   }
-  function applyView() { wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; zoomCue.hidden = view.z > 1.01; }
+  function applyView() { wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; }
   function zoomAt(z, px, py) {   // zoom keeping stage point (px,py) still
     z = Math.max(fitPageZ, Math.min(5, z));
     const fx = (px - view.x) / view.z, fy = (py - view.y) / view.z;

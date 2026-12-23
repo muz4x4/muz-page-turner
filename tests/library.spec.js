@@ -169,3 +169,20 @@ test('song and artist are swapped in Tidy names, for any song, with Undo', async
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(row(page, 'Quiet Tune').locator('.name-play')).toHaveText('Zed Made Up - Quiet Tune');
 });
+
+test('Simple Library: Sheets and Videos can be picked, the same as Full (v1.71.0)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('mpt.uiMode', 'simple'));
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/simple/);
+  await expect(page.locator('.sf-chip:visible')).toHaveCount(3);
+  await page.locator('.sf-chip', { hasText: 'Videos' }).click();
+  expect((await songs(page)).join()).toBe('Example Video');
+  await page.locator('.sf-chip', { hasText: 'Sheets' }).click();
+  expect(await songs(page)).toHaveLength(2);
+  await page.locator('.sf-chip', { hasText: 'All' }).click();
+  expect(await songs(page)).toHaveLength(3);
+  // still nothing that adds or changes a song
+  await expect(page.getByRole('button', { name: '+ Add songs' })).toBeHidden();
+  await expect(page.locator('.song-row .edit-song-btn:visible')).toHaveCount(0);
+});

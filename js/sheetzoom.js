@@ -84,8 +84,6 @@ export function sheetZoom({ onTap, onZoom, sharpen }) {
       el.style.width = w + 'px'; el.style.height = ht + 'px';
       el.replaceChildren(c); apply(); later();
     },
-    // the buttons keep the left edge, where the lines start
-    step(d) { zoomAt(d > 0 ? z * 1.5 : z / 1.5, 0, ht / 2); },
     reset() { z = 1; x = y = 0; g = null; dropSharp(); if (c) apply(); },
   };
 }

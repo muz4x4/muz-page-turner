@@ -80,15 +80,15 @@ export function openCheck(opts) {
   let pg = opts.page || 0, nOrig = 0, nStd = 0, origDoc = null, stdDoc = null, alive = true, job = 0;
   const wrap = h('div', { class: 'ck-overlay', role: 'dialog', 'aria-label': 'Check standard sheet' });
   const lbl = h('b', { class: 'ck-pglbl' });
-  const prevB = h('button', { class: 'btn', onclick: () => go(pg - 1) }, '‹ Page');
-  const nextB = h('button', { class: 'btn', onclick: () => go(pg + 1) }, 'Page ›');
   const colO = h('div', { class: 'ck-page' }), colS = h('div', { class: 'ck-page' });
   // Big ‹ › on the pages (v1.56.0, Muz): ‹ on the left edge of the original, › on the right edge of
   // the standard sheet; both sheets turn together. Hidden when there is no page that way.
   const bigPrev = h('button', { class: 'ed-bigpg ck-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pg - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg ck-bigpg right', 'aria-label': 'Next page', onclick: () => go(pg + 1) }, '›');
   function placeBig() {
-    const W = wrap.getBoundingClientRect(), a = colO.getBoundingClientRect(), b = colS.getBoundingClientRect();
+    // where the pages are at normal size, so the buttons stay put while the sheets are zoomed (v1.71.0, Muz)
+    const at = c => { const r = c.parentNode.getBoundingClientRect(), left = r.left + c.offsetLeft, top = r.top + c.offsetTop; return { left, top, right: left + c.offsetWidth, bottom: top + c.offsetHeight }; };
+    const W = wrap.getBoundingClientRect(), a = at(colO), b = at(colS);
     const top = Math.max(a.top, W.top + 60), bottom = Math.min(Math.max(a.bottom, b.bottom), W.bottom - 10);
     const y = (top + bottom) / 2 - W.top;
     bigPrev.style.left = (a.left - W.left + 6) + 'px'; bigPrev.style.top = y + 'px';
@@ -103,7 +103,7 @@ export function openCheck(opts) {
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
-      h('div', { class: 'ck-nav' }, prevB, lbl, nextB),
+      h('div', { class: 'ck-nav' }, lbl),
       h('div', { class: 'ck-btns' },
         h('button', { class: 'btn', onclick: () => { close(); opts.onEdit(null, pg); } }, 'Edit text'),
         h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
@@ -112,13 +112,14 @@ export function openCheck(opts) {
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL'), colO),
       h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, 'STANDARD SHEET'), colS),
       list));
-  wrap.append(bigPrev, bigNext);
+  const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => zoom.reset() }, 'Normal size');   // the same as Play
+  wrap.append(bigPrev, bigNext, normal);
   document.body.append(wrap);
   // Two fingers zoom both sheets together, one finger then moves them; another page is at normal size (v1.70.0).
   const zoom = pinchZoom([colO.parentNode, colS.parentNode], {
     at: t => { const col = t.target.closest('.ck-col') || colO.parentNode, r = col.getBoundingClientRect(), p = col.querySelector('.ck-page'); return [t.clientX - r.left - p.offsetLeft, t.clientY - r.top - p.offsetTop]; },
     size: () => [colO.offsetWidth, Math.max(colO.offsetHeight, colS.offsetHeight)],
-    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); },
+    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); normal.hidden = z <= 1; },
     onRest: sharpen });
   setPedalHandler(dir => go(pg + (dir === 'next' ? 1 : -1)));
   const ro = new ResizeObserver(() => placeBig()); ro.observe(wrap);
@@ -229,7 +230,6 @@ export function openCheck(opts) {
     zoom.reset();
     const po = each && each.o != null ? each.o : pg, ps = each && each.s != null ? each.s : pg;
     lbl.textContent = po === ps ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
-    prevB.disabled = pg <= 0; nextB.disabled = pg >= n - 1;
     bigPrev.hidden = pg <= 0; bigNext.hidden = pg >= n - 1;
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));

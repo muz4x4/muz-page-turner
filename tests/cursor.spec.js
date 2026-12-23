@@ -8,8 +8,9 @@ async function openWords(page, text = SONG) {
   await openApp(page);
   await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
   await page.locator(WORDS).fill(text);
-  await expect(page.locator('.pc-taphint')).toBeVisible();
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();
+  // one message, on the sheet itself, instead of a line above it (v1.71.0, Muz)
+  await expect(page.locator('.pc-zcue')).toHaveText('Tap a word to edit it · pinch to zoom');
 }
 const cursor = page => page.locator(WORDS).evaluate(t => ({ at: t.selectionStart, end: t.selectionEnd, focused: document.activeElement === t }));
 // Where the letter really is, measured from the box's own font.
@@ -116,7 +117,9 @@ for (const [style, raw] of Object.entries(STYLES)) {
   });
 }
 
-const pct = page => page.getByRole('button', { name: 'Back to normal size' });
+// The zoom buttons and % are gone (v1.71.0, Muz): how far it is zoomed is read off the sheet itself.
+const zoomed = page => page.locator('.pc-zoom').evaluate(z => Math.round(z.querySelector('canvas').getBoundingClientRect().width / z.clientWidth * 100));
+const normal = page => page.locator('.pc-zoom-box').getByRole('button', { name: 'Normal size' });
 // Pinch with two made-up fingers, in the engine's own touch events where it has them.
 const pinch = (page, by, fx = .5, fy = .5) => page.locator('.pc-zoom').evaluate((el, [by, fx, fy]) => {
   const r = el.getBoundingClientRect(), cx = r.left + r.width * fx, cy = r.top + r.height * fy;
@@ -130,7 +133,8 @@ test('pinch zooms the sheet, a tap lands on the letter, and another page is back
   const box = page.locator('.pc-zoom'), size = await box.boundingBox();
   await expect(page.locator('.pc-zcue')).toBeVisible();     // the sheet says it zooms (v1.68.4)
   await pinch(page, 3, .3, .4);
-  await expect(pct(page)).toHaveText('300%');
+  expect(await zoomed(page)).toBe(300);
+  await expect(normal(page)).toBeVisible();
   await expect(page.locator('.pc-zcue')).toBeHidden();
   expect(await box.boundingBox()).toEqual(size);
   await expect(page.locator('.pc-sharp')).toBeVisible();   // drawn again, sharp
@@ -149,17 +153,18 @@ test('pinch zooms the sheet, a tap lands on the letter, and another page is back
   // typing keeps the zoom
   await page.keyboard.type('z');
   await expect(page.locator('.pc-prev-head')).toContainText('making');
-  await expect(page.locator('.pc-prev-head')).toContainText('pages');
-  await expect(pct(page)).toHaveText('300%');
-  await page.locator('.pc-pgnav').getByRole('button', { name: 'Page ›' }).click();
-  await expect(pct(page)).toHaveText('100%');
-  await expect(page.locator('.pc-zcue')).toBeVisible();
-  await expect(page.locator('.pc-pglbl')).toContainText('Page 2');
+  await expect(page.locator('.pc-prev-head')).toHaveText(/Page 1 of [2-9]/);
+  expect(await zoomed(page)).toBe(300);
+  // the blue › is there while zoomed, and turns to page 2 at normal size
+  await page.locator('.pc-prev-outer').getByRole('button', { name: 'Next page' }).click();
+  await expect(page.locator('.pc-prev-head')).toContainText('Page 2');
+  expect(await zoomed(page)).toBe(100);
+  await expect(normal(page)).toBeHidden();
   expect((await page.locator('.pc-zoom canvas').boundingBox()).width).toBeCloseTo(size.width, 0);
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(pct(page)).toHaveText('150%');
-  await pct(page).click();
-  await expect(pct(page)).toHaveText('100%');
+  await pinch(page, 1.5);
+  expect(await zoomed(page)).toBe(150);
+  await normal(page).click();
+  expect(await zoomed(page)).toBe(100);
 });
 
 test('a pinch or a drag never moves the cursor', async ({ page }) => {
@@ -178,4 +183,34 @@ test('the cursor stays marked, dimmed, when the keyboard is put away', async ({ 
   await page.locator(WORDS).evaluate(t => { t.focus(); t.setSelectionRange(5, 5); t.blur(); });
   await expect(page.locator(LINE)).toBeVisible();
   await expect(page.locator(LINE)).toHaveClass(/dim/);
+});
+
+// More room for the sheet (v1.71.0, Muz): nothing sits above it but the page number.
+for (const [name, size, least] of [['portrait', { width: 834, height: 1194 }, 420], ['landscape', { width: 1194, height: 834 }, 400]]) {
+  test(`the sheet beside the words is big and all of the page is in view: iPad ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openWords(page, LONG);
+    const s = await page.locator('.pc-zoom').boundingBox(), w = await page.locator('.pc-prev-wrap').boundingBox();
+    expect(s.width).toBeGreaterThan(least);   // 336 and 338 in v1.70.0
+    expect(s.y - w.y).toBeLessThan(40);
+    expect(s.y + s.height).toBeLessThanOrEqual(w.y + w.height);
+    expect(s.x + s.width).toBeLessThanOrEqual(w.x + w.width);
+    await expect(page.locator('.pc-prev-outer button:visible')).toHaveCount(1);   // the blue ›
+    await expect(page.locator('.pc-seg .lbl').first()).toHaveText('PDF text');
+  });
+}
+
+test('there is only one cursor, it flashes, and a selection or an empty box gets the usual one', async ({ page }) => {
+  await openWords(page, REPEATS);
+  const look = () => page.evaluate(() => { const b = document.querySelector('.pc-cur-bar'), t = document.querySelector('.pc-text'); return [getComputedStyle(t).caretColor, getComputedStyle(b).animationName, b.offsetParent !== null]; });
+  await page.locator(WORDS).evaluate(t => { t.focus(); t.setSelectionRange(5, 5); });
+  await expect.poll(look).toEqual(['rgba(0, 0, 0, 0)', 'pc-blink', true]);
+  await page.locator(WORDS).evaluate(t => t.setSelectionRange(2, 8));
+  await expect.poll(look).toEqual(['rgb(245, 166, 35)', 'pc-blink', false]);
+  await page.locator(WORDS).evaluate(t => t.setSelectionRange(5, 5));
+  await expect.poll(look).toEqual(['rgba(0, 0, 0, 0)', 'pc-blink', true]);
+  await page.locator(WORDS).evaluate(t => t.blur());
+  await expect.poll(look).toEqual(['rgb(245, 166, 35)', 'none', true]);   // keyboard put away: a still, dim mark
+  await page.locator(WORDS).fill('');
+  await expect.poll(async () => (await look())[0]).toBe('rgb(245, 166, 35)');
 });

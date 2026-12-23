@@ -32,8 +32,6 @@ const P = {
   send: '<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12.5V20.5h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   receive: '<path d="M12 3.5V15M7.5 10.5L12 15l4.5-4.5M5 12.5V20.5h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   toset: '<path d="M3.5 12h10M9.5 7.5L14 12l-4.5 4.5M14 4.5h6.5v15H14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  zoomin: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.5 20.5l-5-5M7.5 10.5h6M10.5 7.5v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-  zoomout: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20.5 20.5l-5-5M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   unlock: '<rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   tapzones: '<rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4v16" stroke="currentColor" stroke-width="2" stroke-dasharray="2.5 2"/><circle cx="15" cy="12" r="2.6" fill="currentColor"/>',

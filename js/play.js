@@ -60,8 +60,10 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   const backBtn = P.backBtn = h('button', { class: 'play-btn back pg-big', 'aria-label': 'Back (left pedal)' }, '‹');
   const nextBtn = P.nextBtn = h('button', { class: 'play-btn next pg-big', 'aria-label': 'Next (right pedal)' }, '›');
   for (const [b, fn] of [[backBtn, back], [nextBtn, next]]) {
-    b.addEventListener('pointerdown', e => e.stopPropagation());
-    b.addEventListener('pointerup', e => { e.stopPropagation(); fn(); });
+    // They stay while the sheet is zoomed (v1.71.0, Muz), so a finger that lands on one to move or pinch the sheet must not turn the page.
+    let at = null;
+    b.addEventListener('pointerdown', e => { e.stopPropagation(); at = [e.clientX, e.clientY, P.zoom.z]; });
+    b.addEventListener('pointerup', e => { e.stopPropagation(); const d = at; at = null; if (d && P.zoom.z === d[2] && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 24) fn(); });
   }
   P.loading = h('div', { class: 'play-loading', hidden: true }, 'Loading…');
   if (localStorage.getItem('mpt.debug') === '1' || /[?&]debug/.test(location.search)) {

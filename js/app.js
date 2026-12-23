@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.70.0';
+export const APP_VERSION = '1.71.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -214,7 +214,7 @@ function go(v) {
 
 function render() {
   if (view === 'library') renderLibrary();
-  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { noteUse(sl.id); play(setlistSongs(sl), sl.name, start, playModeNow(), { setId: sl.id }); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
+  else if (view === 'setlists') renderSetlists(main, { onPlay: (sl, start = 0) => { if (play(setlistSongs(sl), sl.name, start, playModeNow(), { setId: sl.id }) !== false) noteUse(sl.id); }, onPlaySong: s => play([s.id], s.name), onGigChange: () => refreshRunSheet() });
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();

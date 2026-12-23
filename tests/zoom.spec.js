@@ -106,7 +106,7 @@ test('Check: a pinch zooms both sheets together, and the pedal turns their pages
 
   await page.keyboard.press('ArrowRight');
   await expect(lbl).toHaveText(/Page 2 of/);
-  await expect.poll(async () => Math.round((await both.nth(1).boundingBox()).width)).toBe(Math.round(before[1].width));
+  await expect.poll(async () => Math.round((await both.nth(1).boundingBox())?.width)).toBe(Math.round(before[1].width));   // no size for an instant while the new page goes in: look again
   await page.waitForTimeout(200);
   await page.keyboard.press('ArrowLeft');
   await expect(lbl).toHaveText(/Page 1 of/);
@@ -150,4 +150,73 @@ test('Check: the original keeps turning when the app lets go of that song in the
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#first-page')).toHaveCount(0);   // page 2 took its place
   await expect(original).toHaveCount(1);
+});
+
+// ‹ › stay on screen while zoomed, and pressing one turns the page at normal size (v1.71.0, Muz).
+test('Check: the blue ‹ › stay put while zoomed, turn the page and go back to normal size', async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.evaluate(async () => {
+    const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+    pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60), notes: [] });
+  });
+  const both = page.locator('.ck-page > canvas'), lbl = page.locator('.ck-pglbl'), btn = n => page.locator('.ck-overlay').getByRole('button', { name: n });
+  await expect(lbl).toHaveText(/Page 1 of [2-9]/);
+  await expect(both).toHaveCount(2);
+  await page.waitForTimeout(200);
+  const before = await both.first().boundingBox(), next = await btn('Next page').boundingBox();
+  await pinch(page, '.ck-page', [before.x + 120, before.y + 150]);
+  expect(await width(both.first())).toBeCloseTo(before.width * 2, 0);
+  await page.locator('.ck-body').evaluate(b => b.dispatchEvent(new Event('scroll')));
+  expect(await btn('Next page').boundingBox()).toEqual(next);
+  await btn('Next page').click();
+  await expect(lbl).toHaveText(/Page 2 of/);
+  await expect.poll(async () => Math.round((await both.first().boundingBox())?.width)).toBe(Math.round(before.width));
+  await expect(btn('Normal size')).toBeHidden();
+  await pinch(page, '.ck-page', [before.x + 120, before.y + 150]);
+  await expect(btn('Previous page')).toBeVisible();
+  await btn('Normal size').click();
+  expect(await width(both.first())).toBeCloseTo(before.width, 0);
+  await expect(lbl).toHaveText(/Page 2 of/);
+});
+
+test('Play: the blue ‹ › stay while zoomed, turn the page at normal size, and moving the sheet from one does not turn it', async ({ page }) => {
+  await play(page);
+  const normal = await width(sheet(page)), next = page.locator('.play-btn.next'), at = await next.boundingBox();
+  await pinch(page, '.play-stage', [400, 500]);
+  await expect(next).toBeVisible();
+  expect(await next.boundingBox()).toEqual(at);
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 80, y - 30, { steps: 4 });
+  await next.dispatchEvent('pointerup', { clientX: x - 80, clientY: y - 30 });   // a finger's lift goes to where it landed
+  await page.mouse.up();
+  await expect(page.locator('.play .pg')).toContainText('Page 1 of 2');
+  expect(await width(sheet(page))).toBeCloseTo(normal * 2, 0);
+  await next.click();
+  await expect(page.locator('.play .pg')).toContainText('Page 2 of 2');
+  await page.waitForTimeout(300);
+  await expect(page.locator('.zoom-pill')).toBeHidden();
+  expect(await sheet(page).evaluate(c => c.style.transform)).not.toContain('scale');
+});
+
+// The small page buttons are gone: only the blue ones turn pages, and the page number stays (v1.71.0).
+test('Edit Song and Check have one pair of page buttons', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.reload();
+  await page.locator('.song-row .edit-song-btn').first().click();
+  await expect(page.locator('.rail-page')).toHaveText(/Page 1 of 2/);
+  await expect(page.getByRole('button', { name: /(Previous|Next) page/ })).toHaveCount(1);
+  await page.locator('.ed-bigpg.right').click();
+  await expect(page.locator('.rail-page')).toHaveText(/Page 2 of 2/);
+  await page.locator('.rail-btn.done').click();
+  await page.evaluate(async () => {
+    const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+    pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60), notes: [] });
+  });
+  await expect(page.locator('.ck-pglbl')).toHaveText(/Page 1 of [2-9]/);
+  await expect(page.locator('.ck-nav button')).toHaveCount(0);
+  await page.locator('.ck-bigpg.right').click();
+  await expect(page.locator('.ck-pglbl')).toHaveText(/Page 2 of/);
 });

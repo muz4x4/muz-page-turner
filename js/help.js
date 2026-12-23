@@ -40,7 +40,7 @@ export const HELP = [
   { title: 'Play', items: [
     'Pedal right = next, left = back. After the last page it goes into the next song.',
     'No pedal? Tap the right two-thirds of the page (or swipe left) for next, the left third for back, or use the blue ‹ › buttons. They hide once you use the pedal and come back when you touch the screen.',
-    'Pinch to zoom, drag with one finger to move. “Normal size”, or the next page, puts it back. The pedal still turns pages while zoomed.',
+    'Pinch to zoom, drag with one finger to move. The blue ‹ › buttons stay, and turning the page goes back to normal size. So does “Normal size”.',
     'Landscape has Half page (biggest, repeats a line or two so none is missed), Whole page and 2 pages. The choice is remembered.',
     'Tap the song name for the set’s list. Type in its search box to find any song in your Library: it plays once, then you go back to your place in the set. A pedal press closes the list.',
     'Left Play by accident? Tap “Resume” in the Library or the Play window. It is kept for a day.',
@@ -62,6 +62,7 @@ export const HELP = [
   ] },
   { title: 'Sets', items: [
     'Tap a set at the top, or “All sets…” for every set and “+ New set”. Tap its name to rename it.',
+    'The 5 sets at the top are the ones you play most, counted once a day. They seldom move: a set goes up only after 3 more days of playing than the one before it.',
     '+ adds a library song (or drag it across). Adding a song twice asks first. Drag the dots to change the order.',
     '− takes a song out, with Undo. It stays in the Library.',
     'Tap a song to play from there, or “Play set” from the top. “Sheets” is for the stage; “YouTube” plays each song’s video.',
@@ -93,15 +94,15 @@ export const HELP = [
   ] },
   { title: 'Standard sheet', items: [
     'The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”. Scanned pages (pictures) can’t be read.',
-    'The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets and the pedal turns both.',
+    'The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets. The blue ‹ › buttons and the pedal turn both, back at normal size.',
     'To fix a chord, move the [chord] to the right letter. A line starting with = is kept exactly as you typed it.',
     'Colours are written <red>STOP</red> (also blue, green, orange, purple, pink). A note above the words is [*STOP].',
     'Your original PDF is always kept. Edit Song › “Use original” lets you just compare, or switch back. Each sheet keeps its own drawings.',
   ] },
   { title: 'Paste chords', items: [
     'For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.',
-    'The sheet updates as you type. Tap anywhere on it to put the cursor at that spot in the words.',
-    'Choose the text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.',
+    'The sheet updates as you type. Tap a word on it to put the cursor there in the words. Pinch to zoom; the next page is back at normal size.',
+    'Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.',
     'Cancel asks first if you have typed or pasted something.',
   ] },
   { title: 'Send sets or gigs to a friend', items: [
@@ -117,7 +118,7 @@ export const HELP = [
     'Restore is in Settings, in Full only. It replaces everything on the device. It shows which backup and how many songs first, and warns you about changes that aren’t backed up.',
   ] },
   { title: 'Simple or Full', items: [
-    'The switch at the top. Simple is for playing: find a song, pick a set, Play. It hides everything that adds, edits, restores or deletes, so it is safe to hand over.',
+    'The switch at the top. Simple is for playing: find a song (All, Sheets or Videos), pick a set, Play. It hides everything that adds, edits, restores or deletes, so it is safe to hand over.',
     'There is no code: anyone can tap Full. Each device remembers its own choice.',
   ] },
   { title: 'Updates and fixes', items: [
