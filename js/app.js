@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.80.0';
+export const APP_VERSION = '1.79.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -736,7 +736,7 @@ const hash = str => { let h1 = 0x811c9dc5; for (let i = 0; i < str.length; i++) 
 function pdfSig(s) {
   const cp = s.chordpro ? { text: s.chordpro.text, opts: s.chordpro.opts, date: s.chordpro.date } : null;
   return '2.' + hash(JSON.stringify({ n: s.name, b: s.banner, a: s.ann, k: s.key, m: s.chordMap, p: s.pageCount, z: s.pageSizes, std: s.std ? !!s.std.on : null, cp, bl: hasNotes(s) && (s.banner && (s.banner.text || '').trim()) ? 1 : undefined,
-    un: annCount(s).strokes ? 1 : undefined }));   // sent once more: bl = songs with a banner (its place changed in v1.73.0), un = songs with drawings (under the words from v1.80.0)
+    un: annCount(s).strokes ? 1 : undefined }));   // sent once more: bl = songs with a banner (its place changed in v1.73.0), un = songs with drawings (under the words from v1.79.0)
 }
 // the fingerprint as backups before v1.54.0 made it, so songs backed up then are not sent again
 function oldPdfSig(s) {

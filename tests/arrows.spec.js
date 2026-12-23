@@ -33,7 +33,7 @@ const saved = (page, id) => page.evaluate(async i => {
   return s.ann[0].strokes.map(k => ({ arrow: !!k.arrow, c: k.c, w: k.w, p: k.p.map(n => Math.round(n * 100) / 100) }));
 }, id);
 const points = async (page, id) => (await saved(page, id)).map(s => s.p);
-const ends = page => page.locator('.ed .arrow-layer');
+const ends = page => page.locator('.ed .pick-layer');
 const near = p => p.map(n => expect.closeTo(n, 1));
 const ARROW = { id: 'a1', arrow: true, c: '#e03a3a', w: 0.0035, p: [0.3, 0.6, 0.7, 0.4] };
 

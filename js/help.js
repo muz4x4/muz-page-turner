@@ -88,7 +88,8 @@ export const HELP = [
   { title: 'Edit Song', items: [
     'Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.',
     'Drawings and arrows sit under the printed words, so you can still read them. Black on black words is the exception. Text boxes and the banner stay on top.',
-    'Arrows: Draw › Arrow, then drag from the tail to the head. Tap an arrow to select it. Drag either end to move that end, or drag the middle to move the whole arrow. The colours and line widths work on a selected arrow too, and the bin deletes it.',
+    'Arrows: Draw › Arrow, then drag from the tail to the head.',
+    'To move or delete a drawing or arrow: Draw › Select, tap it, then drag it. The bin deletes it, and a colour or line width changes it. Drag either end of an arrow to move just that end. Each stroke moves on its own.',
     'Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.',
     'Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings or text boxes.',
     'Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.',

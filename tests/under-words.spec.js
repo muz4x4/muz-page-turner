@@ -1,6 +1,6 @@
 import { test, expect, openApp } from './helpers.js';
 
-// Drawings and arrows sit under the printed words, in Edit Song, Play and the PDF with notes (Muz, v1.80.0).
+// Drawings and arrows sit under the printed words, in Edit Song, Play and the PDF with notes (Muz, v1.79.0).
 // Each made-up page has a printed black bar with a thick line and an arrow drawn straight over it.
 for (const paper of ['white', 'scan']) for (const banner of [false, true]) test(`printing stays readable under drawings: ${paper} page${banner ? ' with a banner' : ''}`, async ({ page }) => {
   await openApp(page);

@@ -184,7 +184,7 @@ export function bannerBand(song, i, W, H, blank) {
   return hasBanner(song, i) ? bandFor(screenLayout(song, W), song, i, W, H, blank) : 0;
 }
 
-// Drawings and arrows look as if they are under the printing (v1.80.0): they are multiplied into the page,
+// Drawings and arrows look as if they are under the printing (v1.79.0): they are multiplied into the page,
 // so black words stay black on top of them, on scans too. They are first drawn together on a layer of their own,
 // so lines that cross don't darken each other. The editor's drawing layer does the same in CSS (canvas.ann).
 function drawUnder(ctx, strokes, W, H, offsetY) {
