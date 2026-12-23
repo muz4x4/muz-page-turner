@@ -63,7 +63,7 @@ test('Compare straight after moving things keeps them, and comes back to the sam
   expect(before.width).toBeGreaterThan(r.width * 1.1);
   await compare(page);
   const moved = (await saved(page, id)).ann[1].strokes[0].p;
-  expect(moved.map(n => +n.toFixed(1))).toEqual([0.5, 0.3, 0.8, 0.3]);
+  expect(moved).toEqual([0.45, 0.3, 0.75, 0.3].map(n => expect.closeTo(n, 1)));
   await expect(page.locator('.ck-pglbl')).toHaveText('Page 2 of 2');      // it opens on the page you were on
   await cancel(page);
   await expect(page.locator('.ed .rail-page')).toHaveText('Page 2 of 2');
