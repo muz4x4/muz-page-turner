@@ -4,10 +4,12 @@
 // A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
 // Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
 import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
+import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, PLAYERS, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
 
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
-const SECTION_RE = /^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|solo|guitar solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?/i;
+const SECTION_RE = new RegExp(String.raw`^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|(?:(?:${PLAYERS})\s+)?solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?`, 'i');
+// "Solo (guitar)", "Solo - drums", "Solo: bass", "Solo guitar": the instrument stays in the name (v1.75.0, Muz)
+const SOLO_BY = new RegExp(String.raw`^\s*[\[(]?\s*solo(\s*\d+)?\s*[\])]?\s*([:\-–—]?)\s*(\(?)((?:${PLAYERS})(?:\s*(?:&|\+|/|,|\band\b|\bthen\b)\s*(?:${PLAYERS}))*)(?![a-z])(\)?)[\])]?\s*:?\s*`, 'i');
 // Lines from chord websites that are not part of the song.
 const JUNK_RE = /★|☆|\bratings?\b|\bviews\b|\blog ?in\b|\bsign ?up\b|\bdifficulty\b|\btuning\b|\bauthor\b|\bautoscroll\b|\bprint\b|\breport bad\b|\blast update\b|\bcontributors?\b|\btabs?\b.*\bchords\b.*\bpro\b|^\s*(chords|tab|tabs|lyrics|ukulele|guitar|bass|drums|video|playlists?|transpose|font|simplify)\s*$/i;
 
@@ -53,6 +55,10 @@ function colourChords(l) {
 }
 // Does a sheet made before v1.72.0 look different now? Only with a repeat or a row of coloured chords.
 export const looksNew = text => /start_of_repeat/i.test(text) || text.split('\n').some(l => !!colourChords(l) || /(^|[\s(\[*{:>])([x×]\s?\d{1,2}|\d{1,2}[x×])(?=[\s)\]|}:<]|$)/i.test(l));
+// Does it have a section name on a grey band?
+export const hasBand = text => parseSong(text).items.some(it => it.type === 'tag');
+// A solo that names its instrument, other than "Guitar solo", which already was a section before v1.75.0
+export const hasSolo = text => text.split('\n').some(l => { const p = stripColours(l), s = /solo/i.test(p) && !/\{\s*start_of/i.test(p) && sectionLabel(p.trim()); return !!s && /solo/i.test(s.label) && !/^(guitar )?solo( \d+)?$/i.test(s.label); });
 // Lines that are instructions, never words: {c: …}, a hidden "#" line, "=" as typed
 const notWords = l => /^\s*[{#=]/.test(l) || !!loneRep(l);
 // a strum line has x's, or dashes without slash beats ("/ G - - - / C - - -" is a chord line, v1.60.0)
@@ -73,6 +79,11 @@ function sectionLabel(full) {
   return r ? { ...s, rep: r.n, rest: s.rest.slice(m[0].length).replace(/^\s*:?\s*/, '') } : s;
 }
 function sectionAt(line) {
+  const by = SOLO_BY.exec(line), more = by && line.slice(by[0].length).trim();
+  if (by && !by[3] === !by[5] && (!more || /^\(/.test(more) || chordOnly(more) || hasInline(more) || REP_START.test(more))) {
+    const who = by[4].toLowerCase(), colon = by[2] === ':';
+    return { label: `Solo${by[1] ? ' ' + by[1].trim() : ''}${colon ? ': ' : by[2] ? ' - ' : ' '}${by[3]}${colon && !by[3] ? who[0].toUpperCase() + who.slice(1) : who}${by[5]}`, rest: more, kind: 'part' };
+  }
   const m = SECTION_RE.exec(line);
   if (!m) return null;
   const word = m[1].replace(/\s+/g, ' ');
@@ -868,12 +879,16 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
           // grey band right across the column; the word lines up with the left edge of the words and chords
           const bh = fs * 1.35, by = y - fs * 0.15 - bh;
           page.drawRectangle({ x: x0 - 6, y: by, width: colW + 12, height: bh, color: COL.tag });
-          page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
-          const name = letters(F.hb, r.tag, fs * 0.95, x0);
+          // as big as the chords, so it stands out over the words (v1.76.0, Muz). The band keeps its height, so no line
+          // or page break moves. A long name in a narrow column is made to fit.
+          const rs = r.rep ? '×' + r.rep : '', room = colW / (wide(F.hb, r.tag, CH) + (rs ? wide(F.hb, rs, 1.3) + 0.6 : 0));
+          const k = Math.min(1, room / fs), ns = fs * CH * k, ny = by + fs * 0.27;
+          page.drawText(safe(F.hb, r.tag), { x: x0, y: ny, size: ns, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
+          const name = letters(F.hb, r.tag, ns, x0);
           if (r.rep) {   // the whole section is repeated: seen before the first note of it (v1.72.0, Muz)
-            const s = '×' + r.rep, size = fs * 1.3, rx = x0 + wide(F.hb, r.tag, fs * 0.95) + fs * 0.8;
-            page.drawText(s, { x: rx, y: by + (bh - size * 0.7) / 2, size, font: F.hb, color: COL.chord });
-            name.push(...repToks(s, 'x' + r.rep, size, rx));
+            const size = fs * 1.3 * k, rx = x0 + wide(F.hb, r.tag, ns) + fs * 0.6 * k;
+            page.drawText(rs, { x: rx, y: ny, size, font: F.hb, color: COL.chord });
+            name.push(...repToks(rs, 'x' + r.rep, size, rx));
           }
           if (r.kind === 'tag') { spot.toks = name; y -= rh; continue; }
           mrows.splice(-1, 0, { ...spot, bot: spot.top + fs * 1.6, toks: name }); spot.top += fs * 1.6;

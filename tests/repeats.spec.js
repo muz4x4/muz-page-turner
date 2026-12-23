@@ -223,7 +223,7 @@ test('the shorthand pop-up shows every option on a real sheet, and a tap puts it
   await page.getByRole('button', { name: 'Repeat the selected lines' }).click();
   await expect(ta).toHaveValue('Verse 1 x2\nHello [D]there\nChorus x3\n');
   // every example can be put in and drawn without an error
-  for (let i = 0; i < 23; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
+  for (let i = 0; i < 40; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();
 });
 
@@ -256,7 +256,7 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
   await page.evaluate(async () => {
     const { db } = await import('/js/db.js'), song = await db.get('songs', 'song2'), pdf = await db.get('pdfs', 'song2');
     const text = '{title: Made Up}\n{start_of_chorus: Chorus}\n[G]Made up words x2\n[D]More of them';
-    for (const [id, t, ann] of [['rep', text, {}], ['drawn', text, { 0: { strokes: [{ c: '#f00', w: .003, p: [.1, .1, .2, .2] }], texts: [] } }], ['plain', text.replace(' x2', ''), {}]]) {
+    for (const [id, t, ann] of [['rep', text, {}], ['drawn', text, { 0: { strokes: [{ c: '#f00', w: .003, p: [.1, .1, .2, .2] }], texts: [] } }], ['plain', text.replace(' x2', '').replace('{start_of_chorus: Chorus}\n', ''), {}]]) {
       await db.put('songs', { ...song, id, name: id, std: undefined, ann, chordpro: { v: 1, text: t, opts: { size: 'fit', cols: 1 } }, updatedAt: 5 });
       await db.put('pdfs', { ...pdf, id });
     }
@@ -266,15 +266,15 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
   await expect(page.locator('.toast')).toContainText('1 standard sheet with your drawings left as before', { timeout: 15000 });
   const state = await page.evaluate(async () => { const { db } = await import('/js/db.js'); const out = {}; for (const id of ['rep', 'drawn', 'plain']) out[id] = (await db.get('songs', id)).updatedAt !== 5; return out; });
   expect(state).toEqual({ rep: true, drawn: false, plain: false });
-  // from v1.72.0 on, only repeated lines look different again
+  // from v1.72.0 on, repeated lines look different again (and from v1.76.0 section names do, so 'rep' has none here)
   await page.evaluate(async () => {
     const { db } = await import('/js/db.js'), rep = await db.get('songs', 'rep'), pdf = await db.get('pdfs', 'song2');
-    await db.put('songs', { ...rep, updatedAt: 5 });
+    await db.put('songs', { ...rep, updatedAt: 5, chordpro: { ...rep.chordpro, text: rep.chordpro.text.replace('{start_of_chorus: Chorus}\n', '') } });
     await db.put('songs', { ...rep, id: 'lines', name: 'lines', updatedAt: 5, chordpro: { ...rep.chordpro, text: '{title: Made Up}\n{start_of_repeat: x3}\n[G]Made up words\n[D]More of them\n{end_of_repeat}' } });
     await db.put('pdfs', { ...pdf, id: 'lines' });
     localStorage.setItem('mpt.stdRedraw', '10');
   });
   await openApp(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('11');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('13');
   expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); return [(await db.get('songs', 'rep')).updatedAt !== 5, (await db.get('songs', 'lines')).updatedAt !== 5]; })).toEqual([false, true]);
 });

@@ -320,6 +320,10 @@ function withColours(units) {
   return s;
 }
 
+// "Drum solo", "Lead guitar solo", "Bass solo:": a solo is usually the guitar but can be anything (v1.75.0, Muz)
+export const PLAYERS = String.raw`(?:(?:lead|rhythm|acoustic|electric|slide|steel|bass|twin|dual) )?guitars?|bass|drums?|percussion|bongos?|congas?|keys|keyboards?|piano|organ|synth|accordion|sax(?:ophone)?|horns?|brass|trumpet|trombone|clarinet|flute|(?:mouth ?)?harp|harmonica|fiddle|violin|cello|strings|banjo|mandolin|ukulele|uke|whistle|vocals?|scat|lead`;
+export const SOLO_RE = new RegExp(String.raw`^\s*[\[(]?\s*(?:${PLAYERS})\s+solo(\s*\d+)?\s*([\])]?\s*:?\s*$|[\])]?\s*[:|(]|[\])]?\s*(x\s?\d|\d+x))`, 'i');
+
 // ---------- PDF text -> plain chord text (for "Make standard sheet", v1.45.0) ----------
 // Each chord on a chord line is put into the words below it at the letter under it, as [C],
 // using the real letter positions (Pints sheets use proportional fonts, so columns don't line up).
@@ -381,7 +385,7 @@ export async function pdfToChordText(song, notes = null) {
       const L = lines[i], N = lines[i + 1];
       const prev = lines[i - 1];
       if (prev && prev.y - L.y > Math.max(gapStep * 1.6, Math.max(prev.fs, L.fs) * 1.5)) out.push('');   // a bigger gap than usual = a blank line
-      if ((isChordLn(L.s) || isChordLnNotes(L.s)) && N && !isChordLn(N.s) && !isChordLnNotes(N.s) && !/\|/.test(L.s) && L.y - N.y < Math.max(L.fs, N.fs) * 2.1 && !/^\s*[\[(]?\s*(intro|verse|chorus|bridge|outro|solo|end|instrumental|strum)/i.test(N.s)) {
+      if ((isChordLn(L.s) || isChordLnNotes(L.s)) && N && !isChordLn(N.s) && !isChordLnNotes(N.s) && !/\|/.test(L.s) && L.y - N.y < Math.max(L.fs, N.fs) * 2.1 && !/^\s*[\[(]?\s*(intro|verse|chorus|bridge|outro|solo|end|instrumental|strum)/i.test(N.s) && !SOLO_RE.test(N.s)) {
         // chords over words: put each chord into the words at the letter under it
         const marks = [];
         const re = /\S+/g; let m;
