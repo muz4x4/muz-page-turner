@@ -17,7 +17,7 @@ const DOC_OPTS = {
   enableXfa: false,
 };
 
-const docs = new Map(); // songId -> Promise<PDFDocumentProxy>
+const docs = new Map(); // songId -> Promise<PDFDocumentProxy>, with .uses, .gone and .replaced as below
 const MAX_DOCS = 6;
 
 export async function loadPdfBytes(songId) {
@@ -39,16 +39,40 @@ export function openDoc(songId) {
   while (docs.size > MAX_DOCS) {
     const [k, old] = docs.entries().next().value;
     docs.delete(k);
-    old.then(d => d.loadingTask.destroy()).catch(() => {});
+    retire(old);
   }
   return p;
 }
-
-export function forgetDoc(songId) {
+// Closing a PDF cancels anything still being read or drawn from it, which left the page blank (v1.80.2).
+// So a PDF in use is only closed when its last user has finished. Read and draw inside withDoc().
+function retire(p) {
+  p.gone = true;
+  if (!p.uses) p.then(d => d.loadingTask.destroy()).catch(() => {});
+}
+export async function withDoc(songId, use) {
+  for (let go = 0; ; go++) {
+    const p = openDoc(songId);
+    p.uses = (p.uses || 0) + 1;
+    let out;
+    try { out = await use(await p); }
+    catch (e) { if (!p.replaced || go >= 2) throw e; }
+    finally { p.uses--; if (p.gone) retire(p); }
+    if (!p.replaced || go >= 2) return out;      // replaced: the sheet was swapped meanwhile, so do it again with the new one
+  }
+}
+// Free a PDF's memory. The song's sheet is the same: what is drawn from it stays good.
+export function closeDoc(songId) {
   const p = docs.get(songId);
   docs.delete(songId);
+  if (p) retire(p);
+}
+
+// The song's sheet was swapped or deleted: nothing drawn from the old one may be used again.
+export function forgetDoc(songId) {
+  const p = docs.get(songId);
+  if (p) p.replaced = true;
+  closeDoc(songId);
   forgetTops(songId + ':');
-  if (p) p.then(d => d.loadingTask.destroy()).catch(() => {});
   for (const k of [...cache.keys()]) if (k.startsWith(songId + ':')) evict(k);
 }
 
@@ -92,8 +116,9 @@ export function readyBanner(song, i) {
   return reading.get(job);
 }
 const INK = 246;   // anything darker than this (0-255) counts as printing
-async function readBlankTop(songId, i) {
-  const page = await (await openDoc(songId)).getPage(i + 1);
+const readBlankTop = (songId, i) => withDoc(songId, doc => blankTopOf(doc, i));
+async function blankTopOf(doc, i) {
+  const page = await doc.getPage(i + 1);
   const vp1 = page.getViewport({ scale: 1 });
   const vp = page.getViewport({ scale: Math.min(600 / vp1.width, Math.sqrt(1.5e6 / (vp1.width * vp1.height))) });
   const c = document.createElement('canvas');
@@ -155,9 +180,8 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
     return Promise.resolve(c);
   }
   if (inflight.has(key)) return inflight.get(key);
-  const job = (async () => {
+  const job = withDoc(song.id, async doc => {
     if (withAnn) await readyBanner(song, i);
-    const doc = await openDoc(song.id);
     const page = await doc.getPage(i + 1);
     const vp1 = page.getViewport({ scale: 1 });
     let scale = pixelWidth / vp1.width;
@@ -173,11 +197,13 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
     await page.render({ canvasContext: ctx, canvas, viewport: vp, background: '#ffffff', transform: band ? [1, 0, 0, 1, 0, band] : undefined }).promise;
     drawTransposed(ctx, song, i, scale, band);
     if (withAnn) drawAnnotations(ctx, song, i, canvas.width, Math.floor(vp.height), { offsetY: band });
+    return canvas;
+  }).then(canvas => {
     stats.renders++;
     cache.set(key, canvas);
     while (cache.size > MAX_CACHE) evict(cache.keys().next().value);
     return canvas;
-  })();
+  });
   inflight.set(key, job);
   job.finally(() => inflight.delete(key)).catch(() => {});
   return job;

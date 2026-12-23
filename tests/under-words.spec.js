@@ -1,5 +1,8 @@
 import { test, expect, openApp } from './helpers.js';
 
+// No second try: in v1.79.0 the sheet sometimes stayed blank in Edit Song in Safari, and the second try hid it.
+test.describe.configure({ retries: 0 });
+
 // Drawings and arrows sit under the printed words, in Edit Song, Play and the PDF with notes (Muz, v1.79.0).
 // Each made-up page has a printed black bar with a thick line and an arrow drawn straight over it.
 for (const paper of ['white', 'scan']) for (const banner of [false, true]) test(`printing stays readable under drawings: ${paper} page${banner ? ' with a banner' : ''}`, async ({ page }) => {

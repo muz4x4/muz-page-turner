@@ -1,7 +1,7 @@
 // Song key: find chord lines in the PDF, guess the key, and draw transposed chords over the page.
 // The original PDF is never changed: transposing only paints new chord names over the old ones
 // when the page is drawn (and when a PDF is exported). Revert = draw nothing.
-import { openDoc } from './pdfrender.js';
+import { withDoc } from './pdfrender.js';
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -102,8 +102,8 @@ function charX(it, st, idx) {
   return it.transform[4] + it.width * mctx.measureText(it.str.slice(0, idx)).width / full;
 }
 
-export async function analyseSong(song) {
-  const doc = await openDoc(song.id);
+export const analyseSong = song => withDoc(song.id, doc => analyse(song, doc));
+async function analyse(song, doc) {
   const pages = [];
   const allChords = [];
   let count = 0;
@@ -331,8 +331,8 @@ export const SOLO_RE = new RegExp(String.raw`^\s*[\[(]?\s*(?:${PLAYERS})\s+solo(
 // v1.54.0: chords keep their order when several sit on one word; words like STOP or N.C. in a
 // chord line become notes above the words [*STOP]; coloured text keeps its colour (<red>…</red>);
 // the rest of the title line (e.g. "intro Asus4 A x4") is kept.
-export async function pdfToChordText(song, notes = null) {
-  const doc = await openDoc(song.id);
+export const pdfToChordText = (song, notes = null) => withDoc(song.id, doc => chordText(doc, song, notes));
+async function chordText(doc, song, notes) {
   const out = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
