@@ -9,8 +9,8 @@ async function openWords(page, text = SONG) {
   await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
   await page.locator(WORDS).fill(text);
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();
-  // one message, on the sheet itself, instead of a line above it (v1.71.0, Muz)
-  await expect(page.locator('.pc-zcue')).toHaveText('Tap a word to edit it · pinch to zoom');
+  // the same message as every other sheet screen; it fades by itself (v1.72.0, Muz)
+  await expect(page.locator('.zoom-hint')).toHaveText('Pinch to zoom · drag to move');
 }
 const cursor = page => page.locator(WORDS).evaluate(t => ({ at: t.selectionStart, end: t.selectionEnd, focused: document.activeElement === t }));
 // Where the letter really is, measured from the box's own font.
@@ -131,11 +131,11 @@ const LONG = Array.from({ length: 12 }, (_, i) => `[Verse ${i + 1}]\n{strum: G -
 test('pinch zooms the sheet, a tap lands on the letter, and another page is back to normal size', async ({ page }) => {
   await openWords(page, LONG);
   const box = page.locator('.pc-zoom'), size = await box.boundingBox();
-  await expect(page.locator('.pc-zcue')).toBeVisible();     // the sheet says it zooms (v1.68.4)
+  await expect(page.locator('.zoom-hint')).toBeVisible();     // the sheet says it zooms (v1.68.4)
   await pinch(page, 3, .3, .4);
   expect(await zoomed(page)).toBe(300);
   await expect(normal(page)).toBeVisible();
-  await expect(page.locator('.pc-zcue')).toBeHidden();
+  await expect(page.locator('.zoom-hint')).toBeHidden();
   expect(await box.boundingBox()).toEqual(size);
   await expect(page.locator('.pc-sharp')).toBeVisible();   // drawn again, sharp
   await page.locator('.pc-zoom').click({ position: { x: size.width * .5, y: size.height * .5 } });
@@ -195,7 +195,7 @@ for (const [name, size, least] of [['portrait', { width: 834, height: 1194 }, 42
     expect(s.y - w.y).toBeLessThan(40);
     expect(s.y + s.height).toBeLessThanOrEqual(w.y + w.height);
     expect(s.x + s.width).toBeLessThanOrEqual(w.x + w.width);
-    await expect(page.locator('.pc-prev-outer button:visible')).toHaveCount(1);   // the blue ›
+    await expect(page.locator('.pc-prev-outer button:visible')).toHaveCount(2);   // the blue › and the ? (v1.72.0)
     await expect(page.locator('.pc-seg .lbl').first()).toHaveText('PDF text');
   });
 }

@@ -40,7 +40,7 @@ export const HELP = [
   { title: 'Play', items: [
     'Pedal right = next, left = back. After the last page it goes into the next song.',
     'No pedal? Tap the right two-thirds of the page (or swipe left) for next, the left third for back, or use the blue ‹ › buttons. They hide once you use the pedal and come back when you touch the screen.',
-    'Pinch to zoom, drag with one finger to move. The blue ‹ › buttons stay, and turning the page goes back to normal size. So does “Normal size”.',
+    'Pinch to zoom, drag with one finger to move: the same on every sheet screen. “Normal size” goes back, and so does turning the page. The ? at the top lists everything the screen can do.',
     'Landscape has Half page (biggest, repeats a line or two so none is missed), Whole page and 2 pages. The choice is remembered.',
     'Tap the song name for the set’s list. Type in its search box to find any song in your Library: it plays once, then you go back to your place in the set. A pedal press closes the list.',
     'Left Play by accident? Tap “Resume” in the Library or the Play window. It is kept for a day.',
@@ -73,7 +73,7 @@ export const HELP = [
     'Each gig has its own sets and Run Sheet. Songs, notes, keys and videos are shared by all gigs.',
     '“My usual sets” is your starting point and can’t be deleted. Sets › Change gig › “+ New gig” copies it, then change a few songs for the venue.',
     '⋯ on a gig: rename, date, duplicate, archive or delete. Tick “Practice” for practice gigs.',
-    '“Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. The first time, pick the file from The Pints’ “Play Lists”. Its ⋯ picks another file.',
+    '“Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. Pinch to zoom it. The first time, pick the file from The Pints’ “Play Lists”. Its ⋯ picks another file.',
   ] },
   { title: 'YouTube', items: [
     'Tap “+ YouTube” on a song and paste a link (in YouTube: Share › Copy link). After that the red button opens the video.',
@@ -86,7 +86,7 @@ export const HELP = [
     'No ads with YouTube Premium: sign in at youtube.com in Safari, turn off Settings › Apps › Safari › Prevent Cross-Site Tracking and leave it off, then close and reopen the app.',
   ] },
   { title: 'Edit Song', items: [
-    'Apple Pencil draws, one finger moves the page, two fingers zoom. “Finger draw” lets a finger draw.',
+    'Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.',
     'Text: tap the page to add a box, drag to move it, tap it again to type. The bin deletes it.',
     'Banner: your stage note, in its own strip above the music.',
     'Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.',
@@ -95,13 +95,15 @@ export const HELP = [
   { title: 'Standard sheet', items: [
     'The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”. Scanned pages (pictures) can’t be read.',
     'The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets. The blue ‹ › buttons and the pedal turn both, back at normal size.',
-    'To fix a chord, move the [chord] to the right letter. A line starting with = is kept exactly as you typed it.',
-    'Colours are written <red>STOP</red> (also blue, green, orange, purple, pink). A note above the words is [*STOP].',
+    'To fix a chord, move the [chord] to the right letter. “? Shorthand” above the words shows everything you can type, with its result: tap an example to put it in at the cursor.',
+    'Repeats: type Chorus x2 and a bold ×2 shows beside the section name. For a few lines, select them and tap “×2 Repeat”: they get a bar down the side. Tap it again to take it off. x2, x 2, (x2) and 2x all work.',
+    'Repeated parts stay on one page when they fit. If one is longer than a page, try smaller PDF text or 2 columns.',
+    'Bold: select words and tap B.',
     'Your original PDF is always kept. Edit Song › “Use original” lets you just compare, or switch back. Each sheet keeps its own drawings.',
   ] },
   { title: 'Paste chords', items: [
     'For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.',
-    'The sheet updates as you type. Tap a word on it to put the cursor there in the words. Pinch to zoom; the next page is back at normal size.',
+    'The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.',
     'Tap Artist to pick one you already have, or type a new one. Choose the PDF text size, 1 or 2 columns, and chords above the words or [inline]. Then “Add to Library”.',
     'Cancel asks first if you have typed or pasted something.',
   ] },

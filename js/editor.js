@@ -4,6 +4,7 @@
 //  "Finger draws" toggle lets a finger draw too.
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
 import { h, icon, confirmBox, modal } from './ui.js';
+import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
 import { renderPage, pageSize } from './pdfrender.js';
 import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { saveSong } from './store.js';
@@ -86,13 +87,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   area.append(pdfCanvas, annCanvas, textLayer);
   wrap.append(bannerCanvas, area);
   const panelEl = h('div', { class: 'ed-panel', hidden: true });
-  const hintEl = h('div', { class: 'ed-hint-pop', hidden: true });
   const showTab = h('button', { class: 'rail-tab', 'aria-label': 'Show tools', onclick: () => setRailHidden(false) }, 'Tools');
   // Big ‹ › page buttons on the left and right edges of the page area (v1.55.0, Muz); the small
   // ones in the tool strip stay. Each is hidden when there is no page that way.
   const bigPrev = h('button', { class: 'ed-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, '‹');
   const bigNext = h('button', { class: 'ed-bigpg right', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, '›');
-  // a cue on the page that it zooms, gone while zoomed in (v1.68.6, Muz)
   const unsavedEl = h('button', { class: 'ed-unsaved', role: 'alert', hidden: true, onclick: () => flush() }, '⚠ Not saved. Tap to try again');
   function showUnsaved(e) { unsavedEl.hidden = !e; unsavedEl.title = e ? whyNotSaved(e) : ''; lastError = e; }
   let lastError = null;
@@ -117,13 +116,24 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     Object.assign(song, JSON.parse(lastSaved), { updatedAt: Date.now() });
     savedLook = lastSaved = look(); sheetStale = false;
   }
-  stage.append(wrap, bigPrev, bigNext, panelEl, hintEl, showTab, unsavedEl);
+  // “Normal size” here is the size the page opened at (v1.72.0, Muz)
+  let baseZ = 1;
+  const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => { const r = stage.getBoundingClientRect(); zoomAt(baseZ, r.width / 2, r.height / 2); hiRes(); } }, 'Normal size');
+  stage.append(wrap, bigPrev, bigNext, panelEl, normal, showTab, unsavedEl);
+  const hint = zoomHint(stage, { title: 'Edit Song', says: () => (prefs.fingerDraw ? 'Pinch to zoom · drag with two fingers to move' : ZOOM_SAYS),
+    zoom: () => [['Pinch', 'zooms the sheet in and out.'], prefs.fingerDraw ? ['Two fingers', 'move it, because “Finger draw” is on and one finger draws.'] : ['One finger', 'moves it.'], ['Normal size', 'at the bottom right goes back.']],
+    points: () => [
+      ['Draw and Erase', 'use the Apple Pencil. Turn on “Finger draw” to use a finger.'],
+      ['Text:', 'tap the page to add a box. Tap a box to select it, tap it again to type, and drag it to move it.'],
+      ['The blue ‹ › or the pedal', 'turn the page. Here the zoom stays, so you can keep working at the same size.'],
+      ['Fit width / Whole page', 'changes the size the page starts at.'],
+    ] });
 
   const railBtn = (name, label, onclick, extra = {}) => h('button', { class: 'rail-btn', 'aria-label': extra.aria || label, onclick, ...extra }, svg(name), h('span', null, label));
   const doneBtn = h('button', { class: 'rail-btn done', onclick: done, 'aria-label': 'Done' }, svg('done'), h('span', null, 'Done'));
   const pageLbl = h('span', { class: 'rail-page' });
   const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = reading || prefs.fit[orient()] === 'width' ? 'page' : 'width'; reading = false; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
-  const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
+  const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); hint.show(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
   const undoBtn = railBtn('undo', 'Undo', doUndo);
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => secTap('banner'));
@@ -150,7 +160,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
-    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, pageLbl)),
+    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, pageLbl, hint.btn)),
     h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
@@ -212,21 +222,10 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (panel && ['draw', 'text', 'erase'].includes(panel)) { if (inline()) closePanel(); else openPanel(panel); }
   }
 
-  // ---------- hint ----------
-  let hintT = null;
-  function showHint(text) {
-    hintEl.textContent = text || (prefs.fingerDraw
-      ? 'Finger draws · Two fingers move and zoom'
-      : { draw: 'One finger moves · Two fingers zoom · Pencil draws', text: 'Tap the page to add text · Tap a box to select, tap again to type',
-        erase: 'One finger moves · Two fingers zoom · Pencil erases' }[prefs.mode]);
-    hintEl.hidden = false;
-    clearTimeout(hintT); hintT = setTimeout(() => { hintEl.hidden = true; }, 3500);
-  }
-
   // ---------- panels (one at a time) ----------
   function toolTap(m) {
-    if (inline()) { if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); showHint(); } refreshOpts(); }
-    else if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); openPanel(m); showHint(); }
+    if (inline()) { if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); } refreshOpts(); }
+    else if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); openPanel(m); }
     else togglePanel(m);
     refreshRail();
   }
@@ -244,7 +243,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   const inkRow = () => h('div', { class: 'tool-row' }, ...INK_COLORS.map(c => h('button', { class: 'swatch' + ((selTb() ? selTb().c : prefs.ink) === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Colour ' + c,
     onclick: () => { prefs.ink = c; savePrefs(); const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } refreshOpts(); } })));
-  const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); refreshOpts(); showHint(); } },
+  const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); refreshOpts(); hint.show(); } },
     prefs.fingerDraw ? 'Finger draws (on)' : 'Finger draws (off): finger moves the page');
   function buildPanel(name, body, inl = false) {
     if (name === 'draw') {
@@ -343,6 +342,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     let cx = 0.5, cy = 0;
     const oldW = disp.w * view.z, oldH = (disp.h + bandPx) * view.z;
     if (keep && oldW) { cx = (r.width / 2 - view.x) / oldW; cy = (r.height / 2 - view.y) / oldH; }
+    baseZ = 1;
     disp = { w: Math.floor(pw * s), h: Math.floor(ph * s) };
     bandPx = Math.round(band * s);
     fitPageZ = Math.min(1, sPage / s);
@@ -364,7 +364,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     view.x = cw <= r.width ? (r.width - cw) / 2 : Math.min(0, Math.max(r.width - cw, view.x));
     view.y = ch <= r.height ? (r.height - ch) / 2 : Math.min(0, Math.max(r.height - ch, view.y));
   }
-  function applyView() { wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; }
+  function applyView() { normal.hidden = view.z <= baseZ + 0.02; if (!normal.hidden) hint.hide(); wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; }
   function zoomAt(z, px, py) {   // zoom keeping stage point (px,py) still
     z = Math.max(fitPageZ, Math.min(5, z));
     const fx = (px - view.x) / view.z, fy = (py - view.y) / view.z;
@@ -409,7 +409,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const onPage = p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ed-panel, .rail-tab, .ed-hint-pop, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
+    if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
     if (e.target.closest('.tbox .del')) return;
     const tbEl = e.target.closest('.tbox');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it
@@ -667,14 +667,15 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     fit(false);
     if (!read || !disp.w) return;   // opened from Half page in Play: full width, from the same line down. The remembered fit is not changed.
     view.z = Math.max(fitPageZ, Math.min(5, stage.getBoundingClientRect().width / disp.w));
+    baseZ = view.z;
     view.x = 0; view.y = -read.top * (disp.h + bandPx) * view.z;
     clampView(); applyView(); hiRes();
     reading = true; refreshRail();
   });
-  showHint();
+  hint.show();
 
   function cleanup() {
-    ro.disconnect(); setPedalHandler(null); clearTimeout(hintT);
+    ro.disconnect(); setPedalHandler(null); hint.hide();
     for (const c of [pdfCanvas, annCanvas, bannerCanvas]) { c.width = 0; c.height = 0; } // free iPad canvas memory
   }
   return { cleanup: () => { endEdit(); flush(); cleanup(); } };

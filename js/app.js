@@ -25,13 +25,13 @@ import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
 import { db, whyNotSaved } from './db.js';
 import { pdfToChordText } from './transpose.js';
-import { rebuildSheet } from './chordpro.js';
+import { rebuildSheet, looksNew } from './chordpro.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.71.0';
+export const APP_VERSION = '1.72.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1236,16 +1236,24 @@ async function findKeys() {
 // Standard sheets are saved as PDFs, so a better layout only shows once they are drawn again.
 // Bump REDRAW_V when the layout changes: every standard sheet is then redrawn once from its text
 // (same key, notes and drawings; v1.60.0, Muz: strum chords and chord-only lines were still small).
-const REDRAW_V = 9, REDRAW_KEY = 'mpt.stdRedraw';
+// v10 (v1.72.0) only changed how repeats and rows of coloured chords look, so only sheets with one (or with a row of coloured chords) are redrawn. One with drawings or text boxes
+// on it is left as it was, because its lines may move out from under them: it changes when you edit it.
+const REDRAW_V = 10, REDRAW_KEY = 'mpt.stdRedraw';
 async function redrawStandards() {
-  if ((+localStorage.getItem(REDRAW_KEY) || 0) >= REDRAW_V) return;
+  const was = +localStorage.getItem(REDRAW_KEY) || 0;
+  if (was >= REDRAW_V) return;
   const list = state.songs.filter(x => x.chordpro && x.chordpro.text && !isVideoSong(x) && (!x.std || x.std.on));
-  let done = 0;
+  const marked = x => Object.values(x.ann || {}).some(a => (a.strokes && a.strokes.length) || (a.texts && a.texts.length));
+  let done = 0, left = 0;
   for (const x of list) {
+    if (was >= 9 && !looksNew(x.chordpro.text)) continue;
+    if (was >= 9 && marked(x)) { left++; continue; }
     try { await rebuildSheet(x); done++; } catch (e) { console.warn('redraw', x.name, e); }
   }
   localStorage.setItem(REDRAW_KEY, String(REDRAW_V));
-  if (done) { clearRenderCache(); if (view === 'library' && !editor && !isPlaying()) render(); toast(`${done} standard sheet${done === 1 ? '' : 's'} redrawn with the new layout`); }
+  if (done) { clearRenderCache(); if (view === 'library' && !editor && !isPlaying()) render(); }
+  const n = (k, w) => `${k} standard sheet${k === 1 ? '' : 's'} ${w}`;
+  if (done || left) toast([done && n(done, 'redrawn with the new layout'), left && n(left, 'with your drawings left as before')].filter(Boolean).join('. '), left ? { label: 'OK', fn: () => {} } : undefined);
 }
 
 // ---------------- start-up ----------------

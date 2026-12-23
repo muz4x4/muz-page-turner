@@ -111,7 +111,7 @@ test('Edit Song keeps a zoomed-out whole page when the page changes', async ({ p
   const scale = () => ed(page).locator('.page-wrap').evaluate(w => +(/scale\(([\d.]+)\)/.exec(w.style.transform) || [0, 1])[1]);
   await ed(page).getByRole('button', { name: 'Fit width or whole page' }).click();   // whole page is the start (v1.68.5): go to full width first
   expect(await scale()).toBe(1);
-  await expect(ed(page).locator('.ed-hint-pop')).toContainText('Two fingers zoom');   // said for a moment on opening; the label that stayed on the page is gone (v1.71.0, Muz)
+  await expect(ed(page).locator('.zoom-hint')).toHaveText('Pinch to zoom · drag to move');   // the same words as every other sheet (v1.72.0, Muz)
   await expect(ed(page).locator('.ed-zcue')).toHaveCount(0);
   await ed(page).locator('.ed-stage').evaluate(s => {
     const r = s.getBoundingClientRect();
