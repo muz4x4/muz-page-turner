@@ -64,6 +64,8 @@ for (const [shape, size] of [['iPad', { width: 820, height: 1180 }], ['iPad side
     expect(r2.width / r2.height, 'the same shape').toBeCloseTo(r1.width / r1.height, 1);
     expect(Math.abs(r2.x - r1.x) + Math.abs(r2.y - r1.y), 'the other corner stays').toBeLessThan(2);
     await expect.poll(async () => (await saved(page, id)).page[0].s).toBeGreaterThan(0.012);
+    // a slow computer can save part of the way through the drag: wait for the size that is on the sheet
+    await expect.poll(async () => (await saved(page, id)).page[0].s * r1.width / r2.width).toBeCloseTo(0.0098, 4);
     const before = (await saved(page, id)).page[0];
     await page.mouse.click(...await centre(onSheet(page)));      // it is selected, so this opens it
     await expect(bt(page)).toBeVisible();
@@ -719,4 +721,41 @@ test('a pickup is joined like the end of a bar, follows time changes, and comes 
     const a = beat(1.5), c = beat(1.5), d = beat(3); removeBar(a, 0); c.ts = [1, 4]; tidyTimes(c); d.ts = [3, 4]; tidyTimes(d);
     return [gaps(beat(1.5)), gaps(beat()), leftIn(beat(1.5), 0), leftIn(beat(), 0), leftIn(beat(1.5), 1), 'pick' in a, 'pick' in c, 'pick' in d];
   })).toEqual([[true, false], [false, false], 0, 2.5, 0, false, false, false]);
+});
+
+test('staccato: a dot under the note, clear of its tie and name, kept when the note changes and never on a rest', async ({ page }) => {
+  const id = await newBeat(page), mark = name => bt(page).getByRole('button', { name, exact: true });
+  await tap(page, 'Crotchet'); await tap(page, 'Staccato');
+  await expect(mark('Staccato')).toHaveClass(/on/);
+  await tap(page, 'Accent'); await tap(page, 'E');
+  await tap(page, 'Crotchet'); await expect(mark('Staccato')).not.toHaveClass(/on/);      // only on the note it was put on
+  await tap(page, 'Crotchet rest'); await expect(mark('Staccato')).toBeDisabled();
+  await left(page, 2);
+  await tap(page, 'Staccato'); await expect(mark('Staccato')).not.toHaveClass(/on/);      // off, and on again
+  await tap(page, 'Staccato');
+  const b = await put(page, id);
+  expect(b.bars).toEqual([[{ d: 'q', sta: 1, acc: 1, t: 'E' }, { d: 'q' }, { d: 'q', r: 1 }]]);
+
+  const seen = await page.evaluate(async () => {
+    const { beatLayout } = await import('/js/beat.js'), e = more => ({ d: 'q', ...more });
+    const ink = bars => {                                          // the separate marks under the note heads, left to right
+      const L = beatLayout({ ts: [4, 4], sig: false, bars }), k = 40, c = new OffscreenCanvas(L.w * k, L.h * k), x = c.getContext('2d');
+      x.scale(k, k); x.translate(0, -L.y0); x.fill(new Path2D(L.path));
+      const y = Math.round((1.95 - L.y0) * k), d = x.getImageData(0, y, c.width, Math.round((2.5 - 1.95) * k)), on = i => { for (let r = 0; r < d.height; r++) if (d.data[(r * d.width + i) * 4 + 3] > 90) return true; return false; };
+      let n = 0; for (let i = L.notes[0].x * k | 0; i < L.bars[0].end * k; i++) if (on(i) && !on(i - 1)) n++;
+      return { n, h: L.h };
+    };
+    const plain = ink([[e(), e()]]);
+    return { plain: plain.n, one: ink([[e({ sta: 1 }), e()]]).n, named: ink([[e({ sta: 1, t: 'E' }), e()]]).n, tied: ink([[e({ sta: 1, tie: 1 }), e({ sta: 1 })]]).n, same: ink([[e({ sta: 1 }), e()]]).h === plain.h };
+  });
+  expect(seen).toEqual({ plain: 0, one: 1, named: 1, tied: 3, same: true });
+});
+
+test('staccato stays on the notes made into a triplet, and comes back from a backup', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.89.json'));
+  const beats = d => { const s = d.songs.find(x => x.id === 'song1'); return [s.ann[0].beats, s.banner.beats]; };
+  const back = beats(await makeBackup(page));
+  expect(back).toEqual(beats(JSON.parse(fixture('backup-v1.89.json'))));
+  expect(back.flat().every(b => b.bars.flat().some(n => n.sta))).toBe(true);
 });
