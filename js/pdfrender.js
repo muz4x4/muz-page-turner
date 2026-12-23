@@ -174,6 +174,14 @@ export function keepOnlyWidth(pixelWidth) {
 }
 const inflight = new Map();
 
+// Safari can still have PDF.js's own scale on when a page has just been drawn, most of all the first one after the app
+// opens, though it says it has not: whatever was drawn next came out small and upside down (v1.87.0). Always draw on a page through this.
+function overPage(canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return ctx;
+}
+
 const MAX_PIXELS = 9_000_000; // one page canvas, well under iOS limits
 
 export function renderPage(song, i, pixelWidth, opts = {}) {
@@ -200,6 +208,7 @@ export function renderPage(song, i, pixelWidth, opts = {}) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, canvas, viewport: vp, background: '#ffffff', transform: band ? [1, 0, 0, 1, 0, band] : undefined }).promise;
+    overPage(canvas);
     drawTransposed(ctx, song, i, scale, band);
     if (withAnn) drawAnnotations(ctx, song, i, canvas.width, Math.floor(vp.height), { offsetY: band });
     return canvas;
@@ -241,7 +250,7 @@ async function withNotes(c, doc, song, i) {
     x.fillStyle = '#fff'; x.fillRect(0, 0, w, out.height); x.drawImage(c, 0, band);
     c.width = c.height = 0;
   }
-  drawAnnotations(out.getContext('2d'), song, i, w, tall, { offsetY: band });
+  drawAnnotations(overPage(out), song, i, w, tall, { offsetY: band });
   out.band = band / out.height;
   return out;
 }

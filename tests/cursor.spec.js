@@ -271,6 +271,24 @@ for (const [name, opts] of [['no banner', {}], ['a banner on page 1', { banner: 
   });
 }
 
+// Safari drew them small and upside down on the first sheet after the app opened
+for (const where of ['Play', 'Edit standard']) test(`what was added is in its place on the very first sheet drawn: ${where}`, async ({ page }) => {
+  await openSaved(page, LONG);
+  const id = await page.evaluate(() => S.id);
+  await page.reload();
+  await expect.poll(() => page.evaluate(async ([id, where]) => {
+    const { renderPage, previewPdf, loadPdfBytes } = await import('/js/pdfrender.js'), song = await (await import('/js/db.js')).db.get('songs', id);
+    if (!song) return 'no song';
+    window.first ||= where === 'Play' ? await renderPage(song, 0, 600) : (await previewPdf(await loadPdfBytes(id), 600, song))[0];
+    // the red beat, near the top right
+    const c = document.createElement('canvas'); c.width = first.width; c.height = first.height;
+    const x = c.getContext('2d'); x.drawImage(first, 0, 0);
+    const d = x.getImageData(c.width * .6 | 0, c.height * .1 | 0, c.width * .16 | 0, c.height * .04 | 0).data; let n = 0;
+    for (let k = 0; k < d.length; k += 4) if (d[k] > 180 && d[k + 1] < 110) n++;
+    return n > 50;
+  }, [id, where])).toBe(true);
+});
+
 test('a tap finds the right letter under a banner, and saving keeps what was added', async ({ page }) => {
   await openSaved(page, LONG, { banner: 'Count in 4\nBand comes in at the second verse' });
   const before = await page.evaluate(() => JSON.stringify([S.ann, S.banner]));
