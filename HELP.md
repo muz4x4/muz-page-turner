@@ -166,13 +166,14 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 13. Triplet: opens ready-made triplets, such as three quavers, or a crotchet and a quaver. Tap one to put it in, then tap any of its notes to change it. The triplet always stays full: a longer note takes room from the next one, and a shorter one leaves a rest. To turn notes you already have into a triplet, tap the first one, then Triplet, then “Make these notes a triplet”. “Take the 3 off” undoes it.
 14. Repeat: repeats the bars you have made, twice to start with. Pick the first bar, the last bar and how many times. Tap − at ×2 for “No number”, which shows the repeat signs on their own. Tap a repeat sign to change it later.
 15. Tie: tap a note, then Tie, to hold it into the next note. It works across bar lines, repeat signs and triplets. On the last note of a repeat at the end of the beat, it holds back into the start of the repeat.
-16. In the Beat editor, tap a note to change or delete it. With a Bluetooth keyboard or the pedal, the arrows go from note to note, and Delete removes one.
-17. On the sheet, tap a beat to select it, drag it to move it, drag its corner to change its size, and tap it again to edit it. Drop it on the banner and it stays on the banner.
-18. Strum: or Beat? Strum: in the words is quicker, and moves with the words. A beat shows exact lengths, rests and note names, on any PDF, and stays where you put it. Its note names don’t change with the key.
-19. “Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.
-20. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings, text boxes or beats.
-21. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
-22. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
+16. Staccato: tap a note, then Staccato, to put a dot under it, so it is played short. The dot beside a note (Dot) is a different thing: it makes the note longer.
+17. In the Beat editor, tap a note to change or delete it. With a Bluetooth keyboard or the pedal, the arrows go from note to note, and Delete removes one.
+18. On the sheet, tap a beat to select it, drag it to move it, drag its corner to change its size, and tap it again to edit it. Drop it on the banner and it stays on the banner.
+19. Strum: or Beat? Strum: in the words is quicker, and moves with the words. A beat shows exact lengths, rests and note names, on any PDF, and stays where you put it. Its note names don’t change with the key.
+20. “Clear all drawings on this page” is in Draw and Erase, and leaves your text boxes. “Clear all text on this page” is in Text, and leaves your drawings. Undo brings them back.
+21. Banner: your stage note, right above the first line of the sheet. It never covers printing, your drawings, text boxes or beats.
+22. Key: choose “Play in” and the chords change on the sheet. If the guess is wrong, set “Song is in” first. The PDF itself is not changed.
+23. Everything saves as you go. Done is at the top right. If it says “Not saved”, keep the song open, free some space and tap Try again.
 
 ## Standard sheet
 

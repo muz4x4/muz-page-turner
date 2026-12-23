@@ -103,7 +103,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     if (t && Math.abs(was.reduce((a, n) => a + written(n), 0) - long) > 1e-6) return toast('That is a different length. Take the 3 off first.');
     const keep = was.filter(n => !n.r);
     step(() => {
-      bar.splice(from, was.length, ...shape.map(n => { const k = !n.r && keep.shift(), o = { ...n, tr }; if (k && k.t) o.t = k.t; if (k && k.acc) o.acc = 1; return o; }));
+      bar.splice(from, was.length, ...shape.map(n => { const k = !n.r && keep.shift(), o = { ...n, tr }; if (k && k.t) o.t = k.t; if (k && k.acc) o.acc = 1; if (k && k.sta) o.sta = 1; return o; }));
       sel = { b: sel.b, i: from }; cur = { b: sel.b, i: from + shape.length };
     });
   }
@@ -218,7 +218,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     return el;
   };
   const mark = (key, name) => h('button', { class: 'bt-note mark', 'aria-label': name, onclick: () => toggle(key) }, signSvg(key), h('span', null, name));
-  const marks = { dot: mark('dot', 'Dot'), tie: mark('tie', 'Tie'), acc: mark('acc', 'Accent') };
+  const marks = { dot: mark('dot', 'Dot'), tie: mark('tie', 'Tie'), acc: mark('acc', 'Accent'), sta: mark('sta', 'Staccato') };
   const panelBtn = (key, name, fn) => h('button', { class: 'bt-note mark', 'aria-label': name, onclick: fn }, signSvg(key), h('span', null, name));
   const trBtn = panelBtn('tr', 'Triplet', () => { panel = panel === 'tr' ? null : 'tr'; draw(); show(); }), repBtn = panelBtn('rep', 'Repeat', () => { if (panel === 'rep') { panel = null; draw(); } else { openRepeat(barNow()); show(); } });
   const timeBtn = panelBtn('time', 'Time change', () => { if (panel === 'time') { panel = null; draw(); } else { openTimes(barNext()); show(); } });
@@ -243,7 +243,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     h('div', { class: 'bt-main' }, h('div', { class: 'bt-body' }, customRow, strip,
       h('div', { class: 'bt-hint' }, prev, next, says, afterBtn), tabs,
       part('Notes', '', h('div', { class: 'bt-row' }, ...NOTES.map(noteBtn(0))), h('div', { class: 'bt-row' }, ...RESTS.map(noteBtn(1))),
-        h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, trBtn, repBtn, timeBtn, pickBtn, copyBtn, delBtn), more),
+        h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, marks.sta, trBtn, repBtn, timeBtn, pickBtn, copyBtn, delBtn), more),
       part('Names', 'Name', names),
       part('Look', '', look)), music.el));
   root.append(el);
@@ -373,8 +373,8 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
       l.small.textContent = l.d === 'b' ? 'fills the bar' : longText(noteLong({ d: l.d }, b), timeAt(b, barNext()).ts);
       l.el.classList.toggle('on', !!n && n.d === l.d && !!n.r === !!l.r);
     }
-    marks.dot.disabled = !n || n.d === 'b'; marks.tie.disabled = marks.acc.disabled = !pitch;
-    for (const k of ['dot', 'tie', 'acc']) marks[k].classList.toggle('on', !!n && !!n[k]);
+    marks.dot.disabled = !n || n.d === 'b'; marks.tie.disabled = marks.acc.disabled = marks.sta.disabled = !pitch;
+    for (const k of ['dot', 'tie', 'acc', 'sta']) marks[k].classList.toggle('on', !!n && !!n[k]);
     delBtn.disabled = !n; copyBtn.disabled = timeBtn.disabled = isEmpty(b);
     [...tabs.children].forEach(t => t.classList.toggle('on', t.textContent === el.dataset.tab));
     music.show(isEmpty(b) ? { ...b, bars: [[]] } : tidy(b), where);

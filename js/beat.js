@@ -4,8 +4,9 @@
 // beat = { id, x, y, s, c, box, sig, ts: [top, bottom], grp: [2, 2, 3] | null, bars: [[note, ...], ...] }
 //   x, y: its top left corner as fractions of the page. s: one staff space (the size) as a fraction of the page's width.
 //   box: a white box behind it. sig: the time signature shows. grp: how notes are joined in an odd time, in units of the bottom number.
-// note = { d: 'w'|'h'|'q'|'e'|'s'|'b', r, dot, tie, acc, tr, t }
+// note = { d: 'w'|'h'|'q'|'e'|'s'|'b', r, dot, tie, acc, sta, tr, t }
 //   semibreve, minim, crotchet, quaver, semiquaver, or 'b' for a whole bar rest. r: a rest. t: the name under it.
+//   sta (v1.89.0): staccato, a dot under the note.
 //   tie: held into the next note. tr (v1.82.0): in a triplet. Notes side by side with the same number are one triplet, three in the time of two.
 // reps (v1.82.0, left out when there are none): [{ a, z, n }], bars a to z (from 0) are played n times. n 1 (v1.82.1): the signs with no number. They never overlap.
 // tms (v1.85.0, left out when there are none): [{ k, ts, grp }], the time signature changes at bar k (from 0) and stays until the next change. In order of k.
@@ -175,8 +176,9 @@ const HEADS = { w: 'whole', h: 'half' };
 // bare: no bar line at the end. edit: room for what a short bar is missing, and always room for names and accents, so nothing jumps while editing.
 export function beatLayout(b, { edit = false, bare = false } = {}) {
   const all = b.bars.flat(), trip = all.some(n => n.tr), high = all.some(n => n.tr && n.acc && !n.r), named = edit || all.some(n => n.t), acc = edit || all.some(n => n.acc && !n.r);
-  const y0 = high ? -4.75 : acc || trip ? -3.55 : -2.35, y1 = named ? 4.55 : 2.55;
-  const notes = [], bars = [], names = [], signs = [], nameY = 4.2 - y0;
+  const low = all.some(n => n.sta && n.t && !n.r) ? .6 : 0;        // names go down a little, or a staccato dot looks like part of the letter
+  const y0 = high ? -4.75 : acc || trip ? -3.55 : -2.35, y1 = named ? 4.55 + low : 2.55;
+  const notes = [], bars = [], names = [], signs = [], nameY = 4.2 + low - y0;
   let x = 0.9, d = '';
   const putTime = ([top, low], bi) => {
     const w = Math.max(digitsW(top), digitsW(low));
@@ -213,9 +215,10 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
         d += glyph(HEADS[n.d] || 'black', nx, HEAD);
         if (n.dot) d += glyph('dot', nx + (n.d === 'w' ? 2.1 : 1.6), HEAD - .5);
         if (n.acc) d += glyph('accent', nx - .08, -2.35);
+        if (n.sta) d += glyph('dot', nx + GLYPHS[HEADS[n.d] || 'black'].w / 2 - GLYPHS.dot.w / 2, 2.26);
         if (name) for (const p of name.parts) {
           const px = nx + .59 - name.w / 2 + p.x;
-          if (p.g) d += glyph(p.g, px + .08, 3.5, .72); else names.push({ t: p.t, x: px, w: p.w, y: nameY });
+          if (p.g) d += glyph(p.g, px + .08, 3.5 + low, .72); else names.push({ t: p.t, x: px, w: p.w, y: nameY });
         }
       }
       x += w;
@@ -269,7 +272,8 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
   notes.forEach((p, k) => {                                        // ties
     const q = notes[k + 1], loop = !q && bars[p.b].sign;             // on the last note of a repeat it goes to the sign: held into the start
     if (!p.n.tie || p.n.r || (q ? q.n.r : !loop)) return;
-    const a = p.x + .75, z = q ? q.x + .45 : loop, m = (a + z) / 2;
+    const a = p.x + (p.n.sta ? 1 : .75), z = q ? q.x + (q.n.sta ? .2 : .45) : loop,      // clear of a staccato dot
+      m = (a + z) / 2;
     const arc = (from, to, y) => `C${num(from + (m - from) * .667)} ${y} ${num(to + (m - to) * .667)} ${y} ${num(to)} 1.9`;
     d += `M${num(a)} 1.9${arc(a, z, 2.55)}${arc(z, a, 2.28)}Z`;
   });
@@ -322,6 +326,7 @@ export function signSvg(kind) {
   else if (kind === 'time') { d = digits(3, 0, -1.1) + digits(4, 0, 1.1); box = [-.6, -2.4, 3, 4.8]; }
   else if (kind === 'pick') { d = glyph('black', 0, 0) + stem(0) + rect(2.7, -3.5, .2, 4.1) + glyph('black', 4.2, 0) + stem(4.2); box = [-.3, -3.8, 6.2, 4.6]; }
   else if (kind === 'dot') d = glyph('black', 0, 0) + stem(0) + glyph('dot', 1.6, -.3, 1.5);
+  else if (kind === 'sta') { d = glyph('black', 0, 0) + stem(0) + glyph('dot', .35, 1.15, 1.3); box = [-.8, -3.7, 3.2, 5.4]; }
   else if (kind === 'acc') { d = glyph('black', 0, 0) + stem(0, -2.8) + glyph('accent', -.05, -3.3); box = [-.8, -4.7, 3.2, 5.4]; }
   else if (kind[0] === 'r') { const r = kind[1]; d = glyph(REST[r], 0, -1.5) + (r === 'b' || r === 'h' ? rect(-.8, -1.57, 2.75, .14) : ''); }
   else d = glyph(h(kind), 0, 0) + (kind === 'w' ? '' : stem(0)) + (kind === 'e' ? glyph('flag8', 1.06, -3.4) : kind === 's' ? glyph('flag16', 1.06, -3.4) : '');
