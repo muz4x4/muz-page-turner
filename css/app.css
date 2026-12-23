@@ -254,8 +254,6 @@ main { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
   .rail-btn.on { background: rgba(245,166,35,.22); box-shadow: inset 0 0 0 2px var(--amber); }
   .rail-btn.done { flex-direction: row; gap: 8px; min-height: 50px; font-size: 17px; }
   .rail-pages { justify-content: flex-end; }
-  .rail-pages .rail-btn { min-height: 44px; width: 40px; padding: 0; background: transparent; }
-  .rail-pages .rail-btn span { display: none; }
   .rail-opts[hidden] { display: none; }
   .rail-opts { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
   .rail-opts .opts-title { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
@@ -1307,7 +1305,8 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .play-bar .next-up { font-size: 18px; color: #ffd27a; }
 .song-tag { font-size: 17px; }
 .rail-page { white-space: nowrap; }
-.rail-pages .rail-btn { min-width: 40px; } .rail-pages .rail-btn span { display: none; }   /* the label between the arrows says Page */
+.rail-page { padding: 0 10px; }
+@media (max-width: 700px) and (orientation: portrait) { .rail-pages { min-width: 153px; justify-content: center; } }   /* keeps the last row clear of Done */
 @media (max-width: 700px), (max-height: 500px) {
   .play-bar { min-height: 48px; }
   .play-bar .pos, .play-bar .title { font-size: 17px; }

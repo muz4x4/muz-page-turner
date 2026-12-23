@@ -121,9 +121,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   const railBtn = (name, label, onclick, extra = {}) => h('button', { class: 'rail-btn', 'aria-label': extra.aria || label, onclick, ...extra }, svg(name), h('span', null, label));
   const doneBtn = h('button', { class: 'rail-btn done', onclick: done, 'aria-label': 'Done' }, svg('done'), h('span', null, 'Done'));
-  const prevBtn = h('button', { class: 'rail-btn', 'aria-label': 'Previous page', onclick: () => go(pi - 1) }, icon('left'), h('span', null, 'Page'));
   const pageLbl = h('span', { class: 'rail-page' });
-  const nextBtn = h('button', { class: 'rail-btn', 'aria-label': 'Next page', onclick: () => go(pi + 1) }, icon('right'), h('span', null, 'Page'));
   const fitBtn = railBtn('fitw', 'Fit', () => { prefs.fit[orient()] = reading || prefs.fit[orient()] === 'width' ? 'page' : 'width'; reading = false; savePrefs(); fit(false); }, { aria: 'Fit width or whole page' });
   const fingerBtn = railBtn('finger', 'Finger draw', () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); showHint(); }, { aria: 'Draw with finger' });
   const modeBtns = { draw: railBtn('draw', 'Draw', () => toolTap('draw')), text: railBtn('text', 'Text', () => toolTap('text')), erase: railBtn('erase', 'Erase', () => toolTap('erase')) };
@@ -152,7 +150,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
-    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, prevBtn, pageLbl, nextBtn)),
+    h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, pageLbl)),
     h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
@@ -175,8 +173,6 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (bannerBtn) bannerBtn.classList.toggle('on', secOn('banner'));
     if (keyBtn) keyBtn.classList.toggle('on', secOn('key'));
     undoBtn.disabled = !undo.length;
-    prevBtn.disabled = pi === 0;
-    nextBtn.disabled = pi >= song.pageCount - 1;
     bigPrev.hidden = pi === 0; bigNext.hidden = pi >= song.pageCount - 1;
     pageLbl.textContent = `Page ${pi + 1} of ${song.pageCount}`;
     const w = reading || prefs.fit[o] === 'width';

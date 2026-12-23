@@ -80,8 +80,6 @@ export function openCheck(opts) {
   let pg = opts.page || 0, nOrig = 0, nStd = 0, origDoc = null, stdDoc = null, alive = true, job = 0;
   const wrap = h('div', { class: 'ck-overlay', role: 'dialog', 'aria-label': 'Check standard sheet' });
   const lbl = h('b', { class: 'ck-pglbl' });
-  const prevB = h('button', { class: 'btn', onclick: () => go(pg - 1) }, '‹ Page');
-  const nextB = h('button', { class: 'btn', onclick: () => go(pg + 1) }, 'Page ›');
   const colO = h('div', { class: 'ck-page' }), colS = h('div', { class: 'ck-page' });
   // Big ‹ › on the pages (v1.56.0, Muz): ‹ on the left edge of the original, › on the right edge of
   // the standard sheet; both sheets turn together. Hidden when there is no page that way.
@@ -105,7 +103,7 @@ export function openCheck(opts) {
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
-      h('div', { class: 'ck-nav' }, prevB, lbl, nextB),
+      h('div', { class: 'ck-nav' }, lbl),
       h('div', { class: 'ck-btns' },
         h('button', { class: 'btn', onclick: () => { close(); opts.onEdit(null, pg); } }, 'Edit text'),
         h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
@@ -232,7 +230,6 @@ export function openCheck(opts) {
     zoom.reset();
     const po = each && each.o != null ? each.o : pg, ps = each && each.s != null ? each.s : pg;
     lbl.textContent = po === ps ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
-    prevB.disabled = pg <= 0; nextB.disabled = pg >= n - 1;
     bigPrev.hidden = pg <= 0; bigNext.hidden = pg >= n - 1;
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));

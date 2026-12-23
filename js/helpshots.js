@@ -19,7 +19,7 @@ export const HELP_SHOTS = {
   'Standard sheet': [
     { src: 'help/std-make.jpg', alt: 'Make standard button in Edit Song', notes: ['Make standard (later it says Edit standard)'] },
     { src: 'help/check.jpg', alt: 'Check screen: original and standard sheet side by side', notes: ['Your original', 'The new standard sheet', 'Tap a highlight to fix that line', 'What to check, with matching numbers', 'OK clears it, Edit opens the words there', 'Change page', 'The words and sheet side by side', 'Save it (your original is kept)'] },
-    { src: 'help/std-edit.jpg', alt: 'Words editor: words on the left, sheet on the right', notes: ['The words. Put each [chord] just before its letter', 'Text size of this box', 'What was found', 'Sheet text size, columns and chord style', 'Drag to change the widths', 'The sheet updates as you type', 'Change page', 'Save and go back to the comparison', 'Save it (your original is kept)'] },
+    { src: 'help/std-edit.jpg', alt: 'Words editor: words on the left, sheet on the right', notes: ['The words. Put each [chord] just before its letter', 'Text size of this box', 'What was found', 'PDF text size, columns and chord style', 'Drag to change the widths', 'The sheet updates as you type', 'Change page', 'Save and go back to the comparison', 'Save it (your original is kept)'] },
   ],
   'Backup and restore': [
     { src: 'help/settings.jpg', alt: 'Backup in Settings', notes: ['Back up to your own Google Drive', 'Restore a Drive backup', 'Save a backup file, no Google needed', 'Restore a backup file'] },
