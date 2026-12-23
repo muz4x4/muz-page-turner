@@ -1,7 +1,7 @@
 // Make a copy of a song's PDF with the stage notes baked in (for backup / sharing).
 import { PDFDocument, StandardFonts, rgb, LineCapStyle, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
 import { loadPdfBytes, readyBanner, blankTop } from './pdfrender.js';
-import { bannerLayout, bandFor, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
+import { arrowShape, bannerLayout, bandFor, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
 import { songShift, targetKey, transposeChords } from './transpose.js';
 
 function hex(c) {
@@ -89,6 +89,12 @@ export async function exportAnnotatedPdf(song) {
     if (!a) return;
     for (const st of a.strokes || []) {
       if (!st.p || st.p.length < 2) continue;
+      if (st.arrow) {
+        const s = arrowShape(st, W, H), at = q => q.join(' ');
+        page.drawSvgPath(`M ${at(s.tail)} L ${at(s.neck)}`, { x: 0, y: H, borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round });
+        page.drawSvgPath(`M ${at(s.tip)} L ${at(s.left)} L ${at(s.right)} Z`, { x: 0, y: H, color: hex(st.c) });
+        continue;
+      }
       page.drawSvgPath(strokePath(st.p, W, H), { x: 0, y: H, borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round });
     }
     for (const tb of a.texts || []) {

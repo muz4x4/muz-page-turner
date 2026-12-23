@@ -2,18 +2,19 @@
 // (right side in landscape, bottom row in portrait) and open one small panel at a time.
 //  One finger: move the page.  Two fingers: zoom.  Apple Pencil: draws (or erases / adds text).
 //  "Finger draws" toggle lets a finger draw too.
+//  Arrows (Draw › Arrow): drag from the tail to the head. Tap one to select it, then drag an end or the whole arrow.
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
 import { h, icon, confirmBox, modal } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
 import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
-import { drawAnnotations, drawBanner, bannerBottom, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
+import { drawAnnotations, drawStroke, drawBanner, bannerBottom, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid, whyNotSaved } from './db.js';
 import { needsAnalysis, analyseSong, allKeyOptions, keyOptions, songShift, keyName } from './transpose.js';
 import { rebuildSheet } from './chordpro.js';
 
-const DEFAULT_PREFS = { mode: 'draw', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true, fingerDraw: false,
+const DEFAULT_PREFS = { mode: 'draw', drawTool: 'pen', ink: INK_COLORS[0], width: 'thin', textSize: 'm', halo: true, fingerDraw: false,
   fit: { land: 'page', port: 'page' }, railHidden: { land: false, port: false }, landOpen: { banner: true, key: true } };
 const prefs = { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem('mpt.editorPrefs') || 'null') || {}) };
 prefs.fit = { ...DEFAULT_PREFS.fit, ...(prefs.fit || {}) };
@@ -28,6 +29,7 @@ const orient = () => (innerWidth > innerHeight ? 'land' : 'port');
 const SVG = {
   done: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
   draw: '<path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  arrow: '<path d="M5 19L14 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4l-3 10-7-7z" fill="currentColor"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   erase: '<path d="M8 20h12M5 15l8-9 6 6-6.5 7H9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   undo: '<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -51,6 +53,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   let fitPageZ = 1;              // the zoom that shows the whole page
   let view = { z: 1, x: 0, y: 0 };
   let selected = null, editing = null;
+  let arrowId = null;            // the selected arrow; never at the same time as a selected text box
   let reading = false;           // opened at the size of Half page in Play
   let panel = null;              // open panel name
   const undo = [];
@@ -86,7 +89,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const pdfCanvas = h('canvas', { 'aria-label': 'Song page' });
   const annCanvas = h('canvas', { class: 'ann', 'aria-label': 'Drawing layer' });
   const textLayer = h('div', { class: 'text-layer' });
-  area.append(pdfCanvas, annCanvas, textLayer);
+  // The selected arrow's two ends and its bin. The ends only show where to grab: grabArrow() does the work.
+  const arrowEnds = ['tail', 'head'].map(n => h('i', { class: 'arrow-end ' + n }));
+  const arrowDel = h('button', { class: 'arrow-del', 'aria-label': 'Delete arrow', onclick: removeArrow }, svg('trash'));
+  const arrowLayer = h('div', { class: 'arrow-layer', hidden: true }, ...arrowEnds, arrowDel);
+  area.append(pdfCanvas, annCanvas, textLayer, arrowLayer);
   wrap.append(bannerCanvas, area);
   const panelEl = h('div', { class: 'ed-panel', hidden: true });
   const showTab = h('button', { class: 'rail-tab', 'aria-label': 'Show tools', onclick: () => setRailHidden(false) }, 'Tools');
@@ -126,6 +133,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     zoom: () => [['Pinch', 'zooms the sheet in and out.'], prefs.fingerDraw ? ['Two fingers', 'move it, because “Finger draw” is on and one finger draws.'] : ['One finger', 'moves it.'], ['Normal size', 'at the bottom right goes back.']],
     points: () => [
       ['Draw and Erase', 'use the Apple Pencil. Turn on “Finger draw” to use a finger.'],
+      ['Arrow:', 'in Draw, choose Arrow and drag from the tail to the head. Tap an arrow to select it, then drag either end, or its middle to move it.'],
       ['Text:', 'tap the page to add a box. Tap a box to select it, tap it again to type, and drag it to move it.'],
       ['The blue ‹ › or the pedal', 'turn the page. Here the zoom stays, so you can keep working at the same size.'],
       ['Fit width / Whole page', 'changes the size the page starts at.'],
@@ -179,6 +187,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const o = orient();
     root.classList.toggle('rail-hidden', !!prefs.railHidden[o]);
     for (const [m, b] of Object.entries(modeBtns)) b.classList.toggle('on', prefs.mode === m);
+    modeBtns.draw.firstChild.innerHTML = SVG[prefs.drawTool === 'arrow' ? 'arrow' : 'draw'];
     fingerBtn.classList.toggle('lit', prefs.fingerDraw);
     fingerBtn.querySelector('span').replaceChildren('Finger', h('i', { class: 'land-only' }, ' draw'), prefs.fingerDraw ? ': on' : ': off');
     const secOn = n => (o === 'land' ? !!prefs.landOpen[n] : panel === n);
@@ -226,6 +235,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   // ---------- panels (one at a time) ----------
   function toolTap(m) {
+    if (prefs.mode !== m) selectArrow(null);
     if (inline()) { if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); } refreshOpts(); }
     else if (prefs.mode !== m) { prefs.mode = m; savePrefs(); if (m !== 'text') select(null); openPanel(m); }
     else togglePanel(m);
@@ -243,14 +253,21 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     buildPanel(name, body);
     refreshRail();
   }
-  const inkRow = () => h('div', { class: 'tool-row' }, ...INK_COLORS.map(c => h('button', { class: 'swatch' + ((selTb() ? selTb().c : prefs.ink) === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Colour ' + c,
-    onclick: () => { prefs.ink = c; savePrefs(); const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } refreshOpts(); } })));
+  const inkRow = () => h('div', { class: 'tool-row' }, ...INK_COLORS.map(c => h('button', { class: 'swatch' + ((selArrow() || selTb() || { c: prefs.ink }).c === c ? ' on' : ''), style: { background: c }, 'aria-label': 'Colour ' + c,
+    onclick: () => { prefs.ink = c; savePrefs(); const ar = selArrow(); if (ar) { snapshot(); ar.c = c; redrawAnn(); save(); } const tb = selTb(); if (tb) { snapshot(); tb.c = c; renderTexts(); save(); } refreshOpts(); } })));
   const fingerRow = () => h('button', { class: 'btn' + (prefs.fingerDraw ? ' primary' : ''), onclick: () => { prefs.fingerDraw = !prefs.fingerDraw; savePrefs(); refreshRail(); refreshOpts(); hint.show(); } },
     prefs.fingerDraw ? 'Finger draws (on)' : 'Finger draws (off): finger moves the page');
   function buildPanel(name, body, inl = false) {
     if (name === 'draw') {
-      body.append(inkRow(),
-        h('div', { class: 'tool-row' }, ...['thin', 'thick'].map(w => h('button', { class: 'btn small' + (prefs.width === w ? ' on' : ''), onclick: () => { prefs.width = w; savePrefs(); refreshOpts(); } }, w === 'thin' ? 'Thin line' : 'Thick line'))),
+      const ar = selArrow(), width = ar ? Object.keys(INK_WIDTHS).find(k => INK_WIDTHS[k] === ar.w) : prefs.width;
+      body.append(
+        h('div', { class: 'tool-row draw-tools' }, ...[['pen', 'draw', 'Pen'], ['arrow', 'arrow', 'Arrow']].map(([t, pic, label]) => h('button', { class: 'btn small' + (prefs.drawTool === t ? ' on' : ''), 'aria-pressed': String(prefs.drawTool === t),
+          onclick: () => { prefs.drawTool = t; savePrefs(); selectArrow(null); refreshOpts(); refreshRail(); } }, svg(pic), label))),
+        prefs.drawTool === 'arrow' ? h('p', { class: 'hint' }, 'Drag from the tail to the head. Tap an arrow to select it, then drag an end or its middle.') : '',
+        inkRow(),
+        h('div', { class: 'tool-row' }, ...['thin', 'thick'].map(w => h('button', { class: 'btn small' + (width === w ? ' on' : ''), onclick: () => {
+          prefs.width = w; savePrefs(); const sel = selArrow(); if (sel) { snapshot(); sel.w = INK_WIDTHS[w]; redrawAnn(); save(); } refreshOpts();
+        } }, w === 'thin' ? 'Thin line' : 'Thick line'))),
         inl ? '' : fingerRow(),
         h('button', { class: 'btn danger small', onclick: clearPage }, 'Clear this page'));
     } else if (name === 'erase') {
@@ -374,7 +391,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     view.x = cw <= r.width ? (r.width - cw) / 2 : Math.min(0, Math.max(r.width - cw, view.x));
     view.y = ch <= r.height ? (r.height - ch) / 2 : Math.min(0, Math.max(r.height - ch, view.y));
   }
-  function applyView() { normal.hidden = view.z <= baseZ + 0.02; if (!normal.hidden) hint.hide(); wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; }
+  function applyView() { wrap.style.setProperty('--unzoom', 1 / view.z); normal.hidden = view.z <= baseZ + 0.02; if (!normal.hidden) hint.hide(); wrap.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; }
   function zoomAt(z, px, py) {   // zoom keeping stage point (px,py) still
     z = Math.max(fitPageZ, Math.min(5, z));
     const fx = (px - view.x) / view.z, fy = (py - view.y) / view.z;
@@ -408,6 +425,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const ctx = annCanvas.getContext('2d');
     ctx.clearRect(0, 0, annCanvas.width, annCanvas.height);
     drawAnnotations(ctx, song, pi, annCanvas.width, annCanvas.height, { skipTexts: true, banner: false });
+    placeEnds();
   }
 
   // ---------- touch, Pencil and mouse ----------
@@ -420,7 +438,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
-    if (e.target.closest('.tbox .del')) return;
+    if (e.target.closest('.tbox .del, .arrow-del')) return;
     const tbEl = e.target.closest('.tbox');
     if (tbEl && tbEl.classList.contains('editing')) return;         // typing: let the text box handle it
     if (panel && panel !== 'key' && panel !== 'banner' && !tbEl) closePanel();
@@ -440,10 +458,14 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const p = pagePt(e);
     const sp = stagePt(e);
     const tb = tbEl && pageAnn(song, pi).texts.find(t => t.id === tbEl.dataset.id);
+    const grab = grabArrow(p);      // an end or the middle of the selected arrow: finger or Pencil
+    if (grab) { g = { type: 'arrow', id: e.pointerId, st: selArrow(), part: grab, p, p0: [...selArrow().p], s: sp, moved: false }; return; }
     const drawMode = prefs.mode === 'draw' || prefs.mode === 'erase';
     if ((!tb || selected !== tb.id) && drawMode && (pen || prefs.fingerDraw) && onPage(p)) {   // draw straight over unselected text
+      selectArrow(null);
       snapshot();
       if (prefs.mode === 'erase') { g = { type: 'erase', id: e.pointerId, hit: false }; eraseAt(p.x, p.y); }
+      else if (prefs.drawTool === 'arrow') g = { type: 'newarrow', id: e.pointerId, from: p, st: { id: uid(), arrow: true, c: prefs.ink, w: INK_WIDTHS[prefs.width], p: [p.x, p.y, p.x, p.y].map(n => +n.toFixed(5)) } };
       else g = { type: 'stroke', id: e.pointerId, st: { c: prefs.ink, w: INK_WIDTHS[prefs.width], p: [+p.x.toFixed(5), +p.y.toFixed(5)] } };
       return;
     }
@@ -464,6 +486,21 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       return;
     }
     if (e.pointerId !== g.id) return;
+    if (g.type === 'newarrow') {
+      const p = pagePt(e);
+      g.st.p[2] = inPage(p.x); g.st.p[3] = inPage(p.y);
+      redrawAnn();
+      if (arrowLong(g.st)) drawStroke(annCanvas.getContext('2d'), g.st, annCanvas.width, annCanvas.height);
+      return;
+    }
+    if (g.type === 'arrow') {
+      const sp = stagePt(e), p = pagePt(e);
+      if (!g.moved && Math.hypot(sp.x - g.s.x, sp.y - g.s.y) < 4) return;
+      if (!g.moved) { g.moved = true; snapshot(); }
+      moveArrow(g, p.x - g.p.x, p.y - g.p.y);
+      redrawAnn();
+      return;
+    }
     if (g.type === 'stroke' || g.type === 'erase') {
       const r = annCanvas.getBoundingClientRect();
       const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
@@ -506,6 +543,16 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const cur = g; g = null;
     wrap.classList.remove('moving');
     if (cur.type === 'stroke') { if (e.type !== 'pointercancel') pageAnn(song, pi).strokes.push(cur.st); else undo.pop(); redrawAnn(); save(); refreshRail(); }
+    else if (cur.type === 'newarrow') {
+      const ok = e.type !== 'pointercancel', drawn = ok && arrowLong(cur.st);
+      if (drawn) { pageAnn(song, pi).strokes.push(cur.st); selectArrow(cur.st.id); save(); } else undo.pop();
+      if (ok && !drawn) { select(null); selectArrow(arrowAt(cur.from)); }     // a tap, not a drag: choose the arrow under it
+      redrawAnn(); refreshRail();
+    }
+    else if (cur.type === 'arrow') {
+      if (e.type === 'pointercancel') putBack(cur);
+      else if (cur.moved) save();
+    }
     else if (cur.type === 'erase') { if (!cur.hit) undo.pop(); else save(); refreshRail(); }
     else if (cur.type === 'movebox') { save(); }
     else if (cur.type === 'tap' && e.type !== 'pointercancel') tapAt(cur);
@@ -526,12 +573,83 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       return;
     }
     if (editing || selected) { endEdit(); select(null); return; }
+    if (prefs.mode === 'draw') { const id = arrowAt(t.p); if (id || arrowId) { selectArrow(id); return; } }
     if (prefs.mode === 'text' && onPage(t.p)) addText(t.p.x, t.p.y);
   }
 
   function cancelStroke() {
+    if (g && g.type === 'newarrow') { undo.pop(); g = null; redrawAnn(); refreshRail(); }
+    if (g && g.type === 'arrow') { const cur = g; g = null; putBack(cur); }
     if (g && (g.type === 'stroke' || g.type === 'erase')) { if (g.type === 'stroke' || !g.hit) undo.pop(); g = null; redrawAnn(); refreshRail(); }
     if (g && g.type === 'movebox') { g = null; wrap.classList.remove('moving'); renderTexts(); }
+  }
+
+  // ---------- arrows ----------
+  const selArrow = () => arrowId && pageAnn(song, pi).strokes.find(st => st.id === arrowId);
+  const inPage = n => +Math.min(1, Math.max(0, n)).toFixed(5);
+  const onScreen = (x, y) => [x * disp.w * view.z, y * disp.h * view.z];
+  const arrowLen = st => { const [ax, ay] = onScreen(st.p[0], st.p[1]), [bx, by] = onScreen(st.p[2], st.p[3]); return Math.hypot(bx - ax, by - ay); };
+  const arrowLong = st => arrowLen(st) >= 14;      // shorter is a tap, not an arrow
+  // Screen distance from a point on the page to one piece of a line
+  function toLine(p, x0, y0, x1, y1) {
+    const [px, py] = onScreen(p.x, p.y), [ax, ay] = onScreen(x0, y0), [bx, by] = onScreen(x1, y1);
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  }
+  // Which part of the selected arrow is under the finger: 'tail', 'head', 'all' or null
+  function grabArrow(p) {
+    const st = selArrow();
+    if (!st) return null;
+    const reach = Math.max(10, Math.min(26, arrowLen(st) / 3));    // on a short arrow, leave a middle to hold
+    const tail = toLine(p, st.p[0], st.p[1], st.p[0], st.p[1]), head = toLine(p, st.p[2], st.p[3], st.p[2], st.p[3]);
+    if (Math.min(tail, head) <= reach) return head <= tail ? 'head' : 'tail';
+    return toLine(p, ...st.p) <= 18 ? 'all' : null;
+  }
+  // The arrow under a tap; the newest one if they cross
+  function arrowAt(p) {
+    const st = pageAnn(song, pi).strokes.filter(s => s.arrow && toLine(p, ...s.p) <= 18).pop();
+    return st ? st.id : null;
+  }
+  function moveArrow({ st, part, p0 }, dx, dy) {
+    if (part === 'all') {       // keep both ends on the page, so the arrow never changes shape
+      const keep = (d, a, b) => Math.min(1 - Math.max(a, b), Math.max(-Math.min(a, b), d));
+      dx = keep(dx, p0[0], p0[2]); dy = keep(dy, p0[1], p0[3]);
+    }
+    const next = p0.map((n, k) => (part === 'all' || (part === 'tail') === (k < 2) ? inPage(n + (k % 2 ? dy : dx)) : n));
+    if (arrowLong({ p: next })) st.p = next;      // an end can't be dropped on the other end
+  }
+  function putBack(cur) {
+    if (cur.moved) { cur.st.p = cur.p0; undo.pop(); }
+    redrawAnn(); refreshRail();
+  }
+  function selectArrow(id) {
+    if (arrowId === id) return;
+    if (id) { endEdit(); select(null); }
+    arrowId = id;
+    placeEnds();
+    if (prefs.mode === 'draw' || panel === 'draw') refreshOpts();
+  }
+  function placeEnds() {
+    const st = selArrow();
+    arrowLayer.hidden = !st;
+    if (!st) return;
+    const at = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
+    const [x0, y0, x1, y1] = [st.p[0] * disp.w, st.p[1] * disp.h, st.p[2] * disp.w, st.p[3] * disp.h];
+    at(arrowEnds[0], x0, y0); at(arrowEnds[1], x1, y1);
+    // the bin sits beside the middle, on the side with more room
+    const long = Math.hypot(x1 - x0, y1 - y0) || 1, off = 48 / view.z;
+    let nx = -(y1 - y0) / long, ny = (x1 - x0) / long;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    if (nx * (disp.w / 2 - mx) + ny * (disp.h / 2 - my) < 0) { nx = -nx; ny = -ny; }
+    at(arrowDel, mx + nx * off, my + ny * off);
+  }
+  function removeArrow() {
+    const a = pageAnn(song, pi), st = selArrow();
+    if (!st) return;
+    snapshot();
+    a.strokes = a.strokes.filter(s => s !== st);
+    selectArrow(null);
+    redrawAnn(); save(); refreshRail();
   }
 
   // ---------- text boxes ----------
@@ -552,6 +670,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   function select(id) {
     if (selected === id) return;
+    if (id) selectArrow(null);
     const prev = selected;
     selected = id;
     if (prev) { const old = pageAnn(song, pi).texts.find(t => t.id === prev); if (old && !old.t.trim()) { removeText(prev, true); return; } }
@@ -588,6 +707,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   function addText(x, y) {
     snapshot();
+    selectArrow(null);
     const tb = { id: uid(), x, y, t: '', c: prefs.ink, s: TEXT_SIZES[prefs.textSize], halo: prefs.halo };
     pageAnn(song, pi).texts.push(tb);
     selected = tb.id;
@@ -612,6 +732,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const a = pageAnn(song, pi);
     const before = a.strokes.length;
     a.strokes = a.strokes.filter(st => {
+      if (st.arrow) return toLine({ x, y }, ...st.p) >= 14 + st.w * disp.w * view.z / 2;
       for (let k = 0; k < st.p.length; k += 2) {
         if (Math.hypot((st.p[k] - x) * disp.w, (st.p[k + 1] - y) * disp.h) < 14 / view.z + st.w * disp.w / 2) return false;
       }
@@ -625,7 +746,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const u = undo.pop();
     if (!u) return;
     song.ann[u.pi] = JSON.parse(u.a);
-    selected = null;
+    selected = null; selectArrow(null);
     if (u.pi !== pi) { pi = u.pi; fit(false); } else { redrawAnn(); renderTexts(); }
     save(); refreshRail();
   }
@@ -636,13 +757,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (!await confirmBox('Clear this page?', 'Removes the drawings and text boxes on this page. The banner stays. You can undo.', 'Clear page', true)) return;
     snapshot();
     song.ann[pi] = { strokes: [], texts: [] };
-    selected = null; editing = null;
+    selected = null; editing = null; selectArrow(null);
     redrawAnn(); renderTexts(); save(); refreshRail();
   }
 
   function go(n) {
     if (n < 0 || n >= song.pageCount || n === pi) return;
-    endEdit(); select(null);
+    endEdit(); select(null); selectArrow(null);
     pi = n;
     // keep the zoom (Muz): zoomed out to the whole page stays the whole page; any other zoom stays, at the top of the page
     const z = view.z, x = view.x, whole = z <= fitPageZ + 0.002;

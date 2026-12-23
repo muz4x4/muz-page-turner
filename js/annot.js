@@ -5,6 +5,8 @@
 // song.ann = { [pageIndex]: { strokes: [{ c, w, p: [x0,y0,x1,y1,...] }],
 //                             texts:   [{ id, x, y, t, c, s, halo }] } }
 //   stroke w and text s are fractions of the page width.
+//   An arrow (v1.79.0) is a stroke with { id, arrow: true, p: [tail x, tail y, head x, head y] }.
+//   App versions before that show it as a plain line.
 
 export const BANNER_COLORS = ['#f5a623', '#4cc38a', '#6cb4ff', '#f06a6a', '#ffffff'];
 export const INK_COLORS = ['#e03a3a', '#1f4fd8', '#16a34a', '#111111', '#f5a623'];
@@ -73,9 +75,29 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// The shape of an arrow in the same units as W and H, shared by the screen and the PDF exporter.
+// tip, left and right are the corners of the head; the shaft runs from the tail to neck, inside the head.
+export function arrowShape(st, W, H) {
+  const [x0, y0, x1, y1] = [st.p[0] * W, st.p[1] * H, st.p[2] * W, st.p[3] * H];
+  const long = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / long, uy = (y1 - y0) / long;
+  const len = Math.min(long * 0.75, (0.018 + st.w * 3.2) * W), half = len * 0.44;
+  const bx = x1 - ux * len, by = y1 - uy * len;
+  return { tail: [x0, y0], neck: [x1 - ux * len * 0.8, y1 - uy * len * 0.8], tip: [x1, y1],
+    left: [bx - uy * half, by + ux * half], right: [bx + uy * half, by - ux * half] };
+}
+
 export function drawStroke(ctx, st, W, H) {
   const p = st.p;
   if (!p || p.length < 2) return;
+  if (st.arrow) {
+    const a = arrowShape(st, W, H);
+    ctx.strokeStyle = ctx.fillStyle = st.c;
+    ctx.lineWidth = Math.max(1, st.w * W);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(...a.tail); ctx.lineTo(...a.neck); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...a.tip); ctx.lineTo(...a.left); ctx.lineTo(...a.right); ctx.closePath(); ctx.fill();
+    return;
+  }
   ctx.strokeStyle = st.c;
   ctx.lineWidth = Math.max(1, st.w * W);
   ctx.lineCap = 'round';
@@ -147,7 +169,10 @@ export function freeTop(song, i, W, H, blank) {
   let top = blank * H;
   const a = song.ann && song.ann[i];
   if (a) {
-    for (const st of a.strokes || []) for (let k = 1; k < (st.p || []).length; k += 2) top = Math.min(top, st.p[k] * H - st.w * W / 2);
+    for (const st of a.strokes || []) {
+      for (let k = 1; k < (st.p || []).length; k += 2) top = Math.min(top, st.p[k] * H - st.w * W / 2);
+      if (st.arrow) { const s = arrowShape(st, W, H); top = Math.min(top, s.left[1], s.right[1]); }
+    }
     for (const tb of a.texts || []) if (String(tb.t || '').trim()) top = Math.min(top, tb.y * H - (tb.s || TEXT_SIZES.m) * W * 0.11);   // the white outline
   }
   return Math.max(0, top);
