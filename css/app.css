@@ -1291,7 +1291,7 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 .ck-page { transform-origin: 0 0; }
 .ck-overlay.zoomed .ck-col { overflow: hidden; touch-action: none; }
 .ck-overlay.zoomed .ck-colhead { position: relative; z-index: 2; background: var(--bg, #0f1115); }
-.ck-overlay .zoom-pill { bottom: calc(24px + var(--sab)); }
+.ck-overlay .zoom-pill { border: 2px solid rgba(255,255,255,.6); bottom: calc(24px + var(--sab)); }
 
 /* ===== Play: the big ‹ › keep out of the way (v1.70.0) ===== */
 .play .play-btn.gone { display: none; }
