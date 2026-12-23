@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.87.0';
+export const APP_VERSION = '1.88.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -440,7 +440,7 @@ function songMenu(s, rename) {
         h('button', { class: 'btn', onclick: () => { close(); play([s.id], s.name); } }, icon('play'), 'Play this song'),
         h('button', { class: 'btn', onclick: () => { close(); openSongEditor(s); } }, icon('editsong'), editWord(s)),
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, render); } }, s.youtube ? 'Change or remove YouTube link' : 'Add YouTube link'),
-        s.chordpro ? h('button', { class: 'btn', onclick: () => { close(); pasteChords(() => render(), s); } }, icon('pencil'), 'Change chord text or layout') : null,
+        s.chordpro ? h('button', { class: 'btn', onclick: () => { close(); pasteChords(() => render(), s); } }, icon('pencil'), 'Edit Words') : null,
         canMakeStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); makeStandard(s); } }, icon('doc'), 'Make standard sheet…') : null,
         isStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, false); } }, icon('doc'), 'Switch back to the original sheet') : null,
         canUseStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, true); } }, icon('doc'), 'Use the standard sheet') : null,

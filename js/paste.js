@@ -353,7 +353,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       splitter.addEventListener('pointerup', up, { once: true }); splitter.addEventListener('pointercancel', up, { once: true });
     });
     box.append(
-      h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, checkBtn, h('button', { class: 'btn', onclick: cancel }, 'Cancel'), addBtn)),
+      h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Edit Words' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, checkBtn, h('button', { class: 'btn', onclick: cancel }, 'Cancel'), addBtn)),
       conv || song ? '' : siteRow(),
       conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), clearable(name)), h('div', { class: 'pc-artist' }, h('span', { class: 'lbl' }, 'Artist'), artistBox.el)),
       // iPad: words on the left, the sheet on the right (Muz, v1.51.0)

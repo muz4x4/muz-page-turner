@@ -74,7 +74,7 @@ test('a song without a standard sheet offers Make standard; a pasted song has no
   await expect(page.locator('.ck-overlay, .pc-modal').first()).toBeVisible();
   await openInEditSong(page, { pasted: true });
   await expect(ed(page).locator('.sheet-switch')).toHaveCount(0);
-  await expect(ed(page).getByRole('button', { name: 'Edit standard' })).toBeVisible();
+  await expect(ed(page).getByRole('button', { name: 'Edit Words' })).toBeVisible();
 });
 
 for (const [where, width, height] of [['iPad portrait', 834, 1194], ['smaller iPad portrait', 810, 1080], ['iPad landscape', 1194, 834], ['iPhone', 390, 844]]) test.describe(where, () => {

@@ -69,9 +69,10 @@ test('switching the sheet from Play goes back to the editor, then to the set', a
 for (const how of ['Save', 'Cancel', 'a tap outside']) test(`leaving the standard sheet window by ${how} never leaves the pedal dead`, async ({ page }) => {
   await playAll(page, { standard: true });
   await editBtn(page).click();
-  await ed(page).getByRole('button', { name: 'Edit standard' }).click();
+  await ed(page).getByRole('button', { name: 'Edit Words' }).click();
   const win = page.locator('.pc-modal');
   await expect(win).toBeVisible();
+  await expect(win.getByRole('heading')).toHaveText('Edit Words');   // the same name as the button (v1.88.0, Muz)
   if (how === 'a tap outside') await page.locator('.modal-back').dispatchEvent('pointerdown');
   else {
     await win.getByRole('button', { name: how === 'Save' ? 'Save changes' : 'Cancel' }).click();

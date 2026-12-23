@@ -70,7 +70,8 @@ export async function exportAnnotatedPdf(song) {
       pad = Math.max(pad, line.borderWidth);
       if (!st.arrow) { path(strokePath(st.p, W, H), line); continue; }
       const s = arrowShape(st, W, H), at = q => q.join(' ');
-      path(`M ${at(s.tail)} L ${at(s.neck)}`, line);
+      const pull = end => end.map((n, k) => n + (s.ctrl[k] - n) * 2 / 3);      // the same curve as a C: this library draws a Q a little off
+      path(`M ${at(s.tail)} ${s.ctrl ? `C ${at(pull(s.tail))} ${at(pull(s.neck))}` : 'L'} ${at(s.neck)}`, line);
       path(`M ${at(s.tip)} L ${at(s.left)} L ${at(s.right)} Z`, { color: hex(st.c) });
     }
     if (!ops.length) return;
