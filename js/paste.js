@@ -149,6 +149,28 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
       vv.addEventListener('resize', fitWords);
       for (const ev of ['focus', 'blur']) ta.addEventListener(ev, () => setTimeout(fitWords));
     }
+    // Shift + arrows, done here instead of by Safari (v1.79.1, Muz: the whole screen flashed). When Safari's own keys
+    // stretch a highlight it forgets this window is pinned to the screen and scrolls the page under it to "show" the
+    // highlight. The same change made from here never scrolls the page, so the box is scrolled here instead.
+    ta.addEventListener('keydown', e => {
+      const way = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'backward', ArrowDown: 'forward' }[e.key], s = getSelection();
+      if (!way || !e.shiftKey || e.ctrlKey || e.isComposing || !s || !s.modify) return;
+      e.preventDefault();
+      const up = way === 'backward' || way === 'forward';
+      s.modify('extend', way, e.metaKey ? (up ? 'documentboundary' : 'lineboundary') : e.altKey ? (up ? 'paragraph' : 'word') : up ? 'line' : 'character');
+      showEnd();
+    });
+    // Scroll the box just enough to show the moving end of the highlight.
+    function showEnd() {
+      const cs = getComputedStyle(ta), at = ta.selectionDirection === 'backward' ? ta.selectionStart : ta.selectionEnd;
+      const lines = ta.value.slice(0, at).split('\n'), lh = lineH(), top = parseFloat(cs.paddingTop) + (lines.length - 1) * lh;
+      if (top < ta.scrollTop) ta.scrollTop = lines.length === 1 ? 0 : top;
+      else if (top + lh > ta.scrollTop + ta.clientHeight) ta.scrollTop = top + lh - ta.clientHeight;
+      const g = document.createElement('canvas').getContext('2d'); g.font = cs.font;
+      const x = parseFloat(cs.paddingLeft) + textInset() + g.measureText(lines.at(-1)).width;
+      if (x - 20 < ta.scrollLeft) ta.scrollLeft = x - 20;
+      else if (x + 20 > ta.scrollLeft + ta.clientWidth) ta.scrollLeft = x + 20 - ta.clientWidth;
+    }
     const pills = h('div', { class: 'pc-pills' });
     const prev = h('div', { class: 'pc-prev' });
     const prevHead = h('div', { class: 'pc-prev-head' }, 'Preview');
