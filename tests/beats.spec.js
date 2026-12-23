@@ -14,6 +14,8 @@ async function openEditor(page, { beats = [], held = [], text = 'Count in 4', pa
     const s = await addSongFromPdf('Made up', (await d.save()).slice().buffer, { type: 'file', name: 'x' });
     s.banner = { text, color: '#f5a623', size: 'm', allPages: false, ...(held.length ? { beats: held } : {}) };
     if (beats.length) s.ann = { 0: { strokes: [], texts: [], beats } };
+    // the app reads a new song's key in the background, but never while Edit Song is open: have that done first
+    await (await import('/js/transpose.js')).analyseSong(s);
     await saveSong(s);
     const el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;z-index:50;display:grid'; document.body.append(el);
     (await import('/js/editor.js')).openEditor(el, s, { onDone() {} });
