@@ -11,6 +11,8 @@ import { keyName } from './transpose.js';
 import { previewPdf, resetPreviewWorker, drawPage } from './pdfrender.js';
 import { sheetSpot, moveSpot } from './taptext.js';
 import { sheetZoom } from './sheetzoom.js';
+import { zoomHint } from './zoomhint.js';
+import { openShorthand, repeatEdit, wrapEdit, insertEdit } from './shorthand.js';
 import { openCheck, makeIssues } from './checkview.js';
 
 const OPTS_KEY = 'mpt.pasteOpts';
@@ -153,7 +155,6 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     // Tap the sheet: the cursor goes to that letter or chord in the words (v1.61.5, exact since v1.68.0, Muz)
     function tapSheet(c, cx, cy) {
       if (!drawnFrom) return;
-      cue.hidden = true;
       const { map, from, raw } = drawnFrom, r = c.getBoundingClientRect();
       const spot = sheetSpot(map, from, raw, pgi, (cx - r.left) / r.width * map.W, (cy - r.top) / r.height * map.H);
       if (spot == null) return;
@@ -192,15 +193,32 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const sizeRow = h('div', { class: 'pc-size' }, h('span', { class: 'lbl' }, 'Text size'),
       h('button', { class: 'btn small', 'aria-label': 'Smaller text', onclick: () => setT(-1) }, 'A−'), tszEl,
       h('button', { class: 'btn small', 'aria-label': 'Bigger text', onclick: () => setT(1) }, 'A+'));
+    // Repeat, Bold and the shorthand pop-up (v1.72.0, Muz). They keep the words box selected, so the selection is not lost.
+    let spotSel = [0, 0];
+    const tool = (label, name, fn) => h('button', { class: 'btn small', type: 'button', 'aria-label': name, onpointerdown: e => e.preventDefault(), onmousedown: e => e.preventDefault(), onclick: fn }, label);
+    const words = f => { const x = f(ta.value, ta.selectionStart, ta.selectionEnd); if (x) apply(x); return !!x; };
+    function apply({ a, b, text, from, to }) {
+      ta.focus(); ta.setSelectionRange(a, b);
+      // typed in, not set, so the iPad's own Undo can take it back
+      const want = ta.value.slice(0, a) + text + ta.value.slice(b);
+      try { document.execCommand(text ? 'insertText' : 'delete', false, text); } catch { /* set below */ }
+      if (ta.value !== want) { ta.value = want; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      ta.setSelectionRange(from, to); showCursor(); ta.setSelectionRange(from, to);
+    }
+    const toolRow = h('div', { class: 'pc-tools' },
+      tool([h('b', null, '×2'), ' Repeat'], 'Repeat the selected lines', () => { if (!words(repeatEdit)) toast('Select the lines that repeat, or tap one line, then tap Repeat'); }),
+      tool(h('b', null, 'B'), 'Bold', () => words((v, a, b) => wrapEdit(v, a, b, 'b', 'loud'))),
+      tool('? Shorthand', 'Shorthand help', () => {
+        spotSel = [ta.selectionStart, ta.selectionEnd];
+        openShorthand(ins => { ta.setSelectionRange(...spotSel); words((v, a, b) => insertEdit(v, a, b, ins)); });
+      }));
     setT(0);
     // The preview shows one page at a time, with buttons to go left and right (Muz, v1.50.0)
     let pgi = 0, pgs = [];
     // Zoom the sheet to tap the exact letter; another page starts at normal size (v1.68.0, Muz)
     let drawnFrom = null, sheetDoc = null;
-    // One message on the sheet says what it does; it goes once the sheet has been tapped or zoomed (v1.71.0, Muz)
-    const cue = h('div', { class: 'pc-zcue' }, 'Tap a word to edit it · pinch to zoom');
     const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => zoom.reset() }, 'Normal size');
-    const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { normal.hidden = z <= 1; if (z > 1) cue.hidden = true; },
+    const zoom = sheetZoom({ onTap: tapSheet, onZoom: z => { normal.hidden = z <= 1; if (z > 1) hint.hide(); },
       sharpen: async w => {
         const d = drawnFrom; if (!d) return null;
         const doc = sheetDoc || (sheetDoc = await openBytes(d.bytes));
@@ -222,7 +240,18 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const SPLIT_KEY = 'mpt.pcSplit';
     let frac = Math.min(.75, Math.max(.25, +localStorage.getItem(SPLIT_KEY) || (matchMedia('(orientation: portrait)').matches ? .42 : .5)));
     const splitter = h('div', { class: 'pc-splitter', role: 'separator', 'aria-label': 'Drag to change the widths' }, h('span'));
-    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, sizeRow, taWrap, pills, optRow), splitter, h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, prev), bigPrev, bigNext));
+    const prevOuter = h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, prev), bigPrev, bigNext);
+    const hint = zoomHint(prevOuter, { title: 'The sheet', points: () => [
+      ['Tap a word or chord', 'to put the cursor there in the words.'],
+      ['The blue ‹ ›', 'turn the page, back at normal size.'],
+      ['Drag the amber bar', 'to share the width between the words and the sheet.'],
+      ...(conv ? [['Check it against your original:', 'fix a word in the box, or move a [chord] to the right letter. Your original PDF stays on this device, with its drawings and text boxes, and you can switch back any time.']] : []),
+      ...(conv || stdSong ? [['Compare ›', 'shows your original beside this sheet.']] : []),
+      ...(conv || song ? [] : [['Add to Library', 'saves it as a PDF, offline like every other song. Nothing is fetched from the website.']]),
+    ] });
+    prevOuter.append(hint.btn);
+    let hinted = false;
+    const splitEl = h('div', { class: 'pc-split' }, h('div', { class: 'pc-left' }, h('div', { class: 'pc-bar' }, toolRow, sizeRow), taWrap, pills, optRow), splitter, prevOuter);
     const setFrac = f => { frac = Math.min(.75, Math.max(.25, f)); splitEl.style.setProperty('--pcl', frac + 'fr'); splitEl.style.setProperty('--pcr', (1 - frac) + 'fr'); };
     setFrac(frac);
     splitter.addEventListener('pointerdown', e => {
@@ -235,13 +264,10 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     });
     box.append(
       h('div', { class: 'modal-head' }, h('h2', null, conv ? 'Make standard sheet' : song ? 'Change chord text' : 'Paste chords'), h('div', { class: 'pc-headbtns' }, fileBtn, checkBtn, h('button', { class: 'btn', onclick: cancel }, 'Cancel'), addBtn)),
-      conv ? h('p', { class: 'hint pc-conv' }, 'Read from the song’s PDF. Check the preview: fix any word or chord in the box, or move a [chord] to the right letter. Your original PDF stays on this device, and you can switch back any time (Library › ⋯).') : '',
       conv || song ? '' : siteRow(),
       conv ? '' : h('div', { class: 'pc-names' }, h('label', null, h('span', { class: 'lbl' }, 'Name'), clearable(name)), h('div', { class: 'pc-artist' }, h('span', { class: 'lbl' }, 'Artist'), artistBox.el)),
       // iPad: words on the left, the sheet on the right (Muz, v1.51.0)
-      splitEl,
-      h('div', { class: 'pc-foot' }, h('span', { class: 'hint' }, conv ? 'Drawings and text boxes on the original stay with the original.' : 'Saved as a PDF in your Library, offline like every other song. Nothing is fetched from the website.'),
-        ''));
+      splitEl);
     if (song || conv) { fileBtn.hidden = true; }
     setTimeout(() => (song || conv ? null : ta.focus()), 50);
 
@@ -284,7 +310,8 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         if (getComputedStyle(splitEl).display === 'grid') { const at = prev.parentNode, ph = at.clientHeight - (prev.getBoundingClientRect().top - at.getBoundingClientRect().top + at.scrollTop) - 8; if (ph > 300) w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
         const pages = await previewPdf(out.bytes, w);
         if (my !== job) return;
-        prev.replaceChildren(h('div', { class: 'pc-zoom-box' }, zoom.el, cue, normal));
+        prev.replaceChildren(h('div', { class: 'pc-zoom-box' }, zoom.el, normal));
+        if (!hinted) { hinted = true; hint.show(); }
         closeDoc(); drawnFrom = { map: out.map, from: info.from, raw, bytes: out.bytes };
         pgs = pages; showPg(pgi, true);   // stays on the page you were looking at
         if ((conv || (compare && stdSong)) && !autoChecked) { autoChecked = true; showCheck(); }   // Make standard sheet opens on the comparison

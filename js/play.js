@@ -7,6 +7,7 @@ import { setPedalHandler, onPedalSeen } from './pedal.js';
 import { state, songById, isVideoSong, fullName } from './store.js';
 import { notePlace } from './resume.js';
 import { pinchZoom } from './pinch.js';
+import { zoomHint } from './zoomhint.js';
 import { openVideo, videoPanel, autoNextOn, ytIcon, attachSheet, detachSheet, sheetTurned } from './youtube.js';
 
 let P = null; // current play session
@@ -52,7 +53,15 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
       const cur = landView();
       setLandView(v === cur ? VIEWS[(VIEWS.findIndex(x => x[0] === cur) + 1) % VIEWS.length][0] : v);
     } }, label)));
-  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.ytBtn, P.editBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
+  // On stage the pop-up shows by itself only the first few times, so it never gets in the way (v1.72.0, Muz)
+  P.hint = zoomHint(stage, { title: 'Play', times: { key: 'mpt.playHint', max: 3 }, onOpen: close => { P.closeList = close; }, onClose: () => { if (P) P.closeList = null; }, points: () => [
+    ['Next page:', 'the right pedal, a tap on the right of the sheet, a swipe left, or the blue ›.'],
+    ['Back:', 'the left pedal, a tap on the left third, a swipe right, or the blue ‹.'],
+    ['Turning the page', 'goes back to normal size. While it is zoomed, a tap never turns the page.'],
+    ['Tap the song name', 'for the set’s list, or to find any song.'],
+    ['Landscape', 'has Half page, Whole page and 2 pages at the top.'],
+  ] });
+  bar.append(P.posEl, P.titleEl, P.pgEl, P.nextEl, P.dotEl, P.viewSw, P.hint.btn, P.ytBtn, P.editBtn, exitBtn); // Exit top right like every Done/Close (v1.61.0, Muz)
 
   // ----- on-screen buttons -----
   // Same big blue ‹ › as Edit Song and Check, on the middle of each edge (v1.61.0, Muz)
@@ -89,7 +98,7 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
     at: t => { const r = stage.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; },
     size: () => { const r = stage.getBoundingClientRect(); return [r.width, r.height]; },
     enabled: () => !!P && !!P.canvas && !P.problem && !asVid(P.songs[P.si]),
-    onZoom: z => { if (!P) return; pill.hidden = z === 1; root.classList.toggle('zoomed', z > 1); placeAll(false); },
+    onZoom: z => { if (!P) return; pill.hidden = z === 1; if (z > 1) P.hint.hide(); root.classList.toggle('zoomed', z > 1); placeAll(false); },
     onRest: sharpen });
   stage.addEventListener('pointerdown', e => {
     if (!e.isPrimary || P.zoom.z > 1) { down = null; return; }
@@ -148,6 +157,7 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   P.lastSize = Math.round(stage.getBoundingClientRect().width) + 'x' + Math.round(stage.getBoundingClientRect().height);
   show(false);
   if (!yt) showZones(1800);
+  if (!asVid(songs[P.si])) { const s = P; setTimeout(() => { if (P === s && !P.editing && P.zoom.z === 1 && !asVid(P.songs[P.si])) P.hint.auto(); }, 2500); }
   flash(`${P.si + 1}/${songs.length} · ${songs[P.si].name}`);
   return true;
 }
@@ -504,6 +514,8 @@ function updateBar(L) {
   const sameRight = P.slots && P.slots[1] && P.slots[1][0] === song;
   let pg = L ? (sameRight ? `Pages ${P.pi + 1}–${P.pi + 2} of ${song.pageCount}` : `Page ${P.pi + 1} of ${song.pageCount}`) : 'YouTube';
   P.viewSw.hidden = !L || !L.landscape;
+  P.hint.btn.hidden = !L;   // a video has no sheet to zoom
+  if (!L) P.hint.hide();
   const lv = landView();
   P.viewSw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === lv));
   if (nStops > 2) pg += ` · part ${P.hi + 1} of ${nStops}`;

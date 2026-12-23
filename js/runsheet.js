@@ -1,15 +1,16 @@
 // Run Sheet: one PDF (the gig's list of sets) shown in a floating window that stays on top,
-// even over Play. Move it by its title bar, resize it by the corner, pinch or +/- to zoom.
+// even over Play. Move it by its title bar, resize it by the corner, pinch to zoom.
 // Where it sits, its size and zoom are remembered, separately for portrait and landscape.
 import { h, icon } from './ui.js';
 import { state } from './store.js';
 import { gigName } from './gigs.js';
 import { renderPage, pageSize, releaseIfUncached } from './pdfrender.js';
+import { zoomHint } from './zoomhint.js';
 import { nextZ } from './floatwin.js';
 
 const LS = 'mpt.runsheet.geo';
 const MIN_W = 280, MIN_H = 200, HEAD = 56;
-const MAX_ZOOM = 4;
+const MAX_ZOOM = 5;
 
 let W = null; // the open window
 let hooks = { onEdit: null, onChoose: null, canEdit: () => true };
@@ -66,21 +67,27 @@ export function openRunSheet() {
   const g = loadGeo();
   const el = h('div', { class: 'rs-win', role: 'dialog', 'aria-label': 'Run Sheet' });
   const title = h('span', { class: 'rs-title' }, 'Run Sheet');
-  const zoomOut = h('button', { class: 'btn icon rs-b', 'aria-label': 'Zoom out', onclick: () => zoomBy(1 / 1.25) }, '−');
-  const zoomIn = h('button', { class: 'btn icon rs-b', 'aria-label': 'Zoom in', onclick: () => zoomBy(1.25) }, '+');
+  // pinch and Normal size, the same as every other sheet (v1.72.0, Muz)
+  const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => normalSize() }, 'Normal size');
+  const hint = zoomHint(el, { title: 'Run Sheet', points: () => [
+    ['One finger', 'also scrolls down the page at normal size.'],
+    ['Drag the title bar', 'to move the window, and its bottom right corner to change its size.'],
+    ['Its place, size and zoom', 'are remembered, separately for portrait and landscape.'],
+    ['Edit', 'draws and writes on it, and ⋯ picks another file. Both are hidden while you play.'],
+  ] });
   const editBtn = h('button', { class: 'btn rs-b', onclick: () => hooks.onEdit && hooks.onEdit() }, icon('pencil'), 'Edit');
   const fileBtn = h('button', { class: 'btn icon rs-b', 'aria-label': 'Run Sheet file', onclick: () => hooks.onChoose && hooks.onChoose() }, icon('more'));
   const closeBtn = h('button', { class: 'btn rs-close', 'aria-label': 'Close Run Sheet', onclick: closeRunSheet }, icon('x'), 'Close');
-  const head = h('div', { class: 'rs-head' }, h('span', { class: 'rs-grip' }, icon('move')), title, zoomOut, zoomIn, editBtn, fileBtn, closeBtn);
+  const head = h('div', { class: 'rs-head' }, h('span', { class: 'rs-grip' }, icon('move')), title, hint.btn, editBtn, fileBtn, closeBtn);
   const pages = h('div', { class: 'rs-pages' });
   const body = h('div', { class: 'rs-body' }, pages);
   const corner = h('div', { class: 'rs-corner', 'aria-label': 'Resize' });
-  el.append(head, body, corner);
+  el.append(head, body, corner, normal);
   document.body.appendChild(el);
   el.style.zIndex = String(nextZ());
   el.addEventListener('pointerdown', () => { el.style.zIndex = String(nextZ()); }, true);
 
-  W = { el, head, body, pages, title, editBtn, fileBtn, zoomOut, zoomIn, zoom: g.zoom || 1, orient: orient(),
+  W = { el, head, body, pages, title, editBtn, fileBtn, normal, hint, zoom: g.zoom || 1, orient: orient(),
     px: { x: g.x * innerWidth, y: g.y * innerHeight, w: g.w * innerWidth, h: g.h * innerHeight },
     canvases: [], token: 0, restore: { sx: g.sx, sy: g.sy } };
   applyPx();
@@ -177,6 +184,7 @@ export function openRunSheet() {
   window.addEventListener('orientationchange', W.onResize);
 
   refreshRunSheet();
+  if (state.runsheet) hint.show();
 }
 
 export function closeRunSheet() {
@@ -220,7 +228,8 @@ export function updateRunSheetButtons() {
   const playing = !hooks.canEdit();
   W.editBtn.hidden = !rs || playing;
   W.fileBtn.hidden = playing;
-  W.zoomIn.hidden = W.zoomOut.hidden = !rs;
+  W.hint.btn.hidden = !rs;
+  if (!rs) W.normal.hidden = true;
   return playing;
 }
 
@@ -230,11 +239,9 @@ function setZoom(z, sl, st, render = true) {
   W.body.scrollLeft = sl; W.body.scrollTop = st;
   if (render) saveSoon();
 }
-function zoomBy(f) {
-  const b = W.body;
-  const cx = (b.scrollLeft + b.clientWidth / 2) / W.zoom, cy = (b.scrollTop + b.clientHeight / 2) / W.zoom;
-  const z = Math.min(MAX_ZOOM, Math.max(1, W.zoom * f));
-  setZoom(z, cx * z - b.clientWidth / 2, cy * z - b.clientHeight / 2);
+function normalSize() {   // the lines in the middle stay in the middle
+  const b = W.body, cy = (b.scrollTop + b.clientHeight / 2) / W.zoom;
+  setZoom(1, 0, cy - b.clientHeight / 2);
 }
 
 // Size the pages: zoom 1 = page width fits the window. render=false just stretches (during gestures).
@@ -245,6 +252,8 @@ function layoutPages(render) {
   if (bw < 20) return;
   const cssW = Math.floor(bw * W.zoom);
   W.pages.style.width = cssW + 'px';
+  W.normal.hidden = W.zoom < 1.02;
+  if (!W.normal.hidden) W.hint.hide();
   const slots = [...W.pages.children];
   slots.forEach((slot, i) => {
     const { w, h: ph } = pageSize(rs, i);

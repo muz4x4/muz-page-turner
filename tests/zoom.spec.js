@@ -216,7 +216,7 @@ test('Edit Song and Check have one pair of page buttons', async ({ page }) => {
     pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(60), notes: [] });
   });
   await expect(page.locator('.ck-pglbl')).toHaveText(/Page 1 of [2-9]/);
-  await expect(page.locator('.ck-nav button')).toHaveCount(0);
+  await expect(page.locator('.ck-nav button:not(.q-btn)')).toHaveCount(0);   // only the ? (v1.72.0)
   await page.locator('.ck-bigpg.right').click();
   await expect(page.locator('.ck-pglbl')).toHaveText(/Page 2 of/);
 });

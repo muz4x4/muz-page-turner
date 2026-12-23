@@ -7,6 +7,7 @@ import { loadPdfBytes, openBytes, drawPage } from './pdfrender.js';
 import { shownText, stripColours } from './chordpro.js';
 import { parseChord } from './transpose.js';
 import { pinchZoom } from './pinch.js';
+import { zoomHint } from './zoomhint.js';
 import { setPedalHandler } from './pedal.js';
 
 // Words of a text (no chords, no colour tags) and its coloured words, for comparing original and sheet (v1.61.3)
@@ -99,11 +100,18 @@ export function openCheck(opts) {
   const drawing = new Set();
   const draw = (...a) => { const p = drawPage(...a); drawing.add(p); p.catch(() => {}).finally(() => drawing.delete(p)); return p; };
   const letGo = () => { for (const d of [origDoc, stdDoc]) if (d) d.loadingTask.destroy().catch(() => {}); };
-  const close = () => { alive = false; setPedalHandler(null); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(letGo); };
+  const close = () => { alive = false; setPedalHandler(null); hint.hide(); zoom.reset(); ro && ro.disconnect(); wrap.remove(); Promise.allSettled([...drawing]).then(letGo); };
+  const hint = zoomHint(wrap, { title: 'Compare', points: () => [
+    ['Both sheets', 'zoom and move together.'],
+    ['The blue ‹ › or the pedal', 'turn both pages, back at normal size.'],
+    ['Tap an item', 'in the list to light it up on both pages.'],
+    ['Tap a highlight, or Edit,', 'to open the words at that line. Save brings you back here, on the same page.'],
+    ['OK', 'clears an item you are happy with.'],
+  ] });
   wrap.append(
     h('div', { class: 'ck-head' },
       h('h2', null, 'Check standard sheet', h('span', { class: 'ck-song' }, ' · ' + (song.name || ''))),
-      h('div', { class: 'ck-nav' }, lbl),
+      h('div', { class: 'ck-nav' }, lbl, hint.btn),
       h('div', { class: 'ck-btns' },
         h('button', { class: 'btn', onclick: () => { close(); opts.onEdit(null, pg); } }, 'Edit text'),
         h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
@@ -119,7 +127,7 @@ export function openCheck(opts) {
   const zoom = pinchZoom([colO.parentNode, colS.parentNode], {
     at: t => { const col = t.target.closest('.ck-col') || colO.parentNode, r = col.getBoundingClientRect(), p = col.querySelector('.ck-page'); return [t.clientX - r.left - p.offsetLeft, t.clientY - r.top - p.offsetTop]; },
     size: () => [colO.offsetWidth, Math.max(colO.offsetHeight, colS.offsetHeight)],
-    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); normal.hidden = z <= 1; },
+    onZoom: (z, x, y) => { for (const c of [colO, colS]) c.style.transform = z > 1 ? `translate(${x}px, ${y}px) scale(${z})` : ''; wrap.classList.toggle('zoomed', z > 1); normal.hidden = z <= 1; if (z > 1) hint.hide(); },
     onRest: sharpen });
   setPedalHandler(dir => go(pg + (dir === 'next' ? 1 : -1)));
   const ro = new ResizeObserver(() => placeBig()); ro.observe(wrap);
@@ -165,8 +173,8 @@ export function openCheck(opts) {
         x.done ? '' : h('div', { class: 'ck-ibtns' },
           h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); x.done = 'ok'; if (sel === x) sel = issues.find(y => !y.done && y.find && (where.o.has(y) || where.s.has(y))) || null; renderList(); paintBoxes(); } }, 'OK'),
           x.find && x.kind !== 'pages' ? h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); close(); opts.onEdit(x, pg); } }, 'Edit') : ''))),
-      h('p', { class: 'hint ck-key' }, 'Amber = please check. Blue = just so you know.'),
-      h('p', { class: 'hint' }, h('b', null, 'Tap an item'), ' to light it up on both pages. ', h('b', null, 'Tap a highlight (or Edit)'), ' to open the song text at that line. Save brings you straight back here, on the same page.'));
+      h('p', { class: 'hint ck-key' }, 'Amber = please check. Blue = just so you know.')
+      );
   }
   function select(x) {
     sel = x;
@@ -260,6 +268,7 @@ export function openCheck(opts) {
       renderList();
       if (sel) { const po = where.o.get(sel), ps = where.s.get(sel); await go(ps ? ps - 1 : po - 1, { o: po ? po - 1 : null, s: ps ? ps - 1 : null }); }
       else await go(pg);
+      if (alive) hint.show();
     } catch (e) { colS.replaceChildren(h('p', { class: 'hint warn' }, 'Could not show the pages: ' + e.message)); }
   })();
   return { close };
