@@ -4,19 +4,36 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:   # the big test, whenever someone asks for it
 
 permissions:
   contents: read
 
+# A pull request gets the small test or the big one, picked by tools/pick-tests.mjs from the files it changes.
+# Every merge to main then gets the big test. It runs beside publishing, so it never holds up a release.
+# The tests are split over several computers at once, so the wait is about as long as the slowest part.
 jobs:
-  test:
+  files:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      size: ${{ steps.pick.outputs.size }}
+      files: ${{ steps.pick.outputs.files }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Pick the small or the big test
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          node --test tests/pick-tests.check.mjs
+          node tools/pick-tests.mjs
       - name: Code has no syntax errors
         run: for f in js/*.js; do node --check "$f" || exit 1; done
       - name: Offline file list and HELP.md are up to date
@@ -24,11 +41,62 @@ jobs:
           node tools/build-help.mjs
           node tools/build-sw.mjs
           git diff --exit-code || { echo "::error::Run node tools/build-help.mjs, then node tools/build-sw.mjs, and commit the result. Without this, installed iPads miss the update."; exit 1; }
+
+  browser:
+    needs: files
+    name: ${{ matrix.project }} ${{ matrix.part }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Microsoft's ready-made computer for these tests, with both browsers already on it. Downloading them
+    # piece by piece once took over 5 minutes. The version must match "playwright" in tests/package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-resolute
+      options: --ipc=host --init
+    strategy:
+      fail-fast: false   # show every failure, not only the first
+      matrix:
+        project: [chrome, safari]
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v6
       - name: Install the test tools
         working-directory: tests
-        run: |
-          npm install --no-audit --no-fund --ignore-scripts
-          npx playwright install --with-deps chromium webkit
+        run: npm install --no-audit --no-fund --ignore-scripts
       - name: Run the tests
         working-directory: tests
-        run: npx playwright test
+        env:
+          FILES: ${{ needs.files.outputs.files }}   # empty means every test
+        run: npx playwright test $FILES --pass-with-no-tests --project=${{ matrix.project }} --shard=${{ matrix.part }}/4
+
+  # main only accepts a pull request when "test" is green. Keep this name.
+  # always(): without it a failed part would skip this job, and GitHub counts a skipped check as a pass.
+  test:
+    needs: [files, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        run: |
+          echo "${{ needs.files.outputs.size }} test. files: ${{ needs.files.result }}, browser tests: ${{ needs.browser.result }}"
+          [ "${{ needs.files.result }}" = success ] && [ "${{ needs.browser.result }}" = success ]
+
+  # A small test can miss something. If the big test then fails on main, say so where it can't be missed.
+  tell-muz:
+    needs: [files, test]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open an issue, or add to the one already open
+        run: |
+          TITLE="Big test failed on the live version"
+          OPEN=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$OPEN" ]; then gh issue comment "$OPEN" --body "It failed again: $RUN"
+          else gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "The red parts say what broke: $RUN"; fi

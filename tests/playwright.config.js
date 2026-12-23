@@ -4,6 +4,7 @@ import { defineConfig } from 'playwright/test';
 export default defineConfig({
   testDir: '.',
   timeout: 45_000,
+  fullyParallel: true,   // lets GitHub split long files between computers; each test starts with its own empty app
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:8099', viewport: { width: 820, height: 1180 }, hasTouch: true,
