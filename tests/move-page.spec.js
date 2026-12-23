@@ -25,7 +25,13 @@ async function openEditor(page, { pages = [[595, 842], [595, 842], [595, 842]], 
     return s.id;
   }, { pages, ann, banner, start });
   await expect(page.locator('.ed .rail-page')).toHaveText(`Page ${start + 1} of ${pages.length}`);
-  await page.waitForTimeout(250);
+  // Opening draws the page again once the banner has been measured, later in Safari. Wait until it has been still for a moment.
+  await page.evaluate(() => new Promise(done => {
+    let t = setTimeout(end, 500);
+    const seen = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, 500); });
+    function end() { seen.disconnect(); done(); }
+    seen.observe(document.querySelector('.ed .page-wrap'), { childList: true, subtree: true, attributes: true });
+  }));
   return id;
 }
 const song = (page, id) => page.evaluate(async i => { const s = await (await import('/js/db.js')).db.get('songs', i); return { ann: s.ann, banner: s.banner }; }, id);
