@@ -33,7 +33,7 @@ export const HELP = [
   { title: 'Pedal (BlueTurn)', items: [
     'Switch the pedal on. While the blue light blinks: iPad Settings › Bluetooth › “iRig BlueTurn”. After that it connects by itself.',
     'Tap “Pedal” at the top and press each pedal: the dot turns green. If one does nothing, tap “Learn key” and press it.',
-    'Pedal presses turn the page even while you type. They only reach the app in front, so no Split View at gigs.',
+    'Pedal presses turn the page, even while you type in Play. The exception is Edit Song: while you type in the banner or a text box, the arrow keys move the cursor, and so does the pedal. Tap the page to finish typing and the pedal turns pages again. Presses only reach the app in front, so no Split View at gigs.',
     'The on-screen keyboard hides while the pedal is connected. The keyboard button at the bottom right of the screen brings it up.',
     'Trouble? Switch it off and on, or Settings › Bluetooth › ⓘ › Forget This Device and pair again. Turn off Settings › Accessibility › Keyboards › Full Keyboard Access.',
   ] },

@@ -38,7 +38,7 @@ A change only to tests, tools or these notes needs no version bump.
 - Never rename this repo again (it moved from `irig-bluetooth-pageturner` in December 2026). A rename changes the app's web address, and songs in Home Screen copies do not move with it.
 - `sw-files.js`, `HELP.md` and the first line of `sw.js` are generated. Do not edit them by hand.
 - Playing must work with no internet. Only The Pints, YouTube and Drive backup may need it. Keep libraries in `vendor/`, never load them from a CDN.
-- Pedal presses arrive as keyboard keys and must turn the page even while a text box is selected.
+- Pedal presses arrive as keyboard keys and must turn the page even while a text box is selected. The one exception is Edit Song: while typing in the banner or a text box, arrows move the cursor (Muz, v1.80.4).
 - All of Muz's apps share the `muz4x4.github.io` browser storage. Keep the `mpt` prefix on keys and caches, and never clear storage you did not create.
 
 ## Working with Muz
