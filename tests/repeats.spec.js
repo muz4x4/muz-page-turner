@@ -151,6 +151,54 @@ test('Repeat and Bold change the right words, and the same button again takes it
   expect((await run('wrapEdit', 'One\nTwo', 0, 7, 'b', 'loud')).v).toBe('<b>One</b>\n<b>Two</b>');
 });
 
+test('the Repeat button takes any number, changes it later, and takes it off', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
+  const ta = page.locator('.pc-text'), repeat = page.getByRole('button', { name: 'Repeat the selected lines' }), row = page.locator('.pc-times');
+  const pick = n => row.getByRole('button', { name: n, exact: true }).click();
+  const song = 'Chorus\nG   D\nOne two\nThree\n\nOutro\nFour';
+  const select = (a, b) => ta.evaluate((t, [a, b]) => t.setSelectionRange(a, b), [a, b]);
+  await ta.fill(song);
+  await expect(row).toBeHidden();
+  // several lines: ×2 at once, then 4
+  await select(7, 20);
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×2');
+  await pick('4 times');
+  await expect(row).toBeHidden();
+  await expect(ta).toHaveValue(song.replace('G   D\nOne two', '{start_of_repeat: x4}\nG   D\nOne two\n{end_of_repeat}'));
+  // from anywhere inside: shows what it is now, changes it, takes it off
+  await select(40, 40);
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×4');
+  await pick('3 times');
+  await expect(ta).toHaveValue(/start_of_repeat: x3\}/);
+  await repeat.click();
+  await pick('No repeat');
+  await expect(ta).toHaveValue(song);
+  // a section, and a number typed by hand that is not on a button
+  await ta.fill('Chorus (x 12)\nOne');
+  await select(2, 2);
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×12');
+  await pick('5 times');
+  await expect(ta).toHaveValue('Chorus x5\nOne');
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×5');
+  await page.keyboard.type('6');   // the number is still selected, so it can be typed too
+  await expect(ta).toHaveValue('Chorus x6\nOne');
+  await expect(row).toBeHidden();
+});
+
+test('any number is read from the text and drawn', async ({ page }) => {
+  await openApp(page);
+  const s = await sheet(page, `Verse 1${WORDS}\nChorus x3\nG   D\nOne two (x 4)\nC G Am 5x\n| G | C | x16\n{start_of_repeat: x12}\nThree\nFour\n{end_of_repeat}`);
+  expect(tags(s)[1]).toEqual(['Chorus', 3]);
+  expect(s.items.find(i => i.rg)).toMatchObject({ text: 'Three', rg: 12 });
+  const drawn = s.pages.flat().join('\n');
+  for (const x of ['x4', '5x', 'x16']) expect(drawn, x).toContain(x);   // the page shows ×, a tap finds the x in the words
+});
+
 test('the shorthand pop-up shows every option on a real sheet, and a tap puts it in at the cursor', async ({ page }) => {
   await openApp(page);
   await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
@@ -175,8 +223,31 @@ test('the shorthand pop-up shows every option on a real sheet, and a tap puts it
   await page.getByRole('button', { name: 'Repeat the selected lines' }).click();
   await expect(ta).toHaveValue('Verse 1 x2\nHello [D]there\nChorus x3\n');
   // every example can be put in and drawn without an error
-  for (let i = 0; i < 23; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
+  for (let i = 0; i < 40; i++) { await help.click(); const b = page.locator('.sh-add'); if (i >= await b.count()) break; await b.nth(i).click(); }
   await expect(page.locator('.pc-prev canvas').first()).toBeVisible();
+});
+
+test('repeated lines get brackets with the number at the end, and stay on one page unless they are longer than one', async ({ page }) => {
+  await openApp(page);
+  const spans = (raw, opts) => page.evaluate(async ([raw, opts]) => {
+    const { toChordPro, makeSheetPdf } = await import('/js/chordpro.js');
+    const { map, fs } = await makeSheetPdf(toChordPro(raw, { name: 'Made Up' }).text, opts, null, { name: 'Made Up' });
+    return { fs, W: map.W, rows: map.pages, reps: map.repeats || [] };
+  }, [raw, opts]);
+  for (const cols of [1, 2]) for (const size of ['m', 'fit']) for (const join of ['\n', '\n\n']) for (let n = 1; n < 26; n += 4) {
+    const s = await spans(`Verse 1\n${block('verse', n)}${join}{start_of_repeat: x${n % 3 ? 4 : 12}}\n${block('repeat', 4)}\n\n${block('repeat', 4)}\n{end_of_repeat}${join}${block('after', 3)}`, { size, cols });
+    const say = `${cols} columns, ${size}, ${n} lines before`;
+    expect(s.reps, say).toHaveLength(1);
+    const [r] = s.reps, inside = s.rows[r.page].filter(x => x.top >= r.top - 2 && x.bot <= r.bot + 2 && x.x0 > r.left && x.x0 < r.right);
+    expect(r, say).toMatchObject({ starts: true, stops: true, n: n % 3 ? 4 : 12 });
+    expect(inside.filter(x => x.toks.map(t => t.s).join('').startsWith('madeuprepeat')), say).toHaveLength(8);
+    expect(Math.max(...inside.flatMap(x => x.toks.map(t => t.b))), say).toBeLessThan(r.right);   // the bracket is clear of the words
+    expect(r.end, say).toBeLessThan(s.W);
+  }
+  // longer than a page: open at the page end, the number only at the real end
+  const long = await spans(`{start_of_repeat: x3}\n${block('repeat', 30)}\n{end_of_repeat}`, { size: 'm', cols: 1 });
+  expect(long.reps.map(r => [r.page, r.starts, r.stops])).toEqual([[0, true, false], [1, false, true]]);
+  expect((await spans(`Chorus x3\n${block('repeat', 3)}`, { size: 'm', cols: 1 })).reps).toEqual([]);   // a section has its number in the grey band
 });
 
 test('after the update, sheets with repeats are redrawn once; sheets with drawings are left alone', async ({ page }) => {
@@ -185,7 +256,7 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
   await page.evaluate(async () => {
     const { db } = await import('/js/db.js'), song = await db.get('songs', 'song2'), pdf = await db.get('pdfs', 'song2');
     const text = '{title: Made Up}\n{start_of_chorus: Chorus}\n[G]Made up words x2\n[D]More of them';
-    for (const [id, t, ann] of [['rep', text, {}], ['drawn', text, { 0: { strokes: [{ c: '#f00', w: .003, p: [.1, .1, .2, .2] }], texts: [] } }], ['plain', text.replace(' x2', ''), {}]]) {
+    for (const [id, t, ann] of [['rep', text, {}], ['drawn', text, { 0: { strokes: [{ c: '#f00', w: .003, p: [.1, .1, .2, .2] }], texts: [] } }], ['plain', text.replace(' x2', '').replace('{start_of_chorus: Chorus}\n', ''), {}]]) {
       await db.put('songs', { ...song, id, name: id, std: undefined, ann, chordpro: { v: 1, text: t, opts: { size: 'fit', cols: 1 } }, updatedAt: 5 });
       await db.put('pdfs', { ...pdf, id });
     }
@@ -195,4 +266,15 @@ test('after the update, sheets with repeats are redrawn once; sheets with drawin
   await expect(page.locator('.toast')).toContainText('1 standard sheet with your drawings left as before', { timeout: 15000 });
   const state = await page.evaluate(async () => { const { db } = await import('/js/db.js'); const out = {}; for (const id of ['rep', 'drawn', 'plain']) out[id] = (await db.get('songs', id)).updatedAt !== 5; return out; });
   expect(state).toEqual({ rep: true, drawn: false, plain: false });
+  // from v1.72.0 on, repeated lines look different again (and from v1.76.0 section names do, so 'rep' has none here)
+  await page.evaluate(async () => {
+    const { db } = await import('/js/db.js'), rep = await db.get('songs', 'rep'), pdf = await db.get('pdfs', 'song2');
+    await db.put('songs', { ...rep, updatedAt: 5, chordpro: { ...rep.chordpro, text: rep.chordpro.text.replace('{start_of_chorus: Chorus}\n', '') } });
+    await db.put('songs', { ...rep, id: 'lines', name: 'lines', updatedAt: 5, chordpro: { ...rep.chordpro, text: '{title: Made Up}\n{start_of_repeat: x3}\n[G]Made up words\n[D]More of them\n{end_of_repeat}' } });
+    await db.put('pdfs', { ...pdf, id: 'lines' });
+    localStorage.setItem('mpt.stdRedraw', '10');
+  });
+  await openApp(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw'))).toBe('13');
+  expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); return [(await db.get('songs', 'rep')).updatedAt !== 5, (await db.get('songs', 'lines')).updatedAt !== 5]; })).toEqual([false, true]);
 });

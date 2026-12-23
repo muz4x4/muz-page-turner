@@ -1355,6 +1355,9 @@ body.simple .full-only { display: none !important; }
 /* ===== Repeat, Bold and Shorthand above the words box (v1.72.0, Muz) ===== */
 .pc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .pc-tools { display: flex; gap: 8px; }
+.pc-times { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }   /* how many times to repeat (v1.74.0, Muz) */
+.pc-times[hidden] { display: none; }
+.pc-times .btn { min-width: 46px; min-height: 44px; justify-content: center; font-weight: 700; }
 .pc-size { margin-bottom: 0; }
 .sh-modal { width: min(860px, 100%); }
 .sh-top { margin: 0; }

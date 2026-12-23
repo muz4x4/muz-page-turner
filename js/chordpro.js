@@ -4,10 +4,12 @@
 // A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
 // Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
 import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
+import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, PLAYERS, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
 
 const SYMBOL_RE = /^(\|+:?|:?\|+|\/+|x\d+|\d+x|x+|[-–—−.]+|>+|N\.?C\.?|\(|\)|%+|&+|:|\*+|\d+)$/i;
-const SECTION_RE = /^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|solo|guitar solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?/i;
+const SECTION_RE = new RegExp(String.raw`^\s*[\[(]?\s*(intro|verse|chorus|pre[- ]?chorus|post[- ]?chorus|bridge|outro|(?:(?:${PLAYERS})\s+)?solo|instrumental|interlude|tag|coda|end(?:ing)?|break|riff|refrain|hook|middle ?8|turnaround|vamp|link)(\s*\d+)?\s*[\])]?\s*:?`, 'i');
+// "Solo (guitar)", "Solo - drums", "Solo: bass", "Solo guitar": the instrument stays in the name (v1.75.0, Muz)
+const SOLO_BY = new RegExp(String.raw`^\s*[\[(]?\s*solo(\s*\d+)?\s*[\])]?\s*([:\-–—]?)\s*(\(?)((?:${PLAYERS})(?:\s*(?:&|\+|/|,|\band\b|\bthen\b)\s*(?:${PLAYERS}))*)(?![a-z])(\)?)[\])]?\s*:?\s*`, 'i');
 // Lines from chord websites that are not part of the song.
 const JUNK_RE = /★|☆|\bratings?\b|\bviews\b|\blog ?in\b|\bsign ?up\b|\bdifficulty\b|\btuning\b|\bauthor\b|\bautoscroll\b|\bprint\b|\breport bad\b|\blast update\b|\bcontributors?\b|\btabs?\b.*\bchords\b.*\bpro\b|^\s*(chords|tab|tabs|lyrics|ukulele|guitar|bass|drums|video|playlists?|transpose|font|simplify)\s*$/i;
 
@@ -53,6 +55,10 @@ function colourChords(l) {
 }
 // Does a sheet made before v1.72.0 look different now? Only with a repeat or a row of coloured chords.
 export const looksNew = text => /start_of_repeat/i.test(text) || text.split('\n').some(l => !!colourChords(l) || /(^|[\s(\[*{:>])([x×]\s?\d{1,2}|\d{1,2}[x×])(?=[\s)\]|}:<]|$)/i.test(l));
+// Does it have a section name on a grey band?
+export const hasBand = text => parseSong(text).items.some(it => it.type === 'tag');
+// A solo that names its instrument, other than "Guitar solo", which already was a section before v1.75.0
+export const hasSolo = text => text.split('\n').some(l => { const p = stripColours(l), s = /solo/i.test(p) && !/\{\s*start_of/i.test(p) && sectionLabel(p.trim()); return !!s && /solo/i.test(s.label) && !/^(guitar )?solo( \d+)?$/i.test(s.label); });
 // Lines that are instructions, never words: {c: …}, a hidden "#" line, "=" as typed
 const notWords = l => /^\s*[{#=]/.test(l) || !!loneRep(l);
 // a strum line has x's, or dashes without slash beats ("/ G - - - / C - - -" is a chord line, v1.60.0)
@@ -73,6 +79,11 @@ function sectionLabel(full) {
   return r ? { ...s, rep: r.n, rest: s.rest.slice(m[0].length).replace(/^\s*:?\s*/, '') } : s;
 }
 function sectionAt(line) {
+  const by = SOLO_BY.exec(line), more = by && line.slice(by[0].length).trim();
+  if (by && !by[3] === !by[5] && (!more || /^\(/.test(more) || chordOnly(more) || hasInline(more) || REP_START.test(more))) {
+    const who = by[4].toLowerCase(), colon = by[2] === ':';
+    return { label: `Solo${by[1] ? ' ' + by[1].trim() : ''}${colon ? ': ' : by[2] ? ' - ' : ' '}${by[3]}${colon && !by[3] ? who[0].toUpperCase() + who.slice(1) : who}${by[5]}`, rest: more, kind: 'part' };
+  }
   const m = SECTION_RE.exec(line);
   if (!m) return null;
   const word = m[1].replace(/\s+/g, ' ');
@@ -614,7 +625,7 @@ const A4 = [595.28, 841.89];
 const M = { x: 42, top: 40, bottom: 36 };
 // Chords: plain black Helvetica Bold, 1.2x the words (Muz, v1.47.1: bigger, black and clear)
 const CH = 1.2;
-const COL = { chord: rgb(0, 0, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.86, 0.86, 0.88) };
+const COL = { chord: rgb(0, 0, 0), strum: rgb(0.08, 0.38, 0.75), text: rgb(0.07, 0.07, 0.07), grey: rgb(0.38, 0.38, 0.4), tag: rgb(0.86, 0.86, 0.88), repeat: rgb(1, 0.98, 0.87) };
 // Coloured words from the original keep their colour (v1.54.0, Muz: red stays red)
 const PAL = { red: rgb(0.85, 0, 0), blue: rgb(0.08, 0.35, 0.8), green: rgb(0.05, 0.55, 0.25), orange: rgb(0.9, 0.45, 0), purple: rgb(0.5, 0.15, 0.65), pink: rgb(0.85, 0.15, 0.55) };
 export const SIZES = { s: 10, m: 12, l: 14 };
@@ -662,7 +673,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const rows = layoutRows(song, trFor(shift, flats), !!opts.inline, cwid);
   // Widest row over every key, so a key change never changes the font size or the page breaks.
   let maxW = 1;
-  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline, cwid)) maxW = Math.max(maxW, r.w || 0);
+  for (let s = 0; s < 12; s++) for (const r of layoutRows(song, trFor(s, useFlats(((tk ? tk.pc : 0) + s) % 12, tk && tk.minor)), !!opts.inline, cwid)) maxW = Math.max(maxW, (r.w || 0) + (r.rg && opts.cols === 2 ? (r.rg.n > 9 ? 4 : 3) : 0));   // 2 columns: room for the bracket and ×4 between them
   const [W, H] = A4;
   const cols = opts.cols === 2 ? 2 : 1, gap = 22;
   const colW = (W - M.x * 2 - gap * (cols - 1)) / cols;
@@ -738,7 +749,18 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         const T = copy(S); T.pages.push([[]]); T.c = 0;
         if ((S.c || used(S)) && flat(copy(T))) { S.pages = T.pages; S.c = 0; }
       }
-      for (const b of u) putBlock(S, b);
+      if (!u.some(b => rowsOf(b).some(r => r.rg))) { for (const b of u) putBlock(S, b); return; }
+      // too tall with the music joined to it: the repeated lines alone still stay together (v1.74.0, Muz)
+      const parts = [];
+      for (const g of u.flatMap(b => b.gs)) {
+        const rg = g.rows[0].rg || null, last = parts[parts.length - 1], blank = isBlank(g);
+        if (last && rg && last.rg === rg) { last.gs.push(g); continue; }
+        if (last && !rg && !last.rg && !blank && !last.blank) last.gs.push(g); else parts.push({ gs: [g], rg, blank: blank && !rg });
+      }
+      for (const p of parts) {
+        if (!p.rg || height(p.gs) <= R) { if (p.rg) put(S, p.gs); else putBlock(S, p); continue; }
+        for (const g of p.gs) if (isBlank(g)) putBlock(S, { gs: [g], blank: true }); else put(S, [g]);
+      }
     };
     const S = { pages: [[[]]], c: 0 };
     for (const u of units) putUnit(S, u);
@@ -770,6 +792,42 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
   const letters = (font, s, size, x) => { const out = []; for (const ch of s) { const w = wide(font, ch, size); if (/\S/.test(ch)) out.push({ k: 't', s: ch.toLowerCase(), a: x, b: x + w }); x += w; } return out; };
   // an ×2 leads to the x and the 2 as they were typed
   const repToks = (s, raw, size, x) => { const t = raw.replace(/[^x×\d]/gi, '').toLowerCase(), w = wide(F.hb, s, size) / t.length; return [...t].map((ch, k) => ({ k: 't', s: ch, a: x + k * w, b: x + (k + 1) * w })); };
+  // Repeated lines: square brackets round them on a very light background, with a bold ×4 at the end of the last line
+  // (v1.74.0, Muz). A repeat that runs on to another page or column leaves the brackets open there, and its ×4 is at its real end.
+  const ends = new Map();
+  for (const r of rows) if (r.rg && r.kind !== 'blank') { const e = ends.get(r.rg); if (e) e[1] = r; else ends.set(r.rg, [r, r]); }
+  function drawRepeats(page, groups, x0, ci, top, hOf) {
+    const spans = [];
+    let y = top;
+    for (const r of groups.flatMap(g => g.rows)) {
+      const rh = hOf(r);
+      if (r.rg && r.kind !== 'blank') {
+        let b = spans[spans.length - 1];
+        if (!b || b.rg !== r.rg) spans.push(b = { rg: r.rg, top: y, first: r, right: x0 });
+        b.bot = y - rh; b.last = r; b.band = b.band || (!!r.tag && cols === 1);
+        b.right = Math.max(b.right, r.tag && cols === 1 ? x0 + colW + 6 : x0 + (r.w || 0) * cw);
+      }
+      y -= rh;
+    }
+    const lines = spans.map(b => {
+      const s = '×' + b.rg.n, th = 2.4, arm = fs * 0.45, left = x0 - 11, edge = ci === cols - 1 ? W - 8 : x0 + colW + gap - 13;
+      const near = b.right + (b.band ? 1 : fs * 0.35), size = Math.max(fs * 0.9, Math.min(fs * 1.4, (edge - near - th - 3) / F.hb.widthOfTextAtSize(s, 1))), w = F.hb.widthOfTextAtSize(s, size);
+      const right = Math.max(near, Math.min(b.right + fs * 0.9, edge - w - 3 - th));
+      const y1 = b.top - fs * 0.05, y0 = b.bot + fs * 0.05;
+      const starts = ends.get(b.rg)[0] === b.first, stops = ends.get(b.rg)[1] === b.last;
+      page.drawRectangle({ x: left, y: y0, width: right + th - left, height: y1 - y0, color: COL.repeat });
+      (map.repeats || (map.repeats = [])).push({ page: map.pages.length - 1, col: ci, n: b.rg.n, starts, stops, left, right: right + th, end: right + th + 3 + w, size, top: H - y1, bot: H - y0 });
+      return () => {
+        for (const [bx, ax] of [[left, left], [right, right + th - arm]]) {
+          page.drawRectangle({ x: bx, y: y0, width: th, height: y1 - y0, color: COL.chord });
+          if (starts) page.drawRectangle({ x: ax, y: y1 - th, width: arm, height: th, color: COL.chord });
+          if (stops) page.drawRectangle({ x: ax, y: y0, width: arm, height: th, color: COL.chord });
+        }
+        if (stops) page.drawText(s, { x: right + th + 3, y: b.bot + fs * 0.2, size, font: F.hb, color: COL.chord });
+      };
+    });
+    return () => lines.forEach(f => f());   // the brackets go on top of a grey band
+  }
   pages.forEach((pcols, pi) => {
     const page = doc.addPage(A4);
     const mrows = []; map.pages.push(mrows);
@@ -808,7 +866,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
     pcols.forEach((groups, ci) => {
       const x0 = M.x + ci * (colW + gap);
       let y = top;
-      const bars = [];   // the bar beside repeated lines: { rg, top, bot }
+      const drawBrackets = drawRepeats(page, groups, x0, ci, top, hOf);
       for (const g of groups) for (let gi = 0; gi < g.rows.length; gi++) {
         const r = g.rows[gi];
         const rh = hOf(r);
@@ -816,21 +874,21 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         if (r.kind !== 'blank') mrows.push(spot);
         // a chord row sits close to its own words below (Muz, v1.61.1): lower in its row, clear of the letters
         const base = y - rh + fs * (r.pair && r.kind === 'chords' ? 0.12 : 0.32);
-        if (r.rg && r.kind !== 'blank') {
-          const last = bars[bars.length - 1];
-          if (last && last.rg === r.rg) last.bot = y - rh; else bars.push({ rg: r.rg, top: y, bot: y - rh });
-        }
         let x = x0;
         if (r.tag) {
           // grey band right across the column; the word lines up with the left edge of the words and chords
           const bh = fs * 1.35, by = y - fs * 0.15 - bh;
           page.drawRectangle({ x: x0 - 6, y: by, width: colW + 12, height: bh, color: COL.tag });
-          page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
-          const name = letters(F.hb, r.tag, fs * 0.95, x0);
+          // as big as the chords, so it stands out over the words (v1.76.0, Muz). The band keeps its height, so no line
+          // or page break moves. A long name in a narrow column is made to fit.
+          const rs = r.rep ? '×' + r.rep : '', room = colW / (wide(F.hb, r.tag, CH) + (rs ? wide(F.hb, rs, 1.3) + 0.6 : 0));
+          const k = Math.min(1, room / fs), ns = fs * CH * k, ny = by + fs * 0.27;
+          page.drawText(safe(F.hb, r.tag), { x: x0, y: ny, size: ns, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
+          const name = letters(F.hb, r.tag, ns, x0);
           if (r.rep) {   // the whole section is repeated: seen before the first note of it (v1.72.0, Muz)
-            const s = '×' + r.rep, size = fs * 1.3, rx = x0 + wide(F.hb, r.tag, fs * 0.95) + fs * 0.8;
-            page.drawText(s, { x: rx, y: by + (bh - size * 0.7) / 2, size, font: F.hb, color: COL.chord });
-            name.push(...repToks(s, 'x' + r.rep, size, rx));
+            const size = fs * 1.3 * k, rx = x0 + wide(F.hb, r.tag, ns) + fs * 0.6 * k;
+            page.drawText(rs, { x: rx, y: ny, size, font: F.hb, color: COL.chord });
+            name.push(...repToks(rs, 'x' + r.rep, size, rx));
           }
           if (r.kind === 'tag') { spot.toks = name; y -= rh; continue; }
           mrows.splice(-1, 0, { ...spot, bot: spot.top + fs * 1.6, toks: name }); spot.top += fs * 1.6;
@@ -847,14 +905,7 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
         }
         y -= rh;
       }
-      // Repeated lines: a bold ×2 in the margin with a bar down the side under it. On the next page it is there again.
-      for (const b of bars) {
-        const s = '×' + b.rg.n, right = x0 - 8, most = ci ? gap - 5 : M.x - 14;
-        const size = Math.min(fs * 1.4, most / F.hb.widthOfTextAtSize(s, 1)), w = F.hb.widthOfTextAtSize(s, size);
-        page.drawText(s, { x: right - w, y: b.top - fs * 0.3 - size * 0.7, size, font: F.hb, color: COL.chord });
-        const from = b.top - fs * 0.3 - size * 0.7 - 5, to = b.bot + fs * 0.1;
-        if (from > to) page.drawRectangle({ x: right - 4, y: to, width: 4, height: from - to, color: COL.chord });
-      }
+      drawBrackets();
     });
   });
   const bytes = await doc.save();
