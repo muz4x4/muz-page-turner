@@ -50,7 +50,7 @@ function textInset() {
 // song given = change the chord text of a pasted song.
 // onClose runs however the window goes away (also a tap outside it), before onDone or onCancel.
 // conv = { song, text }: "Make standard sheet" from a song's own PDF (v1.45.0); the original is kept.
-// compare: open straight on the comparison with the kept original (Edit Song › Use original › Just compare, v1.68.2)
+// compare: open straight on the comparison with the kept original (Edit Song › Compare, v1.80.0)
 export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null, { compare = false } = {}) {
   const cs = conv && conv.song;
   let shut = () => {};
