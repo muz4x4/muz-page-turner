@@ -184,16 +184,50 @@ export function bannerBand(song, i, W, H, blank) {
   return hasBanner(song, i) ? bandFor(screenLayout(song, W), song, i, W, H, blank) : 0;
 }
 
+// Drawings and arrows look as if they are under the printing (v1.80.0): they are multiplied into the page,
+// so black words stay black on top of them, on scans too. They are first drawn together on a layer of their own,
+// so lines that cross don't darken each other. The editor's drawing layer does the same in CSS (canvas.ann).
+function drawUnder(ctx, strokes, W, H, offsetY) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const st of strokes) {
+    if (!st.p || st.p.length < 2) continue;
+    const pts = st.p.map((n, k) => n * (k % 2 ? H : W)), pad = Math.max(1, st.w * W);
+    if (st.arrow) { const a = arrowShape(st, W, H); pts.push(...a.left, ...a.right); }
+    for (let k = 0; k < pts.length; k += 2) {
+      x0 = Math.min(x0, pts[k] - pad); x1 = Math.max(x1, pts[k] + pad);
+      y0 = Math.min(y0, pts[k + 1] - pad); y1 = Math.max(y1, pts[k + 1] + pad);
+    }
+  }
+  // only as big as the drawings, and only the part on the sheet: iPads are short of canvas memory
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(-offsetY, Math.floor(y0));
+  x1 = Math.min(ctx.canvas.width, Math.ceil(x1)); y1 = Math.min(ctx.canvas.height - offsetY, Math.ceil(y1));
+  if (!(x1 > x0 && y1 > y0)) return;
+  const layer = document.createElement('canvas');
+  layer.width = x1 - x0; layer.height = y1 - y0;
+  const lc = layer.getContext('2d');
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  if (lc) {
+    lc.translate(-x0, -y0);
+    for (const st of strokes) drawStroke(lc, st, W, H);
+    ctx.drawImage(layer, x0, y0);
+  } else for (const st of strokes) drawStroke(ctx, st, W, H);   // no memory for the layer
+  ctx.restore();
+  layer.width = layer.height = 0;
+}
+
 // Draw everything for one page. W,H = the PDF page area; opts.offsetY = where the page starts
-// (under the banner; can be above the canvas, see bandFor). opts.skipTexts lets the editor show live text boxes instead.
+// (under the banner; can be above the canvas, see bandFor). opts.layer = the editor's own see-through
+// drawing layer: strokes only, as its text boxes are live.
 export function drawAnnotations(ctx, song, i, W, H, opts = {}) {
   ctx.save();
   if (opts.banner !== false && hasBanner(song, i)) drawBanner(ctx, song, W);
   if (opts.offsetY) ctx.translate(0, opts.offsetY);
   const a = song.ann && song.ann[i];
   if (a) {
-    for (const st of a.strokes || []) drawStroke(ctx, st, W, H);
-    if (!opts.skipTexts) for (const tb of a.texts || []) drawText(ctx, tb, W, H);
+    if (opts.layer) for (const st of a.strokes || []) drawStroke(ctx, st, W, H);
+    else drawUnder(ctx, a.strokes || [], W, H, opts.offsetY || 0);
+    if (!opts.layer) for (const tb of a.texts || []) drawText(ctx, tb, W, H);
   }
   ctx.restore();
 }

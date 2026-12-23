@@ -1,5 +1,5 @@
 // Make a copy of a song's PDF with the stage notes baked in (for backup / sharing).
-import { PDFDocument, StandardFonts, rgb, LineCapStyle, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
+import { PDFDocument, StandardFonts, rgb, degrees, LineCapStyle, drawSvgPath, drawObject, setGraphicsState, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
 import { loadPdfBytes, readyBanner, blankTop } from './pdfrender.js';
 import { arrowShape, bannerLayout, bandFor, hasBanner, inkOn, TEXT_SIZES } from './annot.js';
 import { songShift, targetKey, transposeChords } from './transpose.js';
@@ -58,6 +58,26 @@ export async function exportAnnotatedPdf(song) {
   });
   return doc.save();
 
+  // Drawings and arrows go under the words, as on the screen: one see-through group, multiplied into the page.
+  function drawUnder(page, strokes, W, H) {
+    const ops = [];
+    const path = (d, look) => ops.push(...drawSvgPath(d, { x: 0, y: H, scale: 1, rotate: degrees(0), color: undefined, borderColor: undefined, borderWidth: 0, ...look }));
+    let pad = 1;
+    for (const st of strokes) {
+      if (!st.p || st.p.length < 2) continue;
+      const line = { borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round };
+      pad = Math.max(pad, line.borderWidth);
+      if (!st.arrow) { path(strokePath(st.p, W, H), line); continue; }
+      const s = arrowShape(st, W, H), at = q => q.join(' ');
+      path(`M ${at(s.tail)} L ${at(s.neck)}`, line);
+      path(`M ${at(s.tip)} L ${at(s.left)} L ${at(s.right)} Z`, { color: hex(st.c) });
+    }
+    if (!ops.length) return;
+    const group = doc.context.register(doc.context.formXObject(ops, { BBox: [-pad, -pad, W + pad, H + pad], Group: { Type: 'Group', S: 'Transparency', I: true } }));
+    const blend = page.node.newExtGState('MptUnder', doc.context.obj({ Type: 'ExtGState', BM: 'Multiply' }));
+    page.pushOperators(pushGraphicsState(), setGraphicsState(blend), drawObject(page.node.newXObject('MptNotes', group)), popGraphicsState());
+  }
+
   function drawNotes(page, i, W, H, m) {
     // Transposed chords: white out the old chord name and write the new one.
     if (shift) for (const { ch, text } of transposeChords(song, i)) {
@@ -87,16 +107,7 @@ export async function exportAnnotatedPdf(song) {
     }
     const a = song.ann && song.ann[i];
     if (!a) return;
-    for (const st of a.strokes || []) {
-      if (!st.p || st.p.length < 2) continue;
-      if (st.arrow) {
-        const s = arrowShape(st, W, H), at = q => q.join(' ');
-        page.drawSvgPath(`M ${at(s.tail)} L ${at(s.neck)}`, { x: 0, y: H, borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round });
-        page.drawSvgPath(`M ${at(s.tip)} L ${at(s.left)} L ${at(s.right)} Z`, { x: 0, y: H, color: hex(st.c) });
-        continue;
-      }
-      page.drawSvgPath(strokePath(st.p, W, H), { x: 0, y: H, borderColor: hex(st.c), borderWidth: Math.max(0.5, st.w * W), borderLineCap: LineCapStyle.Round });
-    }
+    drawUnder(page, a.strokes || [], W, H);
     for (const tb of a.texts || []) {
       const size = (tb.s || TEXT_SIZES.m) * W;
       const lines = safeText(bold, String(tb.t || '')).split('\n');

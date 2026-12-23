@@ -424,7 +424,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   function redrawAnn() {
     const ctx = annCanvas.getContext('2d');
     ctx.clearRect(0, 0, annCanvas.width, annCanvas.height);
-    drawAnnotations(ctx, song, pi, annCanvas.width, annCanvas.height, { skipTexts: true, banner: false });
+    drawAnnotations(ctx, song, pi, annCanvas.width, annCanvas.height, { layer: true, banner: false });
     placeEnds();
   }
 
