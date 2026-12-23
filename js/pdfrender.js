@@ -226,7 +226,28 @@ function previewWorker() {
 }
 export function resetPreviewWorker() { try { pvWorker && pvWorker.destroy(); } catch {} pvWorker = null; }
 
-export async function previewPdf(bytes, cssWidth) {
+// A sheet that is not saved yet, with everything Muz has added to the song on it (v1.87.0): drawings, text boxes, beats
+// and the banner, laid out as Play will show them. c = page i (from 0) of doc, already drawn. Gives back the picture to
+// show; its .band is the part of its height that is above the page, for the banner.
+async function withNotes(c, doc, song, i) {
+  const a = song.ann && song.ann[i], banner = hasBanner(song, i);
+  if (!banner && !(a && [a.strokes, a.texts, a.beats].some(l => l && l.length))) return c;
+  const w = c.width, tall = c.height, band = banner ? Math.round(bannerBand(song, i, w, tall, await blankTopOf(doc, i).catch(() => 0))) : 0;
+  let out = c;
+  if (band) {
+    out = document.createElement('canvas'); out.width = w; out.height = tall + band; out.style.width = c.style.width;
+    const x = out.getContext('2d');
+    if (!x) return c;                       // short of memory: the words matter most
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, out.height); x.drawImage(c, 0, band);
+    c.width = c.height = 0;
+  }
+  drawAnnotations(out.getContext('2d'), song, i, w, tall, { offsetY: band });
+  out.band = band / out.height;
+  return out;
+}
+
+// song: draw what Muz has added to it on the pages too
+export async function previewPdf(bytes, cssWidth, song = null) {
   const doc = await pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)), worker: previewWorker() }).promise;
   const out = [];
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -242,7 +263,7 @@ export async function previewPdf(bytes, cssWidth) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: ctx, canvas: c, viewport: vp, background: '#ffffff' }).promise;
     page.cleanup();
-    out.push(c);
+    out.push(song ? await withNotes(c, doc, song, i - 1) : c);
   }
   await doc.loadingTask.destroy();
   return out;
@@ -253,7 +274,7 @@ export async function previewPdf(bytes, cssWidth) {
 export function openBytes(bytes) {
   return pdfjsLib.getDocument({ ...DOC_OPTS, data: new Uint8Array(bytes.slice(0)), worker: previewWorker() }).promise;
 }
-export async function drawPage(doc, i, cssWidth) {
+export async function drawPage(doc, i, cssWidth, song = null) {
   const page = await doc.getPage(i);
   const vp1 = page.getViewport({ scale: 1 });
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -283,5 +304,5 @@ export async function drawPage(doc, i, cssWidth) {
   }
   lines.sort((a, b) => b.y - a.y);
   page.cleanup();
-  return { canvas: c, lines, height: vp1.height * scale };
+  return { canvas: song ? await withNotes(c, doc, song, i - 1) : c, lines, height: vp1.height * scale };
 }

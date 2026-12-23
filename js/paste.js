@@ -53,6 +53,8 @@ function textInset() {
 // compare: open straight on the comparison with the kept original (Edit Song › Compare, v1.80.0)
 export function pasteChords(onDone, song = null, conv = null, onCancel = null, onClose = null, { compare = false } = {}) {
   const cs = conv && conv.song;
+  // What Muz has added is drawn on the sheet here too (v1.87.0). Drawings on an original stay with the original, so a new standard sheet has only the banner.
+  const notes = song || (cs ? { ...cs, ann: {} } : null);
   let shut = () => {};
   let mayDrop = async () => true;
   modal((box, close) => {
@@ -204,7 +206,9 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     function tapSheet(c, cx, cy) {
       if (!drawnFrom) return;
       const { map, from, raw } = drawnFrom, r = c.getBoundingClientRect();
-      const spot = sheetSpot(map, from, raw, pgi, (cx - r.left) / r.width * map.W, (cy - r.top) / r.height * map.H);
+      const band = pgs[pgi].band || 0, y = ((cy - r.top) / r.height - band) / (1 - band);      // the banner's room is above the page
+      if (y < 0) return;
+      const spot = sheetSpot(map, from, raw, pgi, (cx - r.left) / r.width * map.W, y * map.H);
       if (spot == null) return;
       const pos = moveSpot(spot, raw, ta.value);
       ta.focus(); ta.setSelectionRange(pos, pos);
@@ -308,7 +312,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         const d = drawnFrom; if (!d) return null;
         const doc = sheetDoc || (sheetDoc = await openBytes(d.bytes));
         if (d !== drawnFrom) return null;
-        return (await drawPage(doc, pgi + 1, w)).canvas;
+        return (await drawPage(doc, pgi + 1, w, notes)).canvas;
       } });
     const closeDoc = () => { const d = sheetDoc; sheetDoc = null; if (d) d.loadingTask.destroy(); };
     // Big blue ‹ › on the preview's edges, the same as every other PDF screen (v1.61.0, Muz)
@@ -328,6 +332,7 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
     const prevOuter = h('div', { class: 'pc-prev-outer' }, h('div', { class: 'pc-prev-wrap' }, prevHead, prev), bigPrev, bigNext);
     const hint = zoomHint(prevOuter, { title: 'The sheet', points: () => [
       ['Tap a word or chord', 'to put the cursor there in the words.'],
+      ...(song ? [['Your drawings, text, beats and banner', 'show here as they will in Play. They stay where they are on the page when the words move. Change them in Edit Song.']] : []),
       ['The blue ‹ ›', 'turn the page, back at normal size.'],
       ['Drag the amber bar', 'to share the width between the words and the sheet.'],
       ...(conv ? [['Check it against your original:', 'fix a word in the box, or move a [chord] to the right letter. Your original PDF stays on this device, with its drawings and text boxes, and you can switch back any time.']] : []),
@@ -390,11 +395,12 @@ export function pasteChords(onDone, song = null, conv = null, onCancel = null, o
         cur = { info, k, n, opts: { ...opts } };
         addBtn.disabled = !name.value.trim() && !info.name;
         step = 'drawing the pages';
-        let w = Math.max(200, Math.min(prev.clientWidth, 900));   // as wide as its side of the window (v1.71.0, Muz)
+        let high = 0, w = Math.max(200, Math.min(prev.clientWidth, 900));   // as wide as its side of the window (v1.71.0, Muz)
         // side by side on iPad: the whole page fits the height (no scrolling to see the bottom)
-        if (getComputedStyle(splitEl).display === 'grid') { const at = prev.parentNode, ph = at.clientHeight - (prev.getBoundingClientRect().top - at.getBoundingClientRect().top + at.scrollTop) - 8; if (ph > 300) w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
-        const pages = await previewPdf(out.bytes, w);
+        if (getComputedStyle(splitEl).display === 'grid') { const at = prev.parentNode, ph = at.clientHeight - (prev.getBoundingClientRect().top - at.getBoundingClientRect().top + at.scrollTop) - 8; if (ph > 300) high = ph, w = Math.max(200, Math.min(w, Math.floor(ph / 1.4142))); }
+        const pages = await previewPdf(out.bytes, w, notes);
         if (my !== job) return;
+        if (high) for (const c of pages) if (w * c.height / c.width > high) c.style.width = Math.floor(high * c.width / c.height) + 'px';      // the banner makes a page taller
         prev.replaceChildren(h('div', { class: 'pc-zoom-box' }, zoom.el, normal));
         if (!hinted) { hinted = true; hint.show(); }
         closeDoc(); drawnFrom = { map: out.map, from: info.from, raw, bytes: out.bytes };
