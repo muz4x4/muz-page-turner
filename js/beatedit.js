@@ -4,7 +4,7 @@ import { h, icon, confirmBox, toast } from './ui.js';
 import { zoomHint } from './zoomhint.js';
 import { INK_COLORS } from './annot.js';
 import { setPedalHandler } from './pedal.js';
-import { BEAT_SIZES, barLeft, beatLayout, beatSvg, canJoin, changeAt, changeTime, fitTriplet, groupChoices, insertBar, isEmpty, isOneBar, newTriplet, noteLong, removeBar, repeatAt, shapeSvg, signSvg, svgEl, tidyTimes, timeAt, tripletAt, written } from './beat.js';
+import { BEAT_SIZES, barHas, barLong, barName, beatLayout, beatSvg, canJoin, changeAt, changeTime, fitTriplet, groupChoices, insertBar, isEmpty, isOneBar, leftIn, newTriplet, noteLong, removeBar, repeatAt, shapeSvg, signSvg, svgEl, tidyTimes, timeAt, tripletAt, written } from './beat.js';
 
 const TIMES = [[4, 4], [3, 4], [6, 8], [2, 4]], MAX_BARS = 8, MAX_TIMES = 16;
 const NOTES = [['q', 'Crotchet'], ['e', 'Quaver'], ['s', 'Semiquaver'], ['h', 'Minim'], ['w', 'Semibreve']];
@@ -69,7 +69,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
   function putIn(notes, whole) {
     clearOfTriplet();
     const bar = b.bars[cur.b], atEnd = cur.i === bar.length;
-    const next = atEnd && bar.length && (barLeft(bar, timeAt(b, cur.b)) <= 0 || whole);
+    const next = atEnd && bar.length && (leftIn(b, cur.b) <= 0 || whole);
     if (next && b.bars.length >= MAX_BARS) return toast(`A beat can have up to ${MAX_BARS} bars. Make a second beat for more.`);
     if (!next && whole && bar.length) return toast('A whole bar rest needs a bar of its own');
     step(() => {
@@ -79,7 +79,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
       sel = { b: cur.b, i: cur.i - 1 };
       // this bar is full now: carry on in the next one if it has room
       const after = b.bars[cur.b + 1];
-      if (cur.i === b.bars[cur.b].length && barLeft(b.bars[cur.b], timeAt(b, cur.b)) <= 0 && after && barLeft(after, timeAt(b, cur.b + 1)) > 0) cur = { b: cur.b + 1, i: after.length };
+      if (cur.i === b.bars[cur.b].length && leftIn(b, cur.b) <= 0 && after && leftIn(b, cur.b + 1) > 0) cur = { b: cur.b + 1, i: after.length };
     });
   }
   function toggle(key) {
@@ -121,18 +121,35 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     repBar = k; panel = 'rep';
     if (repeatAt(b, k)) return draw();
     let a = k;
-    while (a && !repeatAt(b, a - 1)) a--;                          // from the start, or from the end of the last repeat
+    while (a > (b.pick ? 1 : 0) && !repeatAt(b, a - 1)) a--;       // from the start, but not the pickup, or from the end of the last repeat
     step(() => { b.reps = [...(b.reps || []), { a, z: k, n: 2 }].sort((p, q) => p.a - q.a); });
   }
   function noRepeat() { step(() => { b.reps = b.reps.filter(r => r !== repeatAt(b, repBar)); if (!b.reps.length) delete b.reps; }); panel = null; draw(); }
   const setRepeat = (key, to) => step(() => { const r = repeatAt(b, repBar); r[key] = to; repBar = r.a; });
+
+  // ---------- a pickup: a first bar with only a few beats (v1.86.0, Muz) ----------
+  const small = () => (b.ts[1] > 8 ? .25 : .5);                    // how finely its length can be set, in crotchets
+  function openPickup() {
+    panel = 'pick';
+    if (b.pick) return draw();
+    const has = barHas(b.bars[0], b), full = has > 0 && leftIn(b, 0) <= 0;
+    if (full && b.bars.length >= MAX_BARS) { panel = null; draw(); return toast(`A beat can have up to ${MAX_BARS} bars`); }
+    step(() => {
+      if (full) { insertBar(b, 0); cur = { b: 0, i: 0 }; sel = null; tapped = false; }      // bar 1 stays as it is: the pickup goes before it
+      b.pick = !full && has ? has : Math.min(4 / b.ts[1], barLong(b) - small()) || small();
+    });
+  }
+  function noPickup() {
+    panel = null;
+    step(() => { if (b.bars[0].length || b.bars.length < 2) delete b.pick; else { removeBar(b, 0); sel = null; tapped = false; toEnd(); } });
+  }
 
   // ---------- time signature changes (v1.85.0, Muz) ----------
   // The bar the next note goes in, or the bar of the chosen note
   const barNext = () => {
     if (tapped && sel) return sel.b;
     const bar = b.bars[cur.b];
-    return cur.i === bar.length && bar.length && barLeft(bar, timeAt(b, cur.b)) <= 0 && cur.b + 1 < MAX_BARS ? cur.b + 1 : cur.b;
+    return cur.i === bar.length && bar.length && leftIn(b, cur.b) <= 0 && cur.b + 1 < MAX_BARS ? cur.b + 1 : cur.b;
   };
   const lastBar = () => (b.bars[b.bars.length - 1].length && b.bars.length < MAX_BARS ? b.bars.length : b.bars.length - 1);      // a change can start a new bar
   let timeBar = 1, oneBar = false, ownTime = false;
@@ -205,6 +222,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
   const panelBtn = (key, name, fn) => h('button', { class: 'bt-note mark', 'aria-label': name, onclick: fn }, signSvg(key), h('span', null, name));
   const trBtn = panelBtn('tr', 'Triplet', () => { panel = panel === 'tr' ? null : 'tr'; draw(); show(); }), repBtn = panelBtn('rep', 'Repeat', () => { if (panel === 'rep') { panel = null; draw(); } else { openRepeat(barNow()); show(); } });
   const timeBtn = panelBtn('time', 'Time change', () => { if (panel === 'time') { panel = null; draw(); } else { openTimes(barNext()); show(); } });
+  const pickBtn = panelBtn('pick', 'Pickup', () => { if (panel === 'pick') { panel = null; draw(); } else { openPickup(); show(); } });
   const more = h('div', { class: 'bt-more' }), show = () => { if (panel) more.scrollIntoView({ block: 'nearest' }); };      // on a phone it opens below the screen
   const copyBtn = btn('bt-note mark', copyBar, icon('copy'), h('span', null, 'Copy bar')), delBtn = btn('bt-note mark danger', remove, icon('bin'), h('span', null, 'Delete note'));
   const names = h('div', { class: 'bt-names' }), look = h('div', { class: 'bt-look' });
@@ -225,7 +243,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     h('div', { class: 'bt-main' }, h('div', { class: 'bt-body' }, customRow, strip,
       h('div', { class: 'bt-hint' }, prev, next, says, afterBtn), tabs,
       part('Notes', '', h('div', { class: 'bt-row' }, ...NOTES.map(noteBtn(0))), h('div', { class: 'bt-row' }, ...RESTS.map(noteBtn(1))),
-        h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, trBtn, repBtn, timeBtn, copyBtn, delBtn), more),
+        h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, trBtn, repBtn, timeBtn, pickBtn, copyBtn, delBtn), more),
       part('Names', 'Name', names),
       part('Look', '', look)), music.el));
   root.append(el);
@@ -251,7 +269,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     L.bars.forEach((q, k) => {
       if (q.left < 0) under.push(svgEl('rect', { class: 'over', x: q.x, y: .1, width: q.w - .1, height: bottom, rx: .5 }));
       if (q.gap) under.push(svgEl('rect', { class: 'gap', x: q.end - .2, y: 1.3 + lift, width: q.gap, height: 4.4, rx: .5 }));
-      const msg = !q.left ? `✓ Bar ${k + 1}` : `Bar ${k + 1}: ${longText(Math.abs(q.left), timeAt(b, k).ts)} ${q.left > 0 ? 'left' : 'over'}`;
+      const msg = !q.left ? '✓ ' + barName(b, k) : `${barName(b, k)}: ${longText(Math.abs(q.left), timeAt(b, k).ts)} ${q.left > 0 ? 'left' : 'over'}`;
       svg.append(svgEl('text', { class: 'say ' + (!q.left ? 'ok' : q.left > 0 ? 'short' : 'over'), x: q.x + q.w / 2, y: L.h + 1.6, 'text-anchor': 'middle', 'font-size': Math.max(.9, Math.min(1.4, q.w / msg.length / .58)), 'font-weight': 700 }, msg));
     });
     const s = sel && L.notes.find(n => n.b === sel.b && n.i === sel.i);
@@ -286,7 +304,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
   function drawMore() {
     more.hidden = !panel;
     el.classList.toggle('has-more', !!panel);
-    trBtn.classList.toggle('on', panel === 'tr' || !!inTriplet()); repBtn.classList.toggle('on', panel === 'rep'); timeBtn.classList.toggle('on', panel === 'time');
+    trBtn.classList.toggle('on', panel === 'tr' || !!inTriplet()); repBtn.classList.toggle('on', panel === 'rep'); timeBtn.classList.toggle('on', panel === 'time'); pickBtn.classList.toggle('on', panel === 'pick' || !!b.pick);
     if (panel === 'tr') {
       const t = inTriplet(), n = tapped && noteAt(sel) && !t ? canJoin(b.bars[sel.b], sel.i) : 0;
       more.className = 'bt-more tr';
@@ -297,19 +315,25 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
       if (!r) { panel = null; return drawMore(); }
       const free = k => k >= 0 && k < b.bars.length && !repeatAt(b, k), full = k => free(k) && b.bars[k].length > 0;
       const pick = (label, value, less, plus, key, by) => h('div', { class: 'bt-pick' }, h('span', null, label),
-        h('button', { class: 'btn', 'aria-label': label + ' down', disabled: !less, onclick: () => setRepeat(key, r[key] - by) }, '−'), h('b', { class: /^N/.test(value) ? 'word' : '' }, value),
+        h('button', { class: 'btn', 'aria-label': label + ' down', disabled: !less, onclick: () => setRepeat(key, r[key] - by) }, '−'), h('b', { class: /^[NP]/.test(value) ? 'word' : '' }, value),
         h('button', { class: 'btn', 'aria-label': label + ' up', disabled: !plus, onclick: () => setRepeat(key, r[key] + by) }, '+'));
       more.className = 'bt-more rep';
-      more.replaceChildren(pick('From bar', String(r.a + 1), free(r.a - 1), r.a < r.z, 'a', 1), pick('To bar', String(r.z + 1), r.z > r.a, full(r.z + 1), 'z', 1),
+      more.replaceChildren(pick('From bar', barName(b, r.a).replace('Bar ', ''), free(r.a - 1), r.a < r.z, 'a', 1), pick('To bar', barName(b, r.z).replace('Bar ', ''), r.z > r.a, full(r.z + 1), 'z', 1),
         pick('Times', r.n > 1 ? '×' + r.n : 'No number', r.n > 1, r.n < MAX_TIMES, 'n', 1), btn('btn', noRepeat, 'No repeat'));
+    } else if (panel === 'pick') {
+      if (!b.pick) { panel = null; return drawMore(); }
+      const by = small(), less = (Math.ceil(b.pick / by - 1e-6) - 1) * by, plus = (Math.floor(b.pick / by + 1e-6) + 1) * by, set = n => step(() => { b.pick = n; });
+      more.className = 'bt-more rep';
+      more.replaceChildren(h('div', { class: 'bt-pick' }, h('span', null, 'The pickup has'), h('button', { class: 'btn', 'aria-label': 'Shorter pickup', disabled: less < by, onclick: () => set(less) }, '−'),
+        h('b', { class: 'word' }, longText(b.pick, b.ts)), h('button', { class: 'btn', 'aria-label': 'Longer pickup', disabled: plus > barLong(b) - 1e-6, onclick: () => set(plus) }, '+')), btn('btn', noPickup, 'No pickup'));
     } else if (panel === 'time') {
       const k = timeBar = Math.max(1, Math.min(timeBar, lastBar())), c = changeAt(b, k), now = timeAt(b, k), one = c ? isOneBar(b, k) : oneBar, to = by => openTimes(k + by);
       const which = on => () => { oneBar = on; if (c && on !== one) newTime(c.ts, on); else draw(); };
       more.className = 'bt-more rep time';
-      more.replaceChildren(h('div', { class: 'bt-pick' }, h('span', null, 'At bar'), h('button', { class: 'btn', 'aria-label': 'At bar down', disabled: k <= 1, onclick: () => to(-1) }, '−'), h('b', null, String(k + 1)),
+      more.replaceChildren(h('div', { class: 'bt-pick' }, h('span', null, 'At bar'), h('button', { class: 'btn', 'aria-label': 'At bar down', disabled: k <= 1, onclick: () => to(-1) }, '−'), h('b', null, barName(b, k).replace('Bar ', '')),
         h('button', { class: 'btn', 'aria-label': 'At bar up', disabled: k >= lastBar(), onclick: () => to(1) }, '+')),
-      h('div', { class: 'bt-pick' }, ...TIMES.map(t => chip(!ownTime && t.join() === now.ts.join(), t.join('/'), () => { ownTime = false; if (t.join() === timeAt(b, k - 1).ts.join()) c ? newTime(null) : draw(); else newTime(t); }, `Bar ${k + 1} in ${t.join('/')}`)),
-        chip(ownTime, ownTime ? now.ts.join('/') + ' custom' : 'Custom', () => { ownTime = true; draw(); }, `Bar ${k + 1} in a custom time`)),
+      h('div', { class: 'bt-pick' }, ...TIMES.map(t => chip(!ownTime && t.join() === now.ts.join(), t.join('/'), () => { ownTime = false; if (t.join() === timeAt(b, k - 1).ts.join()) c ? newTime(null) : draw(); else newTime(t); }, `${barName(b, k)} in ${t.join('/')}`)),
+        chip(ownTime, ownTime ? now.ts.join('/') + ' custom' : 'Custom', () => { ownTime = true; draw(); }, `${barName(b, k)} in a custom time`)),
       ...(ownTime ? [h('div', { class: 'bt-custom' }, ...ownTimes(now, newTime))] : []),
       h('div', { class: 'bt-pick' }, chip(!one, 'From here on', which(false)), chip(one, 'This bar only', which(true))),
       h('button', { class: 'btn', disabled: !c, onclick: () => { ownTime = false; newTime(null); } }, 'No change'));
@@ -342,7 +366,7 @@ export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, 
     drawTimes(); drawStrip(); drawMore(); drawNames(); drawLook();
     undoBtn.disabled = !undo.length; okBtn.disabled = isNew && isEmpty(b);
     const open = n && n.tie && !after(sel) && !(repeatAt(b, sel.b) && repeatAt(b, sel.b).z === sel.b);
-    says.textContent = open ? 'The tie goes to the next note you add.' : tapped && n && n.tr ? 'Tap a length to change this note. The triplet stays full.' : tapped && n ? 'Tap a length to change this note.' : isEmpty(b) ? 'Tap a note to add it.' : 'Tap a note below to add it. Tap one above to change it.';
+    says.textContent = open ? 'The tie goes to the next note you add.' : tapped && n && n.tr ? 'Tap a length to change this note. The triplet stays full.' : tapped && n ? 'Tap a length to change this note.' : isEmpty(b) ? 'Tap a note to add it.' : b.bars.length === 1 && !b.pick && leftIn(b, 0) > 0 ? 'Tap a note to add it. For a short first bar, tap Pickup.' : 'Tap a note below to add it. Tap one above to change it.';
     afterBtn.hidden = !(tapped && n);
     prev.disabled = isEmpty(b) || (!!sel && tapped && sel.b === 0 && sel.i === 0); next.disabled = !sel || (!tapped && sel.b === b.bars.length - 1 && sel.i === b.bars[sel.b].length - 1);
     for (const l of longs) {
