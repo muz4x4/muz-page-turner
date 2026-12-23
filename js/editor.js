@@ -41,6 +41,7 @@ const SVG = {
   fitw: '<path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   fitp: '<rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   hide: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  compare: '<rect x="3" y="4" width="7.5" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
   std: '<rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>',
   trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
 };
@@ -153,35 +154,34 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   const bannerBtn = noBanner ? null : railBtn('banner', 'Banner', () => secTap('banner'));
   const keyBtn = noBanner ? null : railBtn('key', 'Key', () => secTap('key'));
   const hideBtn = railBtn('hide', 'Hide', () => setRailHidden(true), { aria: 'Hide tools' });
-  // Standard sheet has its own button, separate from Key (Muz, v1.51.3): Make / Edit / Use standard.
-  const stdWhat = !onSheet || noBanner || song.kind === 'runsheet' ? null
-    : (song.std && song.std.on) || song.chordpro ? 'edit' : song.std && song.std.cp ? 'standard' : 'make';
-  const stdBtn = stdWhat ? railBtn('std', { edit: 'Edit standard', standard: 'Use standard', make: 'Make standard' }[stdWhat], () => goSheet(stdWhat)) : null;
-  // Back to the original PDF right here (v1.59.0, Muz): the standard sheet is kept, "Use standard" switches again.
-  // v1.68.2 (Muz): ask first, because "Use original" looked like a quick peek but kept the song on the original.
-  const askOriginal = go => modal((box, close) => {
-    const pick = what => { close(); go(what); };
-    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Show the original sheet?')),
-      h('p', { class: 'hint' }, 'Just compare shows the original beside the standard sheet. The song stays on the standard sheet.'),
-      h('p', { class: 'hint' }, 'Use original from now on plays the original PDF until you switch back (⋯ › Use the standard sheet). The standard sheet is kept.'),
-      h('div', { class: 'ask-orig-btns' },
-        h('button', { class: 'btn', onclick: close }, 'Cancel'),
-        h('button', { class: 'btn ask-orig-use', onclick: () => pick('original') }, 'Use original from now on'),
-        h('button', { class: 'btn primary ask-orig-cmp', onclick: () => pick('compare') }, 'Just compare')));
-  });
-  async function goSheet(what) { if (await okToLeave()) { cleanup(); onSheet(what); } }
-  const origBtn = stdWhat === 'edit' && song.std && song.std.on ? railBtn('std', 'Use original', () => askOriginal(goSheet), { aria: 'Use the original sheet' }) : null;
+  // The Standard | Original switch, at the top because Muz uses it most (v1.80.0). The tick shows the sheet that plays.
+  // One tap switches (no question first, as in v1.68.2): both sheets are kept, and one tap goes back.
+  const hasStd = !!(song.std && song.std.on), canEdit = hasStd || !!song.chordpro;   // a pasted song has only a standard sheet, so no switch
+  const sheets = !!onSheet && !noBanner && song.kind !== 'runsheet';
+  let leaving = false;
+  async function goSheet(what) {
+    if (leaving) return;
+    leaving = true;
+    try { if (await okToLeave()) { cleanup(); stage.inert = rail.inert = true; onSheet(what); } } finally { leaving = false; }
+  }
+  const swBtn = (on, label, aria, what) => h('button', { class: 'sheet-btn' + (on ? ' on' : ''), 'aria-label': aria, 'aria-pressed': String(on), onclick: () => { if (!on) goSheet(what); } }, on ? svg('done') : null, h('span', null, label));
+  const kept = hasStd || !!(song.std && song.std.cp);
+  const sheetSwitch = sheets && (kept || !canEdit) ? h('div', { class: 'sheet-switch', role: 'group', 'aria-label': 'Sheet that plays' },
+    kept ? swBtn(hasStd, 'Standard', 'Use standard sheet', 'standard') : swBtn(false, 'Make standard', 'Make standard sheet', 'make'),
+    swBtn(!hasStd, 'Original', 'Use the original sheet', 'original')) : null;
+  const editBtns = sheets && canEdit ? h('div', { class: 'rail-grp rail-two sheet-edit' }, railBtn('std', 'Edit standard', () => goSheet('edit')), hasStd ? railBtn('compare', 'Compare', () => goSheet('compare'), { aria: 'Compare with the original' }) : null) : null;
   const secEls = noBanner ? {} : { banner: h('div', { class: 'rail-opts rail-sec', hidden: true }), key: h('div', { class: 'rail-opts rail-sec', hidden: true }) };
   const optsEl = h('div', { class: 'rail-opts' });      // landscape: the current tool's options, always on show
   const rail = h('div', { class: 'ed-rail' },
     h('div', { class: 'rail-grp rail-top' }, doneBtn, h('div', { class: 'rail-pages' }, pageLbl, hint.btn)),
+    sheetSwitch, editBtns, sheetSwitch ? h('i', { class: 'rail-brk one' }) : null, sheetSwitch ? h('i', { class: 'rail-brk two' }) : null,
     h('div', { class: 'rail-grp rail-tools' }, modeBtns.draw, modeBtns.text, modeBtns.erase),
     optsEl,
     h('div', { class: 'rail-grp rail-two' }, fingerBtn, undoBtn),
     noBanner ? null : h('div', { class: 'rail-grp rail-two' }, bannerBtn, keyBtn),
-    stdBtn ? h('div', { class: 'rail-grp rail-std' }, stdBtn, origBtn) : null,
     secEls.banner, secEls.key,
-    h('div', { class: 'rail-grp rail-two' }, fitBtn, hideBtn));
+    h('div', { class: 'rail-grp rail-two rail-view' }, fitBtn, hideBtn));
+  rail.classList.toggle('has-switch', !!sheetSwitch);
   root.append(stage, rail);
   container.replaceChildren(root);
 
@@ -208,6 +208,15 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       keyBtn.querySelector('span').replaceChildren('Key', h('i', { class: 'land-only' }, k && k.orig ? (songShift(song) ? ` ${keyName(k.orig)} → ${kn(k.to)}` : ` ${keyName(k.orig)}`) : ''));
     }
     if (bannerBtn) bannerBtn.querySelector('span').replaceChildren('Banner', h('i', { class: 'land-only' }, (song.banner.text || '').trim() ? ' ✓' : ''));
+    layoutRail();
+  }
+  // Portrait with the switch: all the tools on one row where they fit, so the sheet stays big; else two (v1.80.0).
+  // Measured, because letter widths differ between devices.
+  function layoutRail() {
+    if (!sheetSwitch) return;
+    if (inline() || innerWidth <= 700) { rail.classList.remove('one-row'); return; }
+    rail.classList.add('one-row');
+    if (rail.querySelector('.rail-pages').getBoundingClientRect().right > doneBtn.getBoundingClientRect().left) rail.classList.remove('one-row');
   }
   const inline = () => orient() === 'land';
   let optsFor = null;
@@ -338,15 +347,6 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       h('div', { class: 'tool-row' }, h('span', { class: 'lbl' }, 'Play in'), toSel),
       h('button', { class: 'btn', disabled: !songShift(song), onclick: async () => { k.to = null; await keyChanged(); } }, 'Revert to original key'),
       songShift(song) && hasMarks ? h('p', { class: 'hint warn' }, 'Drawings and text boxes stay where you put them. Check they still line up.') : '');
-  }
-  // Standard sheet (v1.45.0): make one from this PDF, or switch between it and the original.
-  function sheetRow() {
-    if (!onSheet || song.kind === 'runsheet') return '';
-    const go = goSheet;
-    if (song.std && song.std.on) return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'This is the standard sheet. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => askOriginal(go) }, 'Switch back to the original sheet'));
-    if (song.std && song.std.cp) return h('div', { class: 'ed-std' }, h('button', { class: 'btn', onclick: () => go('standard') }, 'Use the standard sheet'));
-    if (song.chordpro) return '';
-    return h('div', { class: 'ed-std' }, h('p', { class: 'hint' }, 'Standard sheet: same font, sizes and chord colour as every other song, and a key change rewrites the chords. Your original PDF is kept.'), h('button', { class: 'btn', onclick: () => go('make') }, 'Make standard sheet…'));
   }
   async function keyChanged() {
     // Pasted songs: draw the sheet again in the new key (chords rewritten, nothing painted over).
@@ -829,7 +829,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     roT = setTimeout(() => {
       const o = orient();
       if (o !== lastOrient) { lastOrient = o; reading = false; refreshRail(); refreshOpts(); refreshSec('banner'); refreshSec('key'); fit(false); }  // new orientation: its own fit and tool layout
-      else fit(true);                                                       // same orientation: keep place and zoom
+      else { layoutRail(); fit(true); }                                                       // same orientation: keep place and zoom
     }, 120);
   });
   ro.observe(stage);

@@ -56,8 +56,8 @@ test('switching the sheet from Play goes back to the editor, then to the set', a
   await expect(pg(page)).toContainText('Page 1 of 1');
   await editBtn(page).click();
   await ed(page).getByRole('button', { name: 'Use the original sheet' }).click();
-  await page.locator('.modal .ask-orig-use').click();   // v1.68.2: it asks first (Just compare / from now on)
-  await expect(ed(page).getByRole('button', { name: 'Use standard' })).toBeVisible();
+  await expect(ed(page).getByRole('button', { name: 'Use the original sheet', pressed: true })).toBeVisible();   // one tap, no question (v1.80.0)
+  await expect(ed(page)).toHaveCount(1);
   await ed(page).getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.play-edit')).toHaveCount(0);
   await expect(title(page)).toContainText('Example Song One');
