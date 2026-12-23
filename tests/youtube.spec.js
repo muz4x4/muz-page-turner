@@ -224,3 +224,90 @@ test('the tap that opens a video song starts it, and the pedal does not start on
   await page.locator('.pv-item', { hasText: 'Tune D' }).click();
   await expect.poll(() => playing(page)).toEqual([V.d]);
 });
+
+// Change the link with the Link button on the player. Mini has no Link button, so it goes through Big.
+const newLink = async (page, link) => {
+  const small = await page.evaluate(() => localStorage.getItem('mpt.ytMini') === '1');
+  if (small) await page.locator('.yt-minib').click();
+  await page.locator('.yt-win .yt-linkb').click();
+  await page.locator('.modal').getByLabel('YouTube link', { exact: true }).fill(link);
+  await page.locator('.modal').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  if (small) await page.locator('.yt-minib').click();
+};
+const NEW = 'nnnnnnnnnnn';
+const places = page => page.evaluate(() => JSON.parse(localStorage.getItem('mpt.ytPos') || '{}'));
+
+for (const mini of [true, false]) test(`a new link pasted in the player plays straight away (${mini ? 'Mini' : 'big window'})`, async ({ page }) => {
+  await start(page, ['a', 'b'], { mini });
+  await page.evaluate(() => { localStorage.setItem('mpt.ytFrom', 'resume'); window.players[0].t = 60; });
+  await newLink(page, 'https://youtu.be/' + NEW + '?t=7');
+  expect(await float(page)).toMatchObject({ id: NEW, st: 1, start: 7 });   // not where the old video was
+  expect((await places(page))[V.a]).toBe(60);   // the old video's place stays with the old video
+});
+
+test('a new link pasted while paused shows the new video, still paused', async ({ page }) => {
+  await start(page, ['a', 'b']);
+  await page.locator('.yt-mplay').click();
+  await newLink(page, 'https://youtu.be/' + NEW);
+  expect(await float(page)).toMatchObject({ id: NEW, st: 5 });
+  await page.locator('.yt-mplay').click();
+  expect(await playing(page)).toEqual([NEW]);
+});
+
+test('a new link pasted while YouTube is still loading is the one that plays', async ({ page }) => {
+  await start(page, ['a', 'b'], { slow: 4000 });
+  await expect.poll(() => page.evaluate(() => window.players.length)).toBe(1);
+  await newLink(page, 'https://youtu.be/' + NEW);
+  await expect.poll(() => float(page), { timeout: 10_000 }).toMatchObject({ id: NEW, st: 1 });
+});
+
+test('a link changed while the player is closed plays when it is opened again', async ({ page }) => {
+  await start(page, ['a', 'b']);
+  await page.locator('.yt-win .rs-close').click();
+  await page.evaluate(async () => { const { songById } = await import('/js/store.js'); (await import('/js/youtube.js')).editLink(songById('a')); });
+  await page.locator('.modal').getByLabel('YouTube link', { exact: true }).fill('https://youtu.be/' + NEW);
+  await page.locator('.modal').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  expect(await playing(page)).toEqual([]);
+  await page.locator('.play-bar .btn', { hasText: 'YouTube' }).click();
+  await expect.poll(() => float(page)).toMatchObject({ id: NEW, st: 1 });
+});
+
+test('a link added to a song that had no video plays straight away', async ({ page }) => {
+  await start(page, ['a', 'c']);
+  await nextSong(page);
+  await expect(page.locator('.yt-novid')).toBeVisible();
+  await newLink(page, 'https://youtu.be/' + NEW);
+  await expect(page.locator('.yt-novid')).toHaveCount(0);
+  expect(await float(page)).toMatchObject({ id: NEW, st: 1 });
+});
+
+test('pasting a link saves it without tapping Save, and Undo brings the old video back', async ({ page }) => {
+  await start(page, ['b', 'a'], { mini: false, open: false });   // Tune B has a start flag at 12
+  await page.locator('.play-bar .btn', { hasText: 'YouTube' }).click();
+  await expect.poll(() => float(page)).toMatchObject({ id: V.b, st: 1 });
+  const paste = text => page.locator('.modal').getByLabel('YouTube link', { exact: true }).evaluate((el, t) => {
+    const e = new Event('paste', { bubbles: true, cancelable: true });
+    e.clipboardData = { getData: k => k === 'text/plain' ? t : '' };
+    el.dispatchEvent(e);
+  }, text);
+  await page.locator('.yt-win .yt-linkb').click();
+  await paste('not a link');
+  await expect(page.locator('.modal')).toHaveCount(1);
+  expect((await float(page)).id).toBe(V.b);
+  await paste('https://youtu.be/' + NEW);
+  await expect(page.locator('.modal')).toHaveCount(0);
+  await expect.poll(() => float(page)).toMatchObject({ id: NEW, st: 1, start: 0 });
+  await page.locator('.toast button', { hasText: 'Undo' }).click();
+  await expect.poll(() => float(page)).toMatchObject({ id: V.b, st: 1, start: 12 });
+});
+
+test('the Paste button saves the link by itself', async ({ page }) => {
+  await page.addInitScript(id => Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => 'https://youtu.be/' + id } }), NEW);
+  await start(page, ['a', 'b'], { mini: false });
+  await page.locator('.yt-win .yt-linkb').click();
+  await page.locator('.modal').getByRole('button', { name: 'Paste' }).click();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  await expect.poll(() => float(page)).toMatchObject({ id: NEW, st: 1 });
+});

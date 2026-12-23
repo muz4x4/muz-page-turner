@@ -53,6 +53,27 @@ test('a sheet swapped while its page is being drawn shows the new sheet, not the
   for (const [red, dot] of seen) expect(dot).toEqual(red ? [255, 0, 0] : [0, 0, 0]);
 });
 
+// v1.80.2 missed this one: once closeDoc() had let go of a PDF still being drawn, a swap no longer knew about it,
+// so the old sheet was kept and shown.
+test('a sheet swapped just after its PDF was closed in the background shows the new sheet', async ({ page }) => {
+  await openApp(page);
+  await setup(page);
+  const seen = await page.evaluate(async () => {
+    const R = await import('/js/pdfrender.js'), { db } = await import('/js/db.js'), out = [];
+    for (let k = 0; k < 6; k++) {
+      const red = k % 2 === 0, width = 1000 + k * 3;
+      await R.openDoc(window.song.id);                 // the old sheet is open
+      await db.put('pdfs', { id: window.song.id, data: await window.sheet(red ? [1, 0, 0] : [0, 0, 0]) });
+      const job = R.renderPage(window.song, 0, width, { annotations: false });
+      R.closeDoc(window.song.id);
+      R.forgetDoc(window.song.id);
+      out.push([red, window.middle(await job), window.middle(await R.renderPage(window.song, 0, width, { annotations: false }))]);
+    }
+    return out;
+  });
+  for (const [red, first, again] of seen) for (const dot of [first, again]) expect(dot).toEqual(red ? [255, 0, 0] : [0, 0, 0]);
+});
+
 test('the PDF is really closed once nothing uses it', async ({ page }) => {
   await openApp(page);
   await setup(page);
