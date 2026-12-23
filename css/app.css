@@ -1440,7 +1440,8 @@ body.simple .full-only { display: none !important; }
 .moving-beat .beat .del, .moving-beat .beat .size { display: none; }
 .over-banner .banner-cv { outline: calc(4px * var(--unzoom, 1)) solid var(--blue); outline-offset: calc(-4px * var(--unzoom, 1)); }
 
-.bt { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--panel); touch-action: manipulation; }
+/* It covers all of Edit Song, so it leaves its own room for the status bar and the sides (v1.82.0, Muz: the top buttons sat under it). .bt-body does the bottom. */
+.bt { position: absolute; inset: 0; z-index: 20; padding: var(--sat) var(--sar) 0 var(--sal); display: flex; flex-direction: column; background: var(--panel); touch-action: manipulation; }
 .bt-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .bt-head h2 { margin: 0 4px 0 0; font-size: 20px; }
 .bt-times, .bt-go { display: flex; gap: 6px; }

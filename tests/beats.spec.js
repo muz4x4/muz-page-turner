@@ -358,3 +358,24 @@ test('a beat from v1.81.0 opens, and saving it unchanged keeps it the same', asy
   await page.waitForTimeout(500);
   expect((await saved(page, id)).page).toEqual([old]);
 });
+
+// Muz, v1.81.0 on a real iPad: the top buttons sat under the status bar. A test browser has no status bar, so its room is pretended.
+for (const [shape, size, [top, right, bottom, left]] of [['iPad', { width: 820, height: 1180 }, [32, 0, 25, 0]], ['iPad sideways', { width: 1180, height: 820 }, [32, 0, 25, 0]],
+  ['iPhone', { width: 390, height: 844 }, [59, 0, 34, 0]], ['iPhone sideways', { width: 844, height: 390 }, [0, 59, 21, 59]]])
+  test(`the Beat editor stays clear of the status bar and the edges of the screen: ${shape}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openEditor(page);
+    await page.addStyleTag({ content: `:root { --sat: ${top}px !important; --sar: ${right}px !important; --sab: ${bottom}px !important; --sal: ${left}px !important; }` });
+    await page.getByRole('button', { name: 'New beat' }).click();
+    await tap(page, 'Crotchet'); await tap(page, 'Triplet');
+    const out = await page.evaluate(([top, right, bottom, left]) => {
+      const bad = [], body = document.querySelector('.bt-body'), inside = r => r.top >= top && r.left >= left && r.right <= innerWidth - right;
+      for (const b of document.querySelectorAll('.bt-head button')) { const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!inside(r) || !(b === at || b.contains(at))) bad.push('top: ' + b.textContent); }
+      for (const b of body.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && (r.left < left || r.right > innerWidth - right)) bad.push('side: ' + (b.getAttribute('aria-label') || b.textContent)); }
+      body.scrollTop = 1e6;
+      const last = body.querySelector('.bt-real').getBoundingClientRect();
+      if (last.bottom > innerHeight - bottom) bad.push('bottom');
+      return bad;
+    }, [top, right, bottom, left]);
+    expect(out).toEqual([]);
+  });
