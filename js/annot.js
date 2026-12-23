@@ -127,17 +127,40 @@ export function drawText(ctx, tb, W, H) {
   });
 }
 
-// The banner sits in its own strip ABOVE the page. Height of that strip, in the same units as W.
 let measureCtx = null;
-export function bannerBand(song, i, W) {
-  if (!hasBanner(song, i)) return 0;
+function screenLayout(song, W) {
   measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
-  const L = bannerLayout(song, W, (t, f) => { measureCtx.font = `700 ${f}px ${FONT_STACK}`; return measureCtx.measureText(t).width; });
-  return L.h + L.y * 2;
+  return bannerLayout(song, W, (t, f) => { measureCtx.font = `700 ${f}px ${FONT_STACK}`; return measureCtx.measureText(t).width; });
+}
+// From the top of the sheet to the bottom edge of the banner, in the same units as W. 0 = no banner.
+export function bannerBottom(song, i, W) {
+  if (!hasBanner(song, i)) return 0;
+  const L = screenLayout(song, W);
+  return L.y + L.h;
+}
+
+// The banner slides down over the page's blank top margin, so the title starts right under it (v1.73.0).
+// It must never cover music, drawings or text boxes, so it stops UNDER_BANNER above the first of them.
+// blank = the part of the page's height above the first printing (blankTop in pdfrender.js), 0 if not known.
+const UNDER_BANNER = 0.0095;   // of page width: 2 mm on A4
+export function freeTop(song, i, W, H, blank) {
+  let top = blank * H;
+  const a = song.ann && song.ann[i];
+  if (a) {
+    for (const st of a.strokes || []) for (let k = 1; k < (st.p || []).length; k += 2) top = Math.min(top, st.p[k] * H - st.w * W / 2);
+    for (const tb of a.texts || []) if (String(tb.t || '').trim()) top = Math.min(top, tb.y * H - (tb.s || TEXT_SIZES.m) * W * 0.11);   // the white outline
+  }
+  return Math.max(0, top);
+}
+// Where the page starts, measured down from the top of the sheet. Below 0 when the blank margin is
+// taller than the banner: that much of the blank margin is cut off. L = the banner's layout.
+export const bandFor = (L, song, i, W, H, blank) => L.y + L.h + UNDER_BANNER * W - freeTop(song, i, W, H, blank);
+export function bannerBand(song, i, W, H, blank) {
+  return hasBanner(song, i) ? bandFor(screenLayout(song, W), song, i, W, H, blank) : 0;
 }
 
 // Draw everything for one page. W,H = the PDF page area; opts.offsetY = where the page starts
-// (below the banner strip). opts.skipTexts lets the editor show live text boxes instead.
+// (under the banner; can be above the canvas, see bandFor). opts.skipTexts lets the editor show live text boxes instead.
 export function drawAnnotations(ctx, song, i, W, H, opts = {}) {
   ctx.save();
   if (opts.banner !== false && hasBanner(song, i)) drawBanner(ctx, song, W);

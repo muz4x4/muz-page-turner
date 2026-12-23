@@ -5,8 +5,8 @@
 //  Text boxes: tap to select, tap again to type, drag a selected box to move it, 🗑 to delete.
 import { h, icon, confirmBox, modal } from './ui.js';
 import { zoomHint, ZOOM_SAYS } from './zoomhint.js';
-import { renderPage, pageSize } from './pdfrender.js';
-import { drawAnnotations, drawBanner, bannerBand, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
+import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './pdfrender.js';
+import { drawAnnotations, drawBanner, bannerBottom, pageAnn, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid, whyNotSaved } from './db.js';
@@ -45,7 +45,9 @@ const svg = name => { const s = icon('x'); s.innerHTML = SVG[name]; s.setAttribu
 export function openEditor(container, song, { onDone, onSheet, noBanner = false, page = 0, read = null }) {
   let pi = Math.max(0, Math.min(page, song.pageCount - 1));
   let disp = { w: 0, h: 0 };     // page area size at zoom 1 (CSS px)
-  let bandPx = 0;                // banner strip above the page (CSS px, zoom 1)
+  let bandPx = 0;                // where the page starts (CSS px, zoom 1); below 0 when the banner covers only part of a big blank margin
+  let bandAt = 0;                // the same in PDF units, as last laid out
+  let coverPx = 0;               // the bottom edge of the banner (CSS px, zoom 1)
   let fitPageZ = 1;              // the zoom that shows the whole page
   let view = { z: 1, x: 0, y: 0 };
   let selected = null, editing = null;
@@ -71,7 +73,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       return true;
     } catch (e) { console.warn('save', e); showUnsaved(e); return false; }
   }
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); refit(); };
   const flush = () => { clearTimeout(saveTimer); return saveIfChanged(); };
   const snapshot = () => { undo.push({ pi, a: JSON.stringify(pageAnn(song, pi)) }); if (undo.length > 100) undo.shift(); refreshRail(); };
 
@@ -325,7 +327,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   async function keyChanged() {
     // Pasted songs: draw the sheet again in the new key (chords rewritten, nothing painted over).
     if (song.chordpro) sheetStale = true;
-    await flush(); hiRes(); refreshRail(); refreshSec('key');
+    await flush(); refit(); hiRes(); refreshRail(); refreshSec('key');
   }
 
   // ---------- sizing, zoom and panning ----------
@@ -333,7 +335,8 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const r = stage.getBoundingClientRect();
     if (r.width < 20 || r.height < 20) return;
     const { w: pw, h: ph } = pageSize(song, pi);
-    const band = bannerBand(song, pi, pw);
+    const { band } = composedSize(song, pi);
+    if (!bannerReady(song, pi)) refit();   // drawn now, put right once the page has been read
     const sPage = Math.min(r.width / pw, r.height / (ph + band));
     const sWidth = r.width / pw;
     const mode = prefs.fit[orient()];
@@ -344,12 +347,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (keep && oldW) { cx = (r.width / 2 - view.x) / oldW; cy = (r.height / 2 - view.y) / oldH; }
     baseZ = 1;
     disp = { w: Math.floor(pw * s), h: Math.floor(ph * s) };
-    bandPx = Math.round(band * s);
+    bandPx = Math.round(band * s); bandAt = band;
+    coverPx = Math.ceil(bannerBottom(song, pi, pw) * s);
     fitPageZ = Math.min(1, sPage / s);
     Object.assign(wrap.style, { width: disp.w + 'px', height: (disp.h + bandPx) + 'px' });
-    Object.assign(area.style, { top: bandPx + 'px', height: disp.h + 'px' });
-    bannerCanvas.style.height = bandPx + 'px';
-    bannerCanvas.hidden = !bandPx;
+    Object.assign(area.style, { top: bandPx + 'px', height: disp.h + 'px', clipPath: bandPx < 0 ? `inset(${-bandPx}px -100vw -100vh)` : '' });
+    bannerCanvas.style.height = coverPx + 'px';
+    bannerCanvas.hidden = !coverPx;
     if (keep && oldW) {
       view.z = Math.max(fitPageZ, Math.min(5, view.z));
       view.x = r.width / 2 - cx * disp.w * view.z;
@@ -357,6 +361,12 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     } else { view = { z: 1, x: 0, y: 0 }; }
     clampView(); applyView();
     renderTexts(); hiRes(); refreshRail();
+  }
+  // After a drawing or text box changes: the banner makes room for it, or slides back down.
+  function refit() {
+    if (!disp.w || editing || g) return;
+    if (!bannerReady(song, pi)) { const p = pi; readyBanner(song, p).then(() => { if (p === pi && root.isConnected) refit(); }); return; }
+    if (Math.abs(bandAt - composedSize(song, pi).band) > 0.01) fit(true);
   }
   function clampView() {
     const r = stage.getBoundingClientRect();
@@ -376,13 +386,13 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   function hiRes() {
     if (!disp.w) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const res = Math.min(dpr * Math.max(1, view.z), Math.sqrt(8e6 / Math.max(1, disp.w * (disp.h + bandPx))));
+    const res = Math.min(dpr * Math.max(1, view.z), Math.sqrt(8e6 / Math.max(1, disp.w * (disp.h + Math.max(0, bandPx)))));
     annCanvas.width = Math.round(disp.w * res);
     annCanvas.height = Math.round(disp.h * res);
     redrawAnn();
-    if (bandPx) {
+    if (coverPx) {
       bannerCanvas.width = Math.round(disp.w * res);
-      bannerCanvas.height = Math.round(bandPx * res);
+      bannerCanvas.height = Math.round(coverPx * res);
       const ctx = bannerCanvas.getContext('2d');
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, bannerCanvas.width, bannerCanvas.height);
       drawBanner(ctx, song, bannerCanvas.width);
@@ -406,7 +416,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   let penDown = false;
   const stagePt = e => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const pagePt = e => { const r = annCanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
-  const onPage = p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+  const onPage = p => p.x >= 0 && p.x <= 1 && p.y >= Math.max(0, coverPx - bandPx) / disp.h && p.y <= 1;   // not on the banner
 
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('.ed-panel, .rail-tab, .zoom-pill, .ed-bigpg, .ed-unsaved')) return;   // no drawing starts on the page buttons
@@ -473,7 +483,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
       const sp = stagePt(e);
       const dx = sp.x - g.s.x, dy = sp.y - g.s.y;
       if (g.type === 'tap' && Math.hypot(dx, dy) > 8) {
-        if (g.tb && selected === g.tb.id) { snapshot(); g.type = 'movebox'; g.ox = g.tb.x; g.oy = g.tb.y; }
+        if (g.tb && selected === g.tb.id) { snapshot(); g.type = 'movebox'; wrap.classList.add('moving'); g.ox = g.tb.x; g.oy = g.tb.y; }
         else g.type = 'pan';
       }
       if (g.type === 'pan') { view.x = g.v0.x + dx; view.y = g.v0.y + dy; clampView(); applyView(); }
@@ -494,6 +504,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (g.type === 'pinch') { if (touches.size < 2) { g = null; clearTimeout(hiT); hiT = setTimeout(hiRes, 150); } return; }
     if (e.pointerId !== g.id) return;
     const cur = g; g = null;
+    wrap.classList.remove('moving');
     if (cur.type === 'stroke') { if (e.type !== 'pointercancel') pageAnn(song, pi).strokes.push(cur.st); else undo.pop(); redrawAnn(); save(); refreshRail(); }
     else if (cur.type === 'erase') { if (!cur.hit) undo.pop(); else save(); refreshRail(); }
     else if (cur.type === 'movebox') { save(); }
@@ -520,7 +531,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   function cancelStroke() {
     if (g && (g.type === 'stroke' || g.type === 'erase')) { if (g.type === 'stroke' || !g.hit) undo.pop(); g = null; redrawAnn(); refreshRail(); }
-    if (g && g.type === 'movebox') { g = null; renderTexts(); }
+    if (g && g.type === 'movebox') { g = null; wrap.classList.remove('moving'); renderTexts(); }
   }
 
   // ---------- text boxes ----------
@@ -663,8 +674,11 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   refreshRail();
   refreshOpts();
   refreshSec('banner'); refreshSec('key');
-  requestAnimationFrame(() => {
+  requestAnimationFrame(async () => {
+    await readyBanner(song, pi);
+    if (!root.isConnected) return;
     fit(false);
+    (async () => { for (let p = 0; p < song.pageCount && root.isConnected; p++) await readyBanner(song, p); })();   // so turning the page doesn't make the banner jump
     if (!read || !disp.w) return;   // opened from Half page in Play: full width, from the same line down. The remembered fit is not changed.
     view.z = Math.max(fitPageZ, Math.min(5, stage.getBoundingClientRect().width / disp.w));
     baseZ = view.z;
