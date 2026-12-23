@@ -12,6 +12,7 @@ const lineAt = (v, a, b) => {
 };
 const START = /^\s*\{\s*start_of_repeat[^}]*\}\s*$/i, END = /^\s*\{\s*end_of_repeat\s*\}\s*$/i;
 const HEAD = l => isSection(l);
+const startNumber = l => +(/\d+/.exec(l) || [2])[0];
 
 // Repeat: a line or a section heading gets x2 at its end; several lines get a start and an end. On again = off.
 // null = nothing there to repeat.
@@ -30,7 +31,7 @@ export function repeatEdit(v, a, b) {
       const last = down >= 0 && END.test(lines[down]) ? down : -1, inside = lines.slice(up + 1, last < 0 ? up + 1 : last);
       const from = at(up), text = inside.join('\n');
       const to = last < 0 ? Math.min(v.length, at(up + 1)) : at(last) + lines[last].length;
-      return { a: from, b: to, text, from, to: from + text.length };
+      return { a: from, b: to, text, from, to: from + text.length, off: true, n: startNumber(lines[up]), head: [from, from + lines[up].length] };
     }
   }
   const whole = i1 > i0 && HEAD(lines[i0]) && !lines.slice(i0 + 1, i1 + 1).some(HEAD)
@@ -38,12 +39,25 @@ export function repeatEdit(v, a, b) {
   if (i0 === i1 || whole) {
     const l = lines[i0], start = at(i0), m = /^(.*?)(\s*\}\s*)$/.exec(l), body = (m ? m[1] : l).trimEnd(), tail = m ? m[2] : '';
     const r = repeatOf(body);
-    if (r) { const t = r.rest.trimEnd(); return { a: start, b: start + l.length, text: t + tail, from: start + t.length, to: start + t.length }; }
+    if (r) { const t = r.rest.trimEnd(); return { a: start, b: start + l.length, text: t + tail, from: start + t.length, to: start + t.length, off: true, n: r.n, keep: t, tail }; }
     const t = body + ' x2';
     return { a: start, b: start + l.length, text: t + tail, from: start + t.length - 1, to: start + t.length };   // the 2 is selected: type another number
   }
   const open = '{start_of_repeat: x2}', from = at(i0), to = at(i1) + lines[i1].length;
   return { a: from, b: to, text: `${open}\n${v.slice(from, to)}\n{end_of_repeat}`, from: from + open.length - 2, to: from + open.length - 1 };
+}
+
+// The number of times the selected lines are repeated now, 0 = not repeated (v1.74.0, Muz: any number, not only 2)
+export const repeatNow = (v, a, b) => { const x = repeatEdit(v, a, b); return x && x.off ? x.n : 0; };
+// Repeat them n times, whatever they had before; 0 takes the repeat away. The number is left selected.
+export function repeatTimes(v, a, b, n) {
+  const x = repeatEdit(v, a, b);
+  if (!x) return null;
+  if (!n) return x.off ? x : null;
+  if (!x.off) { const k = x.from - x.a; return { ...x, text: x.text.slice(0, k) + n + x.text.slice(k + 1), to: x.from + String(n).length }; }
+  const [s, e] = x.head || [x.a, x.b], line = x.head ? `{start_of_repeat: x${n}}` : `${x.keep} x${n}${x.tail}`;
+  const from = s + (x.head ? line.length - 1 : line.length - x.tail.length) - String(n).length;
+  return { a: s, b: e, text: line, from, to: from + String(n).length };
 }
 
 // <b>…</b> or a colour around the selection, the word at the cursor, or the example word. The same tag again takes it off.
@@ -93,9 +107,9 @@ export const SHORTHAND = [
     show: '[G]Hello from the [D]band', add: [['[G]', { at: '[G]', pick: 'G' }]] },
   { name: 'Sections', how: 'The name on a line of its own.', show: 'Chorus\n[C]Sing it [G]out',
     add: ['Verse 1', 'Chorus', 'Bridge', 'Intro', 'Solo'].map(t => [t, { line: t }]) },
-  { name: 'Repeat a section', how: 'x2 after its name. x 2, (x2) and 2x work too.', show: 'Chorus x2', add: [['Chorus x2', { line: 'Chorus x2', pick: '2' }]] },
-  { name: 'Repeat a few lines', how: 'Select them and tap ×2 Repeat above the words. For one line, type x2 at its end.',
-    show: '{start_of_repeat: x2}\n[G]Round and [D]round\n[C]Round we [G]go\n{end_of_repeat}', add: [['×2 Repeat', { repeat: '| G | C | x2' }]] },
+  { name: 'Repeat a section', how: 'x2 after its name, or any number: x3, x4. x 3, (x3) and 3x work too.', show: 'Chorus x2', add: [['Chorus x2', { line: 'Chorus x2', pick: '2' }]] },
+  { name: 'Repeat a few lines', how: 'Select them, tap × Repeat above the words and choose how many times. For one line, type x3 at its end.',
+    show: '{start_of_repeat: x3}\n[G]Round and [D]round\n[C]Round we [G]go\n{end_of_repeat}', add: [['× Repeat', { repeat: '| G | C | x2' }]] },
   { name: 'Chord-only lines', how: '| is a bar line and % repeats the bar before it.', show: '| G | C | % | x2', add: [['| G | C | % | x2', { line: '| G | C | % | x2', pick: 'G' }]] },
   { name: 'Strumming', how: 'Start with Strum: and put accents ( > ) on the line below.', show: 'Strum: x - x x\n       >   >', add: [['Strum: x - x x', { line: 'Strum: x - x x' }]] },
   { name: 'Bold', how: 'Select the words and tap B above them. Section names and chords are always bold.', show: 'Play it <b>loud</b> here', add: [['<b>loud</b>', { wrap: 'b', word: 'loud' }]] },

@@ -151,6 +151,54 @@ test('Repeat and Bold change the right words, and the same button again takes it
   expect((await run('wrapEdit', 'One\nTwo', 0, 7, 'b', 'loud')).v).toBe('<b>One</b>\n<b>Two</b>');
 });
 
+test('the Repeat button takes any number, changes it later, and takes it off', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
+  const ta = page.locator('.pc-text'), repeat = page.getByRole('button', { name: 'Repeat the selected lines' }), row = page.locator('.pc-times');
+  const pick = n => row.getByRole('button', { name: n, exact: true }).click();
+  const song = 'Chorus\nG   D\nOne two\nThree\n\nOutro\nFour';
+  const select = (a, b) => ta.evaluate((t, [a, b]) => t.setSelectionRange(a, b), [a, b]);
+  await ta.fill(song);
+  await expect(row).toBeHidden();
+  // several lines: ×2 at once, then 4
+  await select(7, 20);
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×2');
+  await pick('4 times');
+  await expect(row).toBeHidden();
+  await expect(ta).toHaveValue(song.replace('G   D\nOne two', '{start_of_repeat: x4}\nG   D\nOne two\n{end_of_repeat}'));
+  // from anywhere inside: shows what it is now, changes it, takes it off
+  await select(40, 40);
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×4');
+  await pick('3 times');
+  await expect(ta).toHaveValue(/start_of_repeat: x3\}/);
+  await repeat.click();
+  await pick('No repeat');
+  await expect(ta).toHaveValue(song);
+  // a section, and a number typed by hand that is not on a button
+  await ta.fill('Chorus (x 12)\nOne');
+  await select(2, 2);
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×12');
+  await pick('5 times');
+  await expect(ta).toHaveValue('Chorus x5\nOne');
+  await repeat.click();
+  await expect(row.locator('.on')).toHaveText('×5');
+  await page.keyboard.type('6');   // the number is still selected, so it can be typed too
+  await expect(ta).toHaveValue('Chorus x6\nOne');
+  await expect(row).toBeHidden();
+});
+
+test('any number is read from the text and drawn', async ({ page }) => {
+  await openApp(page);
+  const s = await sheet(page, `Verse 1${WORDS}\nChorus x3\nG   D\nOne two (x 4)\nC G Am 5x\n| G | C | x16\n{start_of_repeat: x12}\nThree\nFour\n{end_of_repeat}`);
+  expect(tags(s)[1]).toEqual(['Chorus', 3]);
+  expect(s.items.find(i => i.rg)).toMatchObject({ text: 'Three', rg: 12 });
+  const drawn = s.pages.flat().join('\n');
+  for (const x of ['x4', '5x', 'x16']) expect(drawn, x).toContain(x);   // the page shows ×, a tap finds the x in the words
+});
+
 test('the shorthand pop-up shows every option on a real sheet, and a tap puts it in at the cursor', async ({ page }) => {
   await openApp(page);
   await page.evaluate(async () => (await import('/js/paste.js')).pasteChords(() => {}));
