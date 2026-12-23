@@ -8,6 +8,7 @@
 //   semibreve, minim, crotchet, quaver, semiquaver, or 'b' for a whole bar rest. r: a rest. t: the name under it.
 //   tie: held into the next note. tr (v1.82.0): in a triplet. Notes side by side with the same number are one triplet, three in the time of two.
 // reps (v1.82.0, left out when there are none): [{ a, z, n }], bars a to z (from 0) are played n times. n 1 (v1.82.1): the signs with no number. They never overlap.
+// tms (v1.85.0, left out when there are none): [{ k, ts, grp }], the time signature changes at bar k (from 0) and stays until the next change. In order of k.
 // Kept in song.ann[page].beats, or in song.banner.beats once it is put on the banner. Older app versions ignore both.
 import { GLYPHS } from '../vendor/bravura/glyphs.js';
 
@@ -22,6 +23,7 @@ export const barLong = b => b.ts[0] * 4 / b.ts[1];
 export const written = n => LONG[n.d] * (n.dot ? 1.5 : 1);               // as it is written, triplet or not
 export const noteLong = (n, b) => (n.d === 'b' ? barLong(b) : written(n) * (n.tr ? 2 / 3 : 1));
 export const barHas = (bar, b) => bar.reduce((a, n) => a + noteLong(n, b), 0);
+// The functions above and below take the time a bar is in, from timeAt(), in place of the beat.
 // Above 0: that much is missing. Below 0: too much. In crotchets.
 export const barLeft = (bar, b) => { const d = barLong(b) - barHas(bar, b); return Math.abs(d) < EPS ? 0 : d; };
 export const isEmpty = b => !b || !(b.bars || []).some(x => x.length);
@@ -76,14 +78,45 @@ export function fitTriplet(bar, i, note) {
   return true;
 }
 
+// ---------- time signature changes: they follow their bars too ----------
+export const timeAt = (b, k) => { let t = b; for (const q of b.tms || []) if (q.k <= k) t = q; return t; };      // the time bar k is in: { ts, grp }
+export const changeAt = (b, k) => (b.tms || []).find(q => q.k === k) || null;
+// Leaves out changes to the time it is in already. One just after the last bar waits for the next bar, until done.
+export function tidyTimes(b, done) {
+  let now = b.ts;
+  const keep = [];
+  for (const q of [...(b.tms || [])].sort((p, r) => p.k - r.k)) {
+    if (q.k <= 0) { b.ts = now = q.ts; b.grp = q.grp; continue; }
+    if (q.k > b.bars.length || (done && q.k === b.bars.length) || q.ts.join() === now.join()) continue;
+    keep.push(q); now = q.ts;
+  }
+  if (keep.length) b.tms = keep; else delete b.tms;
+}
+// ts null: no change at bar k. only: back to the time before it straight after this bar.
+export function changeTime(b, k, ts, only) {
+  const old = changeAt(b, k), was = timeAt(b, k - 1), one = isOneBar(b, k), next = changeAt(b, k + 1);
+  b.tms = (b.tms || []).filter(q => q.k !== k && !(q === next && one));
+  if (ts) b.tms.push({ k, ts, grp: old && old.ts.join() === ts.join() ? old.grp : groupChoices(ts)[0] || null });
+  if (ts && only && !changeAt(b, k + 1)) b.tms.push({ k: k + 1, ts: was.ts, grp: was.grp });
+  b.tms.sort((p, q) => p.k - q.k);
+  tidyTimes(b);
+}
+export const isOneBar = (b, k) => !!changeAt(b, k) && !!changeAt(b, k + 1) && changeAt(b, k + 1).ts.join() === timeAt(b, k - 1).ts.join();
+
 // ---------- repeats: they follow their bars when a bar is put in or taken out ----------
 export const repeatAt = (b, k) => (b.reps || []).find(r => r.a <= k && k <= r.z) || null;
 export function insertBar(b, k, bar = []) {
+  if (k < b.bars.length) for (const q of b.tms || []) if (q.k >= k) q.k++;      // a bar added at the end takes a change that waits there
   b.bars.splice(k, 0, bar);
   for (const r of b.reps || []) { if (r.a >= k) r.a++; if (r.z >= k) r.z++; }
 }
 export function removeBar(b, k) {
   b.bars.splice(k, 1);
+  if (b.tms) {                                                     // the change at this bar goes to the next one, unless that has its own
+    b.tms = b.tms.filter(q => q.k !== k || !changeAt(b, k + 1));
+    for (const q of b.tms) if (q.k > k) q.k--;
+    tidyTimes(b);
+  }
   for (const r of b.reps || []) { if (r.a > k) r.a--; if (r.z >= k) r.z--; }
   if (b.reps) { b.reps = b.reps.filter(r => r.z >= r.a); if (!b.reps.length) delete b.reps; }
 }
@@ -133,16 +166,19 @@ const HEADS = { w: 'whole', h: 'half' };
 // bare: no bar line at the end. edit: room for what a short bar is missing, and always room for names and accents, so nothing jumps while editing.
 export function beatLayout(b, { edit = false, bare = false } = {}) {
   const all = b.bars.flat(), trip = all.some(n => n.tr), high = all.some(n => n.tr && n.acc && !n.r), named = edit || all.some(n => n.t), acc = edit || all.some(n => n.acc && !n.r);
-  const y0 = high ? -4.75 : acc || trip ? -3.55 : -2.35, y1 = named ? 4.55 : 2.55, ends = groupEnds(b);
+  const y0 = high ? -4.75 : acc || trip ? -3.55 : -2.35, y1 = named ? 4.55 : 2.55;
   const notes = [], bars = [], names = [], signs = [], nameY = 4.2 - y0;
   let x = 0.9, d = '';
-  if (b.sig !== false || edit) {
-    const w = Math.max(digitsW(b.ts[0]), digitsW(b.ts[1]));
-    d += digits(b.ts[0], x + (w - digitsW(b.ts[0])) / 2, -1.1) + digits(b.ts[1], x + (w - digitsW(b.ts[1])) / 2, 1.1);
+  const putTime = ([top, low], bi) => {
+    const w = Math.max(digitsW(top), digitsW(low));
+    d += digits(top, x + (w - digitsW(top)) / 2, -1.1) + digits(low, x + (w - digitsW(low)) / 2, 1.1);
+    if (bi) signs.push({ x: x - .4, w: w + .8, b: bi, time: true });
     x += w + 1;
-  }
+  };
+  if (b.sig !== false || edit) putTime(b.ts, 0);
   b.bars.forEach((bar, bi) => {
-    const rep = repeatAt(b, bi), row = [];
+    const rep = repeatAt(b, bi), row = [], time = timeAt(b, bi), ends = groupEnds(time);
+    if (changeAt(b, bi)) { x += .15; putTime(time.ts, bi); }          // a change always shows, or the bars would look wrong
     if (rep && rep.a === bi) {                                     // start of a repeat: thick line, thin line, dots
       d += rect(x, -2, .5, 4) + rect(x + .84, -2, .16, 4) + glyph('dot', x + 1.3, -.5, 1.1) + glyph('dot', x + 1.3, .5, 1.1);
       signs.push({ x: x - .4, w: 2.4, b: bi });
@@ -151,7 +187,7 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
     const from = x - 0.3;
     x += 0.5;
     let at = 0;
-    for (const n of bar) { const e = ends.findIndex(v => at < v - EPS); row.push({ n, at, g: n.tr ? 't' + n.tr : e < 0 ? ends.length : e }); at += noteLong(n, b); }
+    for (const n of bar) { const e = ends.findIndex(v => at < v - EPS); row.push({ n, at, g: n.tr ? 't' + n.tr : e < 0 ? ends.length : e }); at += noteLong(n, time); }
     const flag = r => r && !r.n.r && (r.n.d === 'e' || r.n.d === 's'), joined = (p, q) => flag(p) && flag(q) && p.g === q.g;
     row.forEach((r, i) => {
       const n = r.n, lone = flag(r) && !joined(row[i - 1], r) && !joined(r, row[i + 1]);
@@ -201,7 +237,7 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
       if (!beam) d += rect(l, y - .07, m - .75 - l, .14) + rect(l, y, .14, .5) + rect(m + .75, y - .07, z - m - .75, .14) + rect(z - .14, y, .14, .5);
       i = to - 1;
     }
-    const left = barLeft(bar, b), gap = edit && left > 0 ? Math.max(1.6, Math.min(12, left * 3)) : 0;
+    const left = barLeft(bar, time), gap = edit && left > 0 ? Math.max(1.6, Math.min(12, left * 3)) : 0;
     bars.push({ x: from, end: x, gap, left });
     x += gap ? gap + .3 : 0;
     const last = bi === b.bars.length - 1;
@@ -213,12 +249,14 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
       signs.push({ x: x - .3, w: 2.1 + w, b: bi });
       bars[bi].sign = x + .3;
       x += 1.64 + w + (last ? 0 : .8);
-    } else if (!last && repeatAt(b, bi + 1) && repeatAt(b, bi + 1).a === bi + 1) x += .2;      // the next repeat's own sign is the bar line
+    } else if (!last && repeatAt(b, bi + 1) && repeatAt(b, bi + 1).a === bi + 1 && !changeAt(b, bi + 1)) x += .2;      // the next repeat's own sign is the bar line
     else if (!(bare && last)) {
       d += last && !edit ? rect(x, -2, .16, 4) + rect(x + .5, -2, .5, 4) : rect(x, -2, .16, 4);
       x += last ? (edit ? .16 : 1) : .7;
     }
   });
+  const waits = edit && changeAt(b, b.bars.length);
+  if (waits) { x += .6; putTime(waits.ts, waits.k); }
   notes.forEach((p, k) => {                                        // ties
     const q = notes[k + 1], loop = !q && bars[p.b].sign;             // on the last note of a repeat it goes to the sign: held into the start
     if (!p.n.tie || p.n.r || (q ? q.n.r : !loop)) return;
@@ -272,6 +310,7 @@ export function signSvg(kind) {
   if (kind === 'tie') { d = glyph('black', 0, 0) + stem(0) + glyph('black', 3.6, 0) + stem(3.6) + 'M.6 .8C2 1.9 3 1.9 4.3 .8C3 1.6 2 1.6 .6 .8Z'; box = [-.4, -3.7, 5.8, 5.4]; }
   else if (kind === 'tr') { d = [0, 2, 4].map(x => glyph('black', x, 0) + stem(x, -2.9)).join('') + rect(1.06, -2.9, 4.13, .5) + glyph('3', 2.7, -3.9, .62); box = [-.3, -4.7, 5.9, 5.4]; }
   else if (kind === 'rep') { d = rect(0, -2, .5, 4) + rect(.84, -2, .16, 4) + rect(4.6, -2, .16, 4) + rect(5.1, -2, .5, 4) + [1.4, 3.75].map(x => glyph('dot', x, -.5, 1.2) + glyph('dot', x, .5, 1.2)).join(''); box = [-.2, -2.6, 6, 5.2]; }
+  else if (kind === 'time') { d = digits(3, 0, -1.1) + digits(4, 0, 1.1); box = [-.6, -2.4, 3, 4.8]; }
   else if (kind === 'dot') d = glyph('black', 0, 0) + stem(0) + glyph('dot', 1.6, -.3, 1.5);
   else if (kind === 'acc') { d = glyph('black', 0, 0) + stem(0, -2.8) + glyph('accent', -.05, -3.3); box = [-.8, -4.7, 3.2, 5.4]; }
   else if (kind[0] === 'r') { const r = kind[1]; d = glyph(REST[r], 0, -1.5) + (r === 'b' || r === 'h' ? rect(-.8, -1.57, 2.75, .14) : ''); }

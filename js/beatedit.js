@@ -4,7 +4,7 @@ import { h, icon, confirmBox, toast } from './ui.js';
 import { zoomHint } from './zoomhint.js';
 import { INK_COLORS } from './annot.js';
 import { setPedalHandler } from './pedal.js';
-import { BEAT_SIZES, barLeft, beatLayout, beatSvg, canJoin, fitTriplet, groupChoices, insertBar, isEmpty, newTriplet, noteLong, removeBar, repeatAt, shapeSvg, signSvg, svgEl, tripletAt, written } from './beat.js';
+import { BEAT_SIZES, barLeft, beatLayout, beatSvg, canJoin, changeAt, changeTime, fitTriplet, groupChoices, insertBar, isEmpty, isOneBar, newTriplet, noteLong, removeBar, repeatAt, shapeSvg, signSvg, svgEl, tidyTimes, timeAt, tripletAt, written } from './beat.js';
 
 const TIMES = [[4, 4], [3, 4], [6, 8], [2, 4]], MAX_BARS = 8, MAX_TIMES = 16;
 const NOTES = [['q', 'Crotchet'], ['e', 'Quaver'], ['s', 'Semiquaver'], ['h', 'Minim'], ['w', 'Semibreve']];
@@ -22,21 +22,23 @@ export function longText(crotchets, [, low]) {
   return `${part ? (whole || '') + part : Math.round(n * 100) / 100} ${unit}${n > 1 ? 's' : ''}`;
 }
 
-// view(onFull): makes the music window, which shows the sheet with the beat on it (beatview.js).
-export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
+// view(onFull, onMove): makes the music window, which shows the sheet with the beat on it (beatview.js).
+// held: it is on the banner. onDone(beat, where): where.held says if it is there now, and where.set if it was dragged into place.
+export function openBeatEditor(root, beat, { isNew, held = false, view, onDone, onClose }) {
   let b = copy(beat), sel = null, tapped = false, cur, custom = !TIMES.some(t => t.join() === b.ts.join()), typing = false, panel = null;
   if (!b.bars.length) b.bars = [[]];
+  let where = { held, set: false };
   const start = JSON.stringify(b), undo = [];
   const toEnd = () => { cur = { b: b.bars.length - 1, i: b.bars[b.bars.length - 1].length }; };
   toEnd();
 
   // ---------- changing the bars ----------
   const noteAt = p => (p && b.bars[p.b] && b.bars[p.b][p.i]) || null;
-  const step = fn => { undo.push(JSON.stringify({ b, sel, tapped, cur })); if (undo.length > 200) undo.shift(); fn(); draw(); };
+  const step = fn => { undo.push(JSON.stringify({ b, sel, tapped, cur, where })); if (undo.length > 200) undo.shift(); fn(); draw(); };
   function doUndo() {
     const u = undo.pop();
     if (!u) return;
-    ({ b, sel, tapped, cur } = JSON.parse(u));
+    ({ b, sel, tapped, cur, where } = JSON.parse(u));
     custom = !TIMES.some(t => t.join() === b.ts.join());
     draw();
   }
@@ -67,7 +69,7 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
   function putIn(notes, whole) {
     clearOfTriplet();
     const bar = b.bars[cur.b], atEnd = cur.i === bar.length;
-    const next = atEnd && bar.length && (barLeft(bar, b) <= 0 || whole);
+    const next = atEnd && bar.length && (barLeft(bar, timeAt(b, cur.b)) <= 0 || whole);
     if (next && b.bars.length >= MAX_BARS) return toast(`A beat can have up to ${MAX_BARS} bars. Make a second beat for more.`);
     if (!next && whole && bar.length) return toast('A whole bar rest needs a bar of its own');
     step(() => {
@@ -77,7 +79,7 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
       sel = { b: cur.b, i: cur.i - 1 };
       // this bar is full now: carry on in the next one if it has room
       const after = b.bars[cur.b + 1];
-      if (cur.i === b.bars[cur.b].length && barLeft(b.bars[cur.b], b) <= 0 && after && barLeft(after, b) > 0) cur = { b: cur.b + 1, i: after.length };
+      if (cur.i === b.bars[cur.b].length && barLeft(b.bars[cur.b], timeAt(b, cur.b)) <= 0 && after && barLeft(after, timeAt(b, cur.b + 1)) > 0) cur = { b: cur.b + 1, i: after.length };
     });
   }
   function toggle(key) {
@@ -124,6 +126,21 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
   }
   function noRepeat() { step(() => { b.reps = b.reps.filter(r => r !== repeatAt(b, repBar)); if (!b.reps.length) delete b.reps; }); panel = null; draw(); }
   const setRepeat = (key, to) => step(() => { const r = repeatAt(b, repBar); r[key] = to; repBar = r.a; });
+
+  // ---------- time signature changes (v1.85.0, Muz) ----------
+  // The bar the next note goes in, or the bar of the chosen note
+  const barNext = () => {
+    if (tapped && sel) return sel.b;
+    const bar = b.bars[cur.b];
+    return cur.i === bar.length && bar.length && barLeft(bar, timeAt(b, cur.b)) <= 0 && cur.b + 1 < MAX_BARS ? cur.b + 1 : cur.b;
+  };
+  const lastBar = () => (b.bars[b.bars.length - 1].length && b.bars.length < MAX_BARS ? b.bars.length : b.bars.length - 1);      // a change can start a new bar
+  let timeBar = 1, oneBar = false, ownTime = false;
+  function openTimes(k) { timeBar = Math.max(1, k); panel = 'time'; const c = changeAt(b, timeBar); ownTime = !!c && !TIMES.some(t => t.join() === c.ts.join()); draw(); }
+  const newTime = (ts, only = changeAt(b, timeBar) ? isOneBar(b, timeBar) : oneBar) => step(() => {
+    if (ts && timeBar === b.bars.length) { b.bars.push([]); cur = { b: timeBar, i: 0 }; tapped = false; }
+    changeTime(b, timeBar, ts, only);
+  });
   function remove() {
     const n = noteAt(sel), t = inTriplet();
     if (!n) return;
@@ -146,7 +163,11 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
     if (b.bars.length >= MAX_BARS && b.bars[b.bars.length - 1].length) return toast(`A beat can have up to ${MAX_BARS} bars`);
     step(() => {
       const c = copy(b.bars[from]);
-      if (!b.bars[from + 1] || b.bars[from + 1].length) insertBar(b, from + 1, c); else b.bars[from + 1] = c;
+      if (!b.bars[from + 1] || b.bars[from + 1].length) {
+        const wait = changeAt(b, b.bars.length);                   // the copy is in the same time: a change that waits, waits for the bar after
+        insertBar(b, from + 1, c);
+        if (wait && from + 2 === b.bars.length) wait.k++;
+      } else b.bars[from + 1] = c;
       sel = { b: from + 1, i: c.length - 1 }; tapped = false; cur = { b: from + 1, i: c.length };
     });
   }
@@ -164,7 +185,7 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
     if (!n || n.r || !n.t) return;
     setName(n.t.endsWith(s) ? n.t.slice(0, -1) : n.t.replace(/[♯♭]$/, '') + s);
   }
-  const setTime = ts => step(() => { b.ts = ts; b.grp = groupChoices(ts)[0] || null; });
+  const setTime = ts => step(() => { b.ts = ts; b.grp = groupChoices(ts)[0] || null; tidyTimes(b); });
 
   // ---------- the screen ----------
   const btn = (cls, onclick, ...kids) => h('button', { class: cls, onclick }, ...kids);
@@ -183,13 +204,15 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
   const marks = { dot: mark('dot', 'Dot'), tie: mark('tie', 'Tie'), acc: mark('acc', 'Accent') };
   const panelBtn = (key, name, fn) => h('button', { class: 'bt-note mark', 'aria-label': name, onclick: fn }, signSvg(key), h('span', null, name));
   const trBtn = panelBtn('tr', 'Triplet', () => { panel = panel === 'tr' ? null : 'tr'; draw(); show(); }), repBtn = panelBtn('rep', 'Repeat', () => { if (panel === 'rep') { panel = null; draw(); } else { openRepeat(barNow()); show(); } });
+  const timeBtn = panelBtn('time', 'Time change', () => { if (panel === 'time') { panel = null; draw(); } else { openTimes(barNext()); show(); } });
   const more = h('div', { class: 'bt-more' }), show = () => { if (panel) more.scrollIntoView({ block: 'nearest' }); };      // on a phone it opens below the screen
   const copyBtn = btn('bt-note mark', copyBar, icon('copy'), h('span', null, 'Copy bar')), delBtn = btn('bt-note mark danger', remove, icon('bin'), h('span', null, 'Delete note'));
   const names = h('div', { class: 'bt-names' }), look = h('div', { class: 'bt-look' });
-  const music = view(on => el.classList.toggle('full', on));
-  const hint = zoomHint(music.el, { title: 'Beat editor', times: { key: 'mpt.beatHint', max: 3 },
-    zoom: () => [['Pinch', 'zooms the sheet in and out.'], ['One finger', 'moves it.'], ['Normal size', 'goes back, with the beat in the middle. “Show the beat” is there when the beat is out of sight.']],
+  const music = view(on => el.classList.toggle('full', on), to => step(() => { b.x = to.x; b.y = to.y; where = { held: to.held, set: true }; }));
+  const hint = zoomHint(music.el, { title: 'Beat editor', times: { key: 'mpt.beatHint2', max: 3 }, says: () => 'Drag the beat to place it · pinch to zoom',
+    zoom: () => [['Pinch', 'zooms the sheet in and out.'], ['One finger', 'moves it, anywhere but on the beat.'], ['Normal size', 'goes back, with the beat in the middle. “Show the beat” is there when the beat is out of sight.']],
     points: () => [
+      ['Drag the beat', 'to put it where you want it. Dropped on the banner, it stays on the banner.'],
       ['Full sheet', 'gives the sheet the whole screen. “Back to notes” returns, and nothing is lost.'],
       ['The blue ‹ ›', 'show the song’s other pages.'],
       ['Tap a note', 'at the top to change or delete it.'],
@@ -202,14 +225,14 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
     h('div', { class: 'bt-main' }, h('div', { class: 'bt-body' }, customRow, strip,
       h('div', { class: 'bt-hint' }, prev, next, says, afterBtn), tabs,
       part('Notes', '', h('div', { class: 'bt-row' }, ...NOTES.map(noteBtn(0))), h('div', { class: 'bt-row' }, ...RESTS.map(noteBtn(1))),
-        h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, trBtn, repBtn, copyBtn, delBtn), more),
+        h('div', { class: 'bt-row marks' }, marks.dot, marks.tie, marks.acc, trBtn, repBtn, timeBtn, copyBtn, delBtn), more),
       part('Names', 'Name', names),
       part('Look', '', look)), music.el));
   root.append(el);
   strip.addEventListener('click', e => {
     const svg = strip.querySelector('svg'), r = svg.getBoundingClientRect(), L = strip.layout, x = (e.clientX - r.left) / r.width * L.w;
     const sign = L.signs.find(q => x >= q.x && x < q.x + q.w);
-    if (sign) { el.dataset.tab = 'Notes'; return openRepeat(sign.b); }     // a repeat sign: change that repeat
+    if (sign) { el.dataset.tab = 'Notes'; return sign.time ? openTimes(sign.b) : openRepeat(sign.b); }     // a repeat sign or a time signature: change that
     const hit = L.notes.find(n => x >= n.x - .7 && x < n.x + n.w - .7);
     if (hit) return choose({ b: hit.b, i: hit.i });
     let k = L.bars.findIndex(q => x < q.x + q.w + .5);             // the space at the end of a bar: carry on there
@@ -228,7 +251,7 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
     L.bars.forEach((q, k) => {
       if (q.left < 0) under.push(svgEl('rect', { class: 'over', x: q.x, y: .1, width: q.w - .1, height: bottom, rx: .5 }));
       if (q.gap) under.push(svgEl('rect', { class: 'gap', x: q.end - .2, y: 1.3 + lift, width: q.gap, height: 4.4, rx: .5 }));
-      const msg = !q.left ? `✓ Bar ${k + 1}` : `Bar ${k + 1}: ${longText(Math.abs(q.left), b.ts)} ${q.left > 0 ? 'left' : 'over'}`;
+      const msg = !q.left ? `✓ Bar ${k + 1}` : `Bar ${k + 1}: ${longText(Math.abs(q.left), timeAt(b, k).ts)} ${q.left > 0 ? 'left' : 'over'}`;
       svg.append(svgEl('text', { class: 'say ' + (!q.left ? 'ok' : q.left > 0 ? 'short' : 'over'), x: q.x + q.w / 2, y: L.h + 1.6, 'text-anchor': 'middle', 'font-size': Math.max(.9, Math.min(1.4, q.w / msg.length / .58)), 'font-weight': 700 }, msg));
     });
     const s = sel && L.notes.find(n => n.b === sel.b && n.i === sel.i);
@@ -244,25 +267,30 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
       if (s && (s.x * sp < strip.scrollLeft || (s.x + s.w) * sp > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = s.x * sp - strip.clientWidth / 2;
     }
   }
+  const chip = (on, label, fn, aria) => h('button', { class: 'btn' + (on ? ' on' : ''), 'aria-pressed': String(!!on), 'aria-label': aria || null, onclick: fn }, label);
+  // Any other time signature. t: the time as it is, { ts, grp }
+  function ownTimes(t, set) {
+    const [top, low] = t.ts, ways = groupChoices(t.ts);
+    return [h('span', null, 'Top'), chip(false, '−', () => top > 1 && set([top - 1, low]), 'Top number down'), h('b', { class: 'bt-top' }, String(top)), chip(false, '+', () => top < 32 && set([top + 1, low]), 'Top number up'),
+      h('span', null, 'Bottom'), ...[2, 4, 8, 16].map(n => chip(n === low, String(n), () => n !== low && set([top, n]), 'Bottom ' + n)),
+      ...(ways.length > 1 ? [h('span', null, 'Join'), ...ways.map(w => chip((t.grp || []).join() === w.join(), w.join('+'), () => step(() => { t.grp = w; })))] : [])];
+  }
   function drawTimes() {
-    const is = t => t.join() === b.ts.join(), chip = (on, label, fn, aria) => h('button', { class: 'btn' + (on ? ' on' : ''), 'aria-pressed': String(!!on), 'aria-label': aria || null, onclick: fn }, label);
+    const is = t => t.join() === b.ts.join();
     times.replaceChildren(...TIMES.map(t => chip(is(t) && !custom, t.join('/'), () => { custom = false; is(t) ? draw() : setTime(t); })),
       chip(custom, custom ? b.ts.join('/') + ' custom' : 'Custom', () => { custom = true; draw(); }));
     customRow.hidden = !custom;
     if (!custom) return;
-    const [top, low] = b.ts, ways = groupChoices(b.ts);
-    customRow.replaceChildren(h('span', null, 'Top'), chip(false, '−', () => top > 1 && setTime([top - 1, low]), 'Top number down'), h('b', { class: 'bt-top' }, String(top)), chip(false, '+', () => top < 32 && setTime([top + 1, low]), 'Top number up'),
-      h('span', null, 'Bottom'), ...[2, 4, 8, 16].map(n => chip(n === low, String(n), () => n !== low && setTime([top, n]), 'Bottom ' + n)),
-      ...(ways.length > 1 ? [h('span', null, 'Join'), ...ways.map(w => chip((b.grp || []).join() === w.join(), w.join('+'), () => step(() => { b.grp = w; })))] : []));
+    customRow.replaceChildren(...ownTimes(b, setTime));
   }
   function drawMore() {
     more.hidden = !panel;
     el.classList.toggle('has-more', !!panel);
-    trBtn.classList.toggle('on', panel === 'tr' || !!inTriplet()); repBtn.classList.toggle('on', panel === 'rep');
+    trBtn.classList.toggle('on', panel === 'tr' || !!inTriplet()); repBtn.classList.toggle('on', panel === 'rep'); timeBtn.classList.toggle('on', panel === 'time');
     if (panel === 'tr') {
       const t = inTriplet(), n = tapped && noteAt(sel) && !t ? canJoin(b.bars[sel.b], sel.i) : 0;
       more.className = 'bt-more tr';
-      more.replaceChildren(...SHAPES.map(([name, s]) => h('button', { class: 'bt-note mark', 'aria-label': 'Triplet: ' + name, onclick: () => addTriplet(s) }, shapeSvg(s), h('small', null, 'in ' + longText(s.reduce((a, q) => a + written(q), 0) * 2 / 3, b.ts)))),
+      more.replaceChildren(...SHAPES.map(([name, s]) => h('button', { class: 'bt-note mark', 'aria-label': 'Triplet: ' + name, onclick: () => addTriplet(s) }, shapeSvg(s), h('small', null, 'in ' + longText(s.reduce((a, q) => a + written(q), 0) * 2 / 3, timeAt(b, barNext()).ts)))),
         ...(t ? [btn('btn wide', noTriplet, 'Take the 3 off')] : n ? [btn('btn wide', joinTriplet, `Make these ${n} notes a triplet`)] : []));
     } else if (panel === 'rep') {
       const r = repeatAt(b, repBar);
@@ -274,6 +302,17 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
       more.className = 'bt-more rep';
       more.replaceChildren(pick('From bar', String(r.a + 1), free(r.a - 1), r.a < r.z, 'a', 1), pick('To bar', String(r.z + 1), r.z > r.a, full(r.z + 1), 'z', 1),
         pick('Times', r.n > 1 ? '×' + r.n : 'No number', r.n > 1, r.n < MAX_TIMES, 'n', 1), btn('btn', noRepeat, 'No repeat'));
+    } else if (panel === 'time') {
+      const k = timeBar = Math.max(1, Math.min(timeBar, lastBar())), c = changeAt(b, k), now = timeAt(b, k), one = c ? isOneBar(b, k) : oneBar, to = by => openTimes(k + by);
+      const which = on => () => { oneBar = on; if (c && on !== one) newTime(c.ts, on); else draw(); };
+      more.className = 'bt-more rep time';
+      more.replaceChildren(h('div', { class: 'bt-pick' }, h('span', null, 'At bar'), h('button', { class: 'btn', 'aria-label': 'At bar down', disabled: k <= 1, onclick: () => to(-1) }, '−'), h('b', null, String(k + 1)),
+        h('button', { class: 'btn', 'aria-label': 'At bar up', disabled: k >= lastBar(), onclick: () => to(1) }, '+')),
+      h('div', { class: 'bt-pick' }, ...TIMES.map(t => chip(!ownTime && t.join() === now.ts.join(), t.join('/'), () => { ownTime = false; if (t.join() === timeAt(b, k - 1).ts.join()) c ? newTime(null) : draw(); else newTime(t); }, `Bar ${k + 1} in ${t.join('/')}`)),
+        chip(ownTime, ownTime ? now.ts.join('/') + ' custom' : 'Custom', () => { ownTime = true; draw(); }, `Bar ${k + 1} in a custom time`)),
+      ...(ownTime ? [h('div', { class: 'bt-custom' }, ...ownTimes(now, newTime))] : []),
+      h('div', { class: 'bt-pick' }, chip(!one, 'From here on', which(false)), chip(one, 'This bar only', which(true))),
+      h('button', { class: 'btn', disabled: !c, onclick: () => { ownTime = false; newTime(null); } }, 'No change'));
     }
   }
   function drawNames() {
@@ -307,16 +346,16 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
     afterBtn.hidden = !(tapped && n);
     prev.disabled = isEmpty(b) || (!!sel && tapped && sel.b === 0 && sel.i === 0); next.disabled = !sel || (!tapped && sel.b === b.bars.length - 1 && sel.i === b.bars[sel.b].length - 1);
     for (const l of longs) {
-      l.small.textContent = l.d === 'b' ? 'fills the bar' : longText(noteLong({ d: l.d }, b), b.ts);
+      l.small.textContent = l.d === 'b' ? 'fills the bar' : longText(noteLong({ d: l.d }, b), timeAt(b, barNext()).ts);
       l.el.classList.toggle('on', !!n && n.d === l.d && !!n.r === !!l.r);
     }
     marks.dot.disabled = !n || n.d === 'b'; marks.tie.disabled = marks.acc.disabled = !pitch;
     for (const k of ['dot', 'tie', 'acc']) marks[k].classList.toggle('on', !!n && !!n[k]);
-    delBtn.disabled = !n; copyBtn.disabled = isEmpty(b);
+    delBtn.disabled = !n; copyBtn.disabled = timeBtn.disabled = isEmpty(b);
     [...tabs.children].forEach(t => t.classList.toggle('on', t.textContent === el.dataset.tab));
-    music.show(isEmpty(b) ? { ...b, bars: [[]] } : tidy(b));
+    music.show(isEmpty(b) ? { ...b, bars: [[]] } : tidy(b), where);
   }
-  const tidy = x => { const c = copy(x); for (let k = c.bars.length - 1; k >= 0; k--) if (!c.bars[k].length) removeBar(c, k); return c; };
+  const tidy = x => { const c = copy(x); for (let k = c.bars.length - 1; k >= 0; k--) if (!c.bars[k].length) removeBar(c, k); if (c.tms) tidyTimes(c, true); return c; };
 
   // ---------- keys (Muz) ----------
   // Arrows from a Bluetooth keyboard, or the pedal, go from note to note and never turn the page behind.
@@ -340,7 +379,7 @@ export function openBeatEditor(root, beat, { isNew, view, onDone, onClose }) {
     const inp = names.querySelector('input');                      // still typing a name: keep it
     if (inp && noteAt(sel)) { const v = inp.value.trim(); if (v) noteAt(sel).t = v; else delete noteAt(sel).t; }
     const out = copy(tidy(b));
-    close(); onDone(out);
+    close(); onDone(out, where);
   }
   async function cancel() {
     if (JSON.stringify(b) !== start && !await confirmBox(isNew ? 'Leave without this beat?' : 'Leave without your changes?', isNew ? 'It has not been put on the sheet.' : 'The beat on the sheet stays as it was.', 'Leave', true, 'Keep editing')) return;
