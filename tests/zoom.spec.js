@@ -106,7 +106,7 @@ test('Check: a pinch zooms both sheets together, and the pedal turns their pages
 
   await page.keyboard.press('ArrowRight');
   await expect(lbl).toHaveText(/Page 2 of/);
-  await expect.poll(async () => Math.round((await both.nth(1).boundingBox()).width)).toBe(Math.round(before[1].width));
+  await expect.poll(async () => Math.round((await both.nth(1).boundingBox())?.width)).toBe(Math.round(before[1].width));   // no size for an instant while the new page goes in: look again
   await page.waitForTimeout(200);
   await page.keyboard.press('ArrowLeft');
   await expect(lbl).toHaveText(/Page 1 of/);
@@ -172,7 +172,7 @@ test('Check: the blue ‹ › stay put while zoomed, turn the page and go back t
   expect(await btn('Next page').boundingBox()).toEqual(next);
   await btn('Next page').click();
   await expect(lbl).toHaveText(/Page 2 of/);
-  expect(await width(both.first())).toBeCloseTo(before.width, 0);
+  await expect.poll(async () => Math.round((await both.first().boundingBox())?.width)).toBe(Math.round(before.width));
   await expect(btn('Normal size')).toBeHidden();
   await pinch(page, '.ck-page', [before.x + 120, before.y + 150]);
   await expect(btn('Previous page')).toBeVisible();
