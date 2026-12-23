@@ -45,7 +45,7 @@ export function startPlay(songIds, { title = '', startSong = 0, startPage = 0, s
   P.dotEl = h('span', { class: 'btn pedal-pill', style: { border: 0, background: 'none', padding: '0 6px' }, title: 'Pedal' }, h('span', { class: 'dot' }));
   P.ytBtn = h('button', { class: 'btn play-yt', hidden: true, onclick: () => openVideo(P.songs[P.si]) }, ytIcon(), 'YouTube');
   // Edit the song on show without leaving the set (Muz, v1.67.0). Hidden by Simple, like every other Edit Song button.
-  P.editBtn = h('button', { class: 'btn edit-song-btn', hidden: !onEdit, onclick: editSong, 'aria-label': 'Edit Song' }, icon('editsong'), h('span', { class: 'es-lbl' }, 'Edit Song'));
+  P.editBtn = h('button', { class: 'btn edit-song-btn', hidden: !onEdit, onclick: () => editSong(), 'aria-label': 'Edit Song' }, icon('editsong'), h('span', { class: 'es-lbl' }, 'Edit Song'));
   // Landscape page view (Muz, v1.49.0): Half page (top then bottom), Whole page, or 2 pages side by side.
   // Tapping the lit one moves on to the next choice (on a phone only the lit one shows).
   P.viewSw = h('div', { class: 'view-sw', role: 'group', 'aria-label': 'Landscape page view' },
@@ -188,8 +188,8 @@ function backToSet(i = null) {
 
 // Edit Song opens on top of Play, which stays open underneath: same set, same song, same page, and the
 // floating video carries on. onEdit gets the page on show, done() to come back to the sheet (safe to call
-// twice), and reopen() to edit the same song again (after its sheet was switched).
-function editSong() {
+// twice), and reopen(back) to edit the same song again (after its sheet was switched). back: where the editor was.
+function editSong(back = null) {
   if (!P || P.editing || !P.onEdit) return;
   const session = P, song = P.songs[P.si];
   P.editing = true;
@@ -197,7 +197,7 @@ function editSong() {
   setPedalHandler(null);
   // Half page: the editor opens as wide as the sheet being read, at the same lines (v1.70.0)
   const L = asVid(song) ? null : layout(song, P.pi), read = L && L.stops.length > 1 ? { top: L.stops[P.hi] / L.dh } : null;
-  P.onEdit(song, { page: P.pi, read, done: () => { if (P === session) backToSheet(); }, reopen: () => { if (P === session) { P.editing = false; editSong(); } } });
+  P.onEdit(song, { page: back ? back.page : P.pi, read: back ? null : read, back, done: () => { if (P === session) backToSheet(); }, reopen: back => { if (P === session) { P.editing = false; editSong(back); } } });
 }
 function backToSheet() {
   const song = P.songs[P.si];

@@ -150,3 +150,123 @@ test('Shift with the arrows highlights as before, and the words box follows the 
   await page.keyboard.press('ArrowRight');   // a plain arrow still ends the highlight
   const [a, b] = await at(); expect(a).toBe(b);
 });
+
+// v1.90.0, Muz: “Highlighting the words in the editor using arrow keys needs to work correctly like a normal text editor.”
+// Safari forgot the column when the highlight passed a short or empty line.
+test('Shift with the arrows works like any text editor: columns, words, ends of lines, and back again', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  const T = ['[Verse]', 'A long made up line, 1st one', 'x', '', 'Another long made up line here', 'don’t stop 👍🏽 now'], text = T.join('\n');
+  await page.locator(WORDS).fill(text);
+  const start = n => T.slice(0, n).join('\n').length + (n ? 1 : 0);
+  const at = () => page.locator(WORDS).evaluate(t => [t.selectionStart, t.selectionEnd, t.selectionStart === t.selectionEnd ? '' : t.selectionDirection]);
+  const go = async (from, ...keys) => { await select(page, from, from); for (const k of keys) await page.keyboard.press('Shift+' + k); return at(); };
+  const D = 'ArrowDown', U = 'ArrowUp', L = 'ArrowLeft', R = 'ArrowRight', a = start(1) + 20;
+  expect(await go(a, D, D, D), 'down past the short lines, back in the same column').toEqual([a, start(4) + 20, 'forward']);
+  expect(await go(a, D, D, D, U, U, U), 'and all the way back').toEqual([a, a, '']);
+  expect(await go(start(4) + 20, U, U, U)).toEqual([start(1) + 20, start(4) + 20, 'backward']);
+  expect(await go(a, D, R, D), 'a step sideways sets a new column').toEqual([a, start(4), 'forward']);
+  expect(await go(a, R, R, R, L)).toEqual([a, a + 2, 'forward']);
+  expect(await go(a, R, L, L)).toEqual([a - 1, a, 'backward']);
+  expect(await go(start(0) + 3, U)).toEqual([0, 3, 'backward']);
+  expect(await go(start(5) + 2, D)).toEqual([start(5) + 2, text.length, 'forward']);
+  expect(await go(a, 'Alt+ArrowRight')).toEqual([a, start(1) + 24, 'forward']);
+  expect(await go(a, 'Alt+ArrowLeft')).toEqual([start(1) + 15, a, 'backward']);
+  expect(await go(start(5), 'Alt+ArrowRight'), 'don’t is one word').toEqual([start(5), start(5) + 5, 'forward']);
+  expect(await go(a, 'Alt+ArrowUp')).toEqual([start(1), a, 'backward']);
+  expect(await go(a, 'Alt+ArrowDown', 'Alt+ArrowDown')).toEqual([a, start(2) + 1, 'forward']);
+  expect(await go(a, 'Meta+ArrowLeft')).toEqual([start(1), a, 'backward']);
+  expect(await go(a, 'Meta+ArrowRight', L)).toEqual([a, start(1) + T[1].length - 1, 'forward']);
+  expect(await go(a, 'Meta+ArrowUp')).toEqual([0, a, 'backward']);
+  expect(await go(a, 'Meta+ArrowDown')).toEqual([a, text.length, 'forward']);
+  expect(await go(a, 'Home', 'End')).toEqual([a, start(1) + T[1].length, 'forward']);
+  expect(await go(start(5) + 11, R), 'an emoji is one letter').toEqual([start(5) + 11, start(5) + 15, 'forward']);
+  // typing replaces what is highlighted, and a plain arrow ends it
+  await go(a, 'Alt+ArrowRight'); await page.keyboard.type('Z');
+  expect(await page.locator(WORDS).inputValue()).toBe(text.slice(0, a) + 'Z' + text.slice(start(1) + 24));
+  await go(a, D, D); await page.keyboard.press(R);
+  const [s, e] = await at(); expect(s).toBe(e);
+});
+
+test('a tap or a plain arrow forgets the old column, and a highlight made by hand is stretched from the right end', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  const T = ['A long made up line', 'x', 'Another long line'];
+  await page.locator(WORDS).fill(T.join('\n'));
+  const at = () => page.locator(WORDS).evaluate(t => [t.selectionStart, t.selectionEnd]);
+  await select(page, 12, 12); await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('ArrowRight');                       // at the end of the x
+  expect(await at()).toEqual([21, 21]);
+  await page.keyboard.press('Shift+ArrowDown');
+  expect(await at()).toEqual([21, 23]);
+  await page.locator(WORDS).evaluate(t => t.setSelectionRange(7, 11, 'backward'));
+  await page.keyboard.press('Shift+ArrowRight');
+  expect(await at()).toEqual([8, 11]);
+  await page.locator(WORDS).evaluate(t => t.setSelectionRange(7, 11, 'forward'));
+  await page.keyboard.press('Shift+ArrowLeft');
+  expect(await at()).toEqual([7, 10]);
+});
+
+// Muz: “If I am one start of line below and then go shift up I expect the whole line above to be highlighted. Not just from where the cursor was before.”
+test('from the start of a line, Shift with Up or Down takes the whole line, however the cursor got there', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  const T = ['A long made up line', 'Another long made up line', 'One more made up line', 'x'], start = n => T.slice(0, n).join('\n').length + (n ? 1 : 0);
+  await page.locator(WORDS).fill(T.join('\n'));
+  const at = () => page.locator(WORDS).evaluate(t => [t.selectionStart, t.selectionEnd]), press = async (...keys) => { for (const k of keys) await page.keyboard.press(k); };
+  const tap = async (line, col) => {
+    const [x, y] = await page.locator(WORDS).evaluate((t, [line, col]) => { const r = t.getBoundingClientRect(), c = getComputedStyle(t), g = document.createElement('canvas').getContext('2d'); g.font = c.font;
+      return [r.x + parseFloat(c.paddingLeft) + 1 + parseFloat(c.borderLeftWidth) + g.measureText('x').width * col, r.y + parseFloat(c.paddingTop) + parseFloat(c.lineHeight) * (line + .5)]; }, [line, col]);
+    await page.mouse.click(x, y);
+  };
+  const above = [start(1), start(2)], own = [start(2), start(3)];
+  const ways = {
+    'tapped': () => tap(2, 0),
+    'tapped after going down from the middle of a line': async () => { await tap(0, 12); await press('ArrowDown', 'ArrowDown'); await tap(2, 0); },
+    'tapped after a highlight from the middle of a line': async () => { await tap(0, 12); await press('Shift+ArrowDown', 'Shift+ArrowDown'); await tap(2, 0); },
+    'walked there': async () => { await tap(1, 4); await press('ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft'); },
+    'jumped there': async () => { await tap(1, 12); await press('ArrowDown', 'Meta+ArrowLeft'); },
+    'put there without a tap or a key, as the iPad’s space bar does': async () => { await tap(1, 0); await press('Meta+ArrowRight', 'ArrowDown'); await select(page, start(2), start(2)); await page.waitForTimeout(50); },
+  };
+  for (const [how, go] of Object.entries(ways)) {
+    await go(); expect(await at(), how).toEqual([start(2), start(2)]);
+    await press('Shift+ArrowUp'); expect(await at(), how + ', up').toEqual(above);
+    await press('Shift+ArrowDown'); expect(await at(), how + ', and back').toEqual([start(2), start(2)]);
+    await go();
+    await press('Shift+ArrowDown'); expect(await at(), how + ', down').toEqual(own);
+  }
+});
+
+test('the arrows without Shift move like any text editor: columns, words, ends, and out of a highlight', async ({ page }) => {
+  await openWords(page, { width: 834, height: 1194 });
+  const T = ['A long made up line', 'x', '', 'Another long made up line'], text = T.join('\n'), start = n => T.slice(0, n).join('\n').length + (n ? 1 : 0);
+  await page.locator(WORDS).fill(text);
+  const at = () => page.locator(WORDS).evaluate(t => (t.selectionStart === t.selectionEnd ? t.selectionStart : [t.selectionStart, t.selectionEnd]));
+  const go = async (a, b, ...keys) => { await select(page, a, b); for (const k of keys) await page.keyboard.press(k); return at(); };
+  const D = 'ArrowDown', U = 'ArrowUp', L = 'ArrowLeft', R = 'ArrowRight';
+  expect(await go(12, 12, D, D, D)).toBe(start(3) + 12);
+  expect(await go(12, 12, D, D, D, U, U, U)).toBe(12);
+  expect(await go(12, 12, D, 'Shift+' + D, 'Shift+' + D), 'the column carries on into a highlight').toEqual([start(1) + 1, start(3) + 12]);
+  expect(await go(4, 9, L)).toBe(4);
+  expect(await go(4, 9, R)).toBe(9);
+  expect(await go(start(3) + 4, start(3) + 9, U, U, U), 'up goes from the start of a highlight').toBe(4);
+  expect(await go(2, 6, D, D, D), 'down goes from its end').toBe(start(3) + 6);
+  expect(await go(4, 4, U)).toBe(0);
+  expect(await go(start(3) + 3, start(3) + 3, D)).toBe(text.length);
+  expect(await go(start(1), start(1), L)).toBe(start(1) - 1);
+  expect(await go(3, 3, 'Alt+' + R)).toBe(6);
+  expect(await go(9, 9, 'Alt+' + L)).toBe(7);
+  expect(await go(9, 9, 'Meta+' + L)).toBe(0);
+  expect(await go(9, 9, 'Meta+' + R, D)).toBe(start(1) + 1);
+  expect(await go(9, 9, 'Meta+' + D)).toBe(text.length);
+  await expect(page.locator('.pc-cur-line')).toBeVisible();        // the thick cursor follows
+});
+
+test('Edit Song: when a highlight in a text box makes the browser scroll, the sheet moves by that much and taps still land', async ({ page }) => {
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.locator('.song-row', { hasText: 'Example Song One' }).locator('.edit-song-btn').click();
+  await expect(page.locator('.ed .rail-page')).toHaveText('Page 1 of 2');
+  await page.waitForTimeout(500);
+  const top = () => page.locator('.ed .page-area').evaluate(e => e.getBoundingClientRect().top), was = await top();
+  await page.locator('.ed .ed-stage').evaluate(s => { s.append(Object.assign(document.createElement('i'), { style: 'position:absolute;top:0;width:1px;height:' + (s.clientHeight + 90) + 'px' })); s.scrollTop = 40; });
+  await expect.poll(() => page.locator('.ed .ed-stage').evaluate(s => s.scrollTop)).toBe(0);
+  expect(await top()).toBeCloseTo(was - 40, 0);
+});
