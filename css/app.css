@@ -1005,8 +1005,8 @@ body.simple .song-row .name-play { flex: 1 1 auto !important; }
 .pc-seg { display: flex; gap: 6px; align-items: center; }
 .pc-seg .lbl { color: var(--muted); margin-right: 4px; }
 .pc-seg .btn.on { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
-.pc-prev-wrap { background: var(--panel2); border-radius: 14px; padding: 8px 12px 12px; }
-.pc-prev-head { color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .04em; margin-bottom: 6px; }
+.pc-prev-wrap { background: var(--panel2); border-radius: 14px; padding: 6px; }
+.pc-prev-head { color: var(--muted); font-size: 13px; font-weight: 700; margin: 0 4px 4px; text-align: center; line-height: 18px; }
 .pc-prev { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 120px; }
 .pc-prev canvas { box-shadow: 0 2px 10px rgba(0,0,0,.5); border-radius: 2px; }
 .pc-empty { margin: 30px 0; }
@@ -1078,8 +1078,6 @@ body.simple .search-row .sel-icon { display: none !important; }
 .pc-size { display: flex; align-items: center; gap: 8px; margin-bottom: -4px; }
 .pc-size .lbl { color: var(--muted); font-size: 13px; font-weight: 600; }
 .pc-tsz { min-width: 28px; text-align: center; }
-.pc-pgnav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 8px; }
-.pc-pgnav[hidden] { display: none; }
 .pc-prev canvas[hidden] { display: none; }
 .pc-headbtns { flex-wrap: wrap; justify-content: flex-end; }
 /* Setlists name row (v1.50.1): Select icon, set name that looks like a title (not a search box), Save / Cancel */
@@ -1138,7 +1136,6 @@ body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !im
 }
 
 /* Paste / Make standard window on iPad: words left, sheet right (v1.51.0, Muz) */
-.pc-pgnav .pc-pgbtn { min-height: 52px; min-width: 120px; font-size: 18px; font-weight: 700; padding: 0 22px; }
 .pc-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 @media (min-width: 701px) and (min-height: 501px) {
   .pc-modal { max-width: none !important; width: 98vw !important; height: 94dvh; max-height: 94dvh; }
@@ -1149,7 +1146,6 @@ body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !im
 }
 @media (max-width: 700px), (max-height: 500px) {
   .pc-split { display: flex; flex-direction: column; gap: 10px; }
-  .pc-pgnav .pc-pgbtn { min-height: 44px; min-width: 96px; font-size: 16px; }
 }
 .pc-splitter { display: none; }
 @media (min-width: 701px) and (min-height: 501px) {
@@ -1232,8 +1228,6 @@ body.simple .song-row .sheet-kind { margin-left: 4px; }
   .ed-rail { padding-right: 4px; flex-wrap: wrap-reverse; }
   .ed-rail .rail-btn.done { position: absolute; right: 8px; top: 4px; }
 }
-.pc-taphint { color: var(--amber); font-size: 14px; font-weight: 600; margin: -2px 0 8px; }
-.pc-taphint[hidden] { display: none; }
 
 /* ✕ clear button inside text boxes (artist boxes, Tidy, paste names; Muz v1.63.0) */
 .clr-wrap { position: relative; display: block; min-width: 0; width: 100%; }
@@ -1279,18 +1273,11 @@ body.simple .play-bar .edit-song-btn { display: none !important; }
 }
 
 /* Zoom the sheet beside the words (v1.68.0, Muz) */
-.pc-prev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-bottom: 8px; }
-.pc-prev-top .pc-prev-head { margin: 0; }
-.pc-zbtns { display: flex; gap: 6px; }
-.pc-zbtns[hidden] { display: none; }
-.pc-zbtns .btn { min-width: 44px; min-height: 40px; font-weight: 700; }
-.pc-zbtns .pc-zpct { min-width: 68px; }
-.pc-zbtns { align-items: center; }
-.pc-zlbl { color: var(--amber); font-weight: 700; font-size: 14px; margin-right: 2px; white-space: nowrap; }
 .pc-zoom-box { position: relative; }
 .pc-zcue { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 88%; text-align: center;
   background: rgba(20,22,26,.82); color: var(--amber); font-weight: 700; font-size: 14px; padding: 7px 14px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .pc-zcue[hidden] { display: none; }
+.pc-zoom-box .zoom-pill { right: 10px; bottom: 10px; min-height: 46px; }
 .pc-zoom { position: relative; overflow: hidden; touch-action: pan-x pan-y; cursor: text; flex: none; box-shadow: 0 2px 10px rgba(0,0,0,.5); border-radius: 2px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .pc-zoom.zoomed { touch-action: none; }
 .pc-zoom canvas { display: block; transform-origin: 0 0; box-shadow: none; }
