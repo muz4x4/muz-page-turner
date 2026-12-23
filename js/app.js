@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.73.0';
+export const APP_VERSION = '1.73.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -41,12 +41,16 @@ function fixPageScroll() {
   fixQueued = false;
   if (!window.scrollY && !window.scrollX) return;
   const a = document.activeElement, vv = window.visualViewport;
+  let to = 0;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
-    const r = a.getBoundingClientRect();
-    if (r.bottom + window.scrollY > (vv ? vv.height : window.innerHeight) - 8) return;   // would hide under the keyboard
+    // Everything in the app is pinned to the screen, so a box's place doesn't change as the page slides.
+    // Slide only as far as it takes to clear the keyboard, and never past the top of the box (v1.73.1, Muz).
+    const r = a.getBoundingClientRect(), hidden = r.bottom + 8 - (vv ? vv.height : window.innerHeight);
+    to = Math.max(0, Math.min(hidden, r.top - 8));
+    if (window.scrollY <= to + 1 && !window.scrollX) return;
   }
-  window.scrollTo(0, 0);
-  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  window.scrollTo(0, to);
+  if (document.scrollingElement) document.scrollingElement.scrollTop = to;
 }
 const queueFix = (ms = 0) => { if (fixQueued) return; fixQueued = true; setTimeout(fixPageScroll, ms); };
 window.addEventListener('scroll', () => queueFix(60), { passive: true });
