@@ -12,6 +12,7 @@ import { renderPage, pageSize, composedSize, bannerReady, readyBanner } from './
 import { drawAnnotations, drawStroke, drawBanner, screenLayout, bannerBottom, pageAnn, hasBanner, BANNER_COLORS, INK_COLORS, TEXT_SIZES, INK_WIDTHS } from './annot.js';
 import { BEAT_SIZES, MIN_SIZE, MAX_SIZE, beatSize, beatSvg, isEmpty } from './beat.js';
 import { openBeatEditor } from './beatedit.js';
+import { beatView } from './beatview.js';
 import { saveSong } from './store.js';
 import { setPedalHandler } from './pedal.js';
 import { uid, whyNotSaved } from './db.js';
@@ -881,36 +882,14 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     if (selected === b.id) selected = null;
     fit(true); save(); refreshRail();
   }
-  // A strip of the sheet, or the banner, as wide as the page is in Play, with the beat on it
-  function beatPreview(b, held, middle) {
-    const { w: pw, h: ph } = pageSize(song, pi), W = Math.round(Math.min(innerWidth, innerHeight * pw / ph)), H = W * ph / pw, dpr = Math.min(2, devicePixelRatio || 1);
-    const c = h('canvas'), box = h('div', { class: 'bt-slice', style: { width: W + 'px' } }, c), size = beatSize(b, W);
-    c.width = W * dpr;
-    const ctx = c.getContext('2d');
-    if (held) {
-      const s = { banner: { ...song.banner, beats: bannerBeats().map(q => (q.id === b.id ? b : q)) } }, L = screenLayout(s, W);
-      c.height = Math.ceil((L.h + L.y * 2) * dpr);
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      drawBanner(ctx, s, c.width);
-    } else {
-      const tall = Math.max(70, size.h + 44), top = Math.max(0, Math.min(H - tall, b.y * H - (tall - size.h) / 2)), k = pdfCanvas.width / W;
-      c.height = Math.ceil(tall * dpr);
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      if (pdfCanvas.width && pdfCanvas.height) ctx.drawImage(pdfCanvas, 0, top * k, pdfCanvas.width, tall * k, 0, 0, c.width, c.height);
-      if (isEmpty(b)) { c.style.width = W + 'px'; c.style.height = c.height / dpr + 'px'; return box; }
-      const el = beatSvg(b), x = middle == null ? b.x * W : middle * W - size.w / 2;
-      Object.assign(el.style, { position: 'absolute', left: Math.max(0, Math.min(W - size.w, x)) + 'px', top: (b.y * H - top) + 'px', width: size.w + 'px', height: size.h + 'px' });
-      box.append(el);
-    }
-    c.style.width = W + 'px'; c.style.height = c.height / dpr + 'px';
-    return box;
-  }
   let beatEd = null;
-  function openBeat(b, isNew, held, onDone, middle) {
+  // place(beat): puts it where it goes on the sheet. The editor's music window shows it there while it is made.
+  function openBeat(b, isNew, held, onDone, place) {
     endEdit(); closePanel();
     if (beatEd) return;
     stage.inert = rail.inert = true;
-    beatEd = openBeatEditor(root, b, { isNew, preview: q => beatPreview(q, held, middle), onDone,
+    beatEd = openBeatEditor(root, b, { isNew, onDone,
+      view: onFull => beatView({ song, page: pi, held, onFull, place: q => { q = { ...q }; if (!held) place(q); return q; } }),
       onClose: () => { beatEd = null; stage.inert = rail.inert = false; if (root.isConnected) listen(); } });
   }
   function newBeat() {
@@ -918,30 +897,32 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
     const r = stage.getBoundingClientRect(), at = (px, off, size) => Math.min(1, Math.max(0, (px - off) / (size * view.z)));
     const b = { id: uid(), x: 0, y: at(r.height / 2, view.y + bandPx * view.z, disp.h), s: BEAT_SIZES.m, c: '#111111', box: false, sig: true, ts: [4, 4], grp: null, ...(prefs.beat || {}), bars: [] };
     const middle = at(r.width / 2, view.x, disp.w);
+    const place = q => {
+      const w = beatSize(q, disp.w).w / disp.w;
+      if (w > 0.96) q.s *= 0.96 / w;         // a long one is made to fit the page
+      q.x = middle - beatSize(q, disp.w).w / disp.w / 2;
+      keepIn(q, Math.max(0, coverPx - bandPx) / disp.h);
+    };
     openBeat(b, true, false, out => {
-      const w = beatSize(out, disp.w).w / disp.w;
-      if (w > 0.96) out.s *= 0.96 / w;       // a long one is made to fit the page
-      out.x = middle - beatSize(out, disp.w).w / disp.w / 2;
-      keepIn(out, Math.max(0, coverPx - bandPx) / disp.h);
+      place(out);
       snapshot();
       setPageBeats([...pageBeats(), out]);
       selected = out.id;
       prefs.beat = { c: out.c, box: out.box, sig: out.sig, ts: out.ts, grp: out.grp }; savePrefs();
       renderBeats(); save(); refreshRail();
       toast('Drag it to where you want it. Drag the corner to change its size.');
-    }, middle);
+    }, place);
   }
   function editBeat(b) {
-    const held = onBanner(b);
+    const held = onBanner(b), place = q => { const f = beatSize(q, disp.w).w / disp.w; if (f > 1) q.s /= f; keepIn(q); };
     openBeat(b, false, held, out => {
       if (isEmpty(out)) { removeBeat(b); return; }
       snapshot();
       Object.assign(b, out);
-      const f = beatSize(b, disp.w).w / disp.w;
-      if (!held) { if (f > 1) b.s /= f; keepIn(b); }
+      if (!held) place(b);
       selected = b.id;
       fit(true); save(); refreshRail();
-    });
+    }, place);
   }
 
   function eraseAt(x, y) {

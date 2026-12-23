@@ -7,7 +7,7 @@
 // note = { d: 'w'|'h'|'q'|'e'|'s'|'b', r, dot, tie, acc, tr, t }
 //   semibreve, minim, crotchet, quaver, semiquaver, or 'b' for a whole bar rest. r: a rest. t: the name under it.
 //   tie: held into the next note. tr (v1.82.0): in a triplet. Notes side by side with the same number are one triplet, three in the time of two.
-// reps (v1.82.0, left out when there are none): [{ a, z, n }], bars a to z (from 0) are played n times. They never overlap.
+// reps (v1.82.0, left out when there are none): [{ a, z, n }], bars a to z (from 0) are played n times. n 1 (v1.82.1): the signs with no number. They never overlap.
 // Kept in song.ann[page].beats, or in song.banner.beats once it is put on the banner. Older app versions ignore both.
 import { GLYPHS } from '../vendor/bravura/glyphs.js';
 
@@ -208,11 +208,11 @@ export function beatLayout(b, { edit = false, bare = false } = {}) {
     bars[bi].w = x - from;
     if (rep && rep.z === bi) {                                     // end of a repeat: dots, thin line, thick line, how many times
       d += glyph('dot', x - .1, -.5, 1.1) + glyph('dot', x - .1, .5, 1.1) + rect(x + .64, -2, .16, 4) + rect(x + 1.14, -2, .5, 4);
-      const t = '×' + rep.n, w = nameParts(t).w;
-      names.push({ t, x: x + 2.1, w, y: .78 - y0 });
-      signs.push({ x: x - .3, w: 2.5 + w, b: bi });
+      const t = rep.n > 1 ? '×' + rep.n : '', w = t ? .46 + nameParts(t).w : 0;
+      if (t) names.push({ t, x: x + 2.1, w: w - .46, y: .78 - y0 });
+      signs.push({ x: x - .3, w: 2.1 + w, b: bi });
       bars[bi].sign = x + .3;
-      x += 2.1 + w + (last ? 0 : .8);
+      x += 1.64 + w + (last ? 0 : .8);
     } else if (!last && repeatAt(b, bi + 1) && repeatAt(b, bi + 1).a === bi + 1) x += .2;      // the next repeat's own sign is the bar line
     else if (!(bare && last)) {
       d += last && !edit ? rect(x, -2, .16, 4) + rect(x + .5, -2, .5, 4) : rect(x, -2, .16, 4);
