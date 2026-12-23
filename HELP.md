@@ -137,16 +137,18 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ![Edit Song tools](help/editsong.jpg)
 
-1. What this screen can do
-2. Draw
-3. Text: tap the page to add a box
-4. Erase drawings
-5. Finger draw on or off (Pencil always draws)
-6. Banner: your stage note
-7. Key: change the chords
-8. Make standard: the app’s own clean layout
-9. Fit the page to the width or height
-10. Done
+1. Which sheet the song plays: tap the other one to switch
+2. Edit the words and chords of the standard sheet
+3. See both sheets side by side
+4. What this screen can do
+5. Done
+6. Draw
+7. Text: tap the page to add a box
+8. Erase drawings
+9. Finger draw on or off (Pencil always draws)
+10. Banner: your stage note
+11. Key: change the chords
+12. Fit the page to the width or height
 
 1. Apple Pencil draws, one finger moves the page, a pinch zooms. “Finger draw” lets a finger draw; two fingers then move the page. The ? beside the page number lists the rest.
 2. Drawings and arrows sit under the printed words, so you can still read them. Black on black words is the exception. Text boxes and the banner stay on top.
@@ -162,7 +164,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ![Make standard button in Edit Song](help/std-make.jpg)
 
-1. Make standard (later it says Edit standard)
+1. Make standard. Once made, it says Standard, and one tap switches between the two
 
 ![Check screen: original and standard sheet side by side](help/check.jpg)
 
@@ -188,14 +190,15 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 9. Save and go back to the comparison
 10. Save it (your original is kept)
 
-1. The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”. Scanned pages (pictures) can’t be read.
+1. The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”, at the top. Scanned pages (pictures) can’t be read.
 2. The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets. The blue ‹ › buttons and the pedal turn both, back at normal size. If one sheet has fewer pages, it stays on its last page.
 3. To fix a chord, move the [chord] to the right letter. “? Shorthand” above the words shows everything you can type, with its result: tap an example to put it in at the cursor.
 4. Repeats: type Chorus x2 and a bold ×2 shows beside the section name. For lines, highlight them and tap “× Repeat”: they get square brackets, a light background and a bold ×2 at the end. Then tap the number of times, or “No repeat” to take it off. Any number works: x3, x 3, (x3) and 3x all mean the same.
 5. Repeated parts stay on one page when they fit. If one is longer than a page, its brackets stay open at the page end and the ×2 comes at the real end. Smaller PDF text or 2 columns may fit it on one.
 6. Solos: type Guitar solo, Solo: Guitar, Drum solo, Bass solo and so on, on a line of its own, and it gets a grey band like Verse and Chorus. A plain Solo works too.
 7. Bold: select words and tap B.
-8. Your original PDF is always kept. Edit Song › “Use original” lets you just compare, or switch back. Each sheet keeps its own drawings.
+8. Standard | Original, at the top of Edit Song, chooses the sheet the song plays. The tick shows which one is on. One tap switches, and it stays that way until you tap the other. “Compare” shows both side by side without switching.
+9. Your original PDF is always kept. Each sheet keeps its own drawings.
 
 ## Paste chords
 
