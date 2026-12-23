@@ -220,3 +220,41 @@ test('Edit Song and Check have one pair of page buttons', async ({ page }) => {
   await page.locator('.ck-bigpg.right').click();
   await expect(page.locator('.ck-pglbl')).toHaveText(/Page 2 of/);
 });
+
+// Compare with a different number of pages: the shorter sheet stays on its last page, never blank (v1.73.2, Muz).
+for (const [name, lines, shorter, longer, head] of [
+  ['original', 150, 0, 1, /ORIGINAL ENDS HERE \(PAGE 2\)/],
+  ['standard sheet', 1, 1, 0, /STANDARD ENDS HERE \(PAGE 1\)/],
+]) {
+  test(`Compare: a shorter ${name} stays on its last page`, async ({ page }) => {
+    await openApp(page);
+    await restore(page, fixture('backup-v1.65.json'));
+    await page.evaluate(async n => {
+      const { songById } = await import('/js/store.js'), { pasteChords } = await import('/js/paste.js');
+      pasteChords(() => {}, null, { song: songById('song1'), text: '[Verse]\n' + 'G        D\nMade up words here\n'.repeat(n), notes: [] });
+    }, lines);
+    const label = page.locator('.ck-pglbl'), next = page.locator('.ck-bigpg.right');
+    const col = i => page.locator('.ck-col').nth(i);
+    const picture = i => col(i).locator('canvas').evaluate(c => c.toDataURL());
+    await expect(label).toHaveText(/^Page 1 of \d+$/);
+    const total = Number((await label.textContent()).split(' of ')[1]), last = name === 'original' ? 2 : 1;
+    expect(total).toBeGreaterThan(last);
+    const turnTo = async n => {
+      await next.click();
+      await expect(label).toHaveText(`Page ${n} of ${total}`);
+      await page.waitForTimeout(300);
+      await expect(page.locator('.ck-none')).toHaveCount(0);   // nothing blank on any page
+      if (n > last) await expect(col(shorter).locator('.ck-colhead')).toHaveText(head);
+    };
+    for (let n = 2; n <= last; n++) await turnTo(n);
+    await page.waitForTimeout(500);
+    await expect(col(shorter).locator('.ck-colhead')).not.toHaveText(head);
+    const kept = await picture(shorter), before = await picture(longer);
+    for (let n = last + 1; n <= total; n++) await turnTo(n);
+    expect(await picture(shorter)).toBe(kept);
+    expect(await picture(longer)).not.toBe(before);
+    await expect(next).toBeHidden();
+    await page.keyboard.press('ArrowLeft');   // the pedal still goes back one page at a time
+    await expect(label).toHaveText(`Page ${total - 1} of ${total}`);
+  });
+}

@@ -185,7 +185,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 10. Save it (your original is kept)
 
 1. The app’s own clean layout: the same on every song, with big black chords above the words. Edit Song › “Make standard”. Scanned pages (pictures) can’t be read.
-2. The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets. The blue ‹ › buttons and the pedal turn both, back at normal size.
+2. The Check screen shows your original beside it. Amber items need a look, blue ones are just so you know. Tap one to see it, Edit to fix it, OK to clear it. Pinch zooms both sheets. The blue ‹ › buttons and the pedal turn both, back at normal size. If one sheet has fewer pages, it stays on its last page.
 3. To fix a chord, move the [chord] to the right letter. “? Shorthand” above the words shows everything you can type, with its result: tap an example to put it in at the cursor.
 4. Repeats: type Chorus x2 and a bold ×2 shows beside the section name. For a few lines, select them and tap “×2 Repeat”: they get a bar down the side. Tap it again to take it off. x2, x 2, (x2) and 2x all work.
 5. Repeated parts stay on one page when they fit. If one is longer than a page, try smaller PDF text or 2 columns.

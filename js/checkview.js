@@ -82,6 +82,8 @@ export function openCheck(opts) {
   const wrap = h('div', { class: 'ck-overlay', role: 'dialog', 'aria-label': 'Check standard sheet' });
   const lbl = h('b', { class: 'ck-pglbl' });
   const colO = h('div', { class: 'ck-page' }), colS = h('div', { class: 'ck-page' });
+  const nameO = song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL', nameS = 'STANDARD SHEET';
+  const headO = h('div', { class: 'ck-colhead' }, nameO), headS = h('div', { class: 'ck-colhead' }, nameS);
   // Big ‹ › on the pages (v1.56.0, Muz): ‹ on the left edge of the original, › on the right edge of
   // the standard sheet; both sheets turn together. Hidden when there is no page that way.
   const bigPrev = h('button', { class: 'ed-bigpg ck-bigpg left', 'aria-label': 'Previous page', onclick: () => go(pg - 1) }, '‹');
@@ -117,8 +119,8 @@ export function openCheck(opts) {
         h('button', { class: 'btn', onclick: () => { close(); opts.onCancel(); } }, 'Cancel'),
         h('button', { class: 'btn primary', onclick: () => { close(); opts.onUse(); } }, opts.useLabel || 'Use standard sheet'))),
     h('div', { class: 'ck-body' },
-      h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL'), colO),
-      h('div', { class: 'ck-col' }, h('div', { class: 'ck-colhead' }, 'STANDARD SHEET'), colS),
+      h('div', { class: 'ck-col' }, headO, colO),
+      h('div', { class: 'ck-col' }, headS, colS),
       list));
   const normal = h('button', { class: 'zoom-pill', hidden: true, onclick: () => zoom.reset() }, 'Normal size');   // the same as Play
   wrap.append(bigPrev, bigNext, normal);
@@ -236,8 +238,10 @@ export function openCheck(opts) {
     const n = Math.max(nOrig, nStd, 1);
     pg = Math.max(0, Math.min(n - 1, i));
     zoom.reset();
-    const po = each && each.o != null ? each.o : pg, ps = each && each.s != null ? each.s : pg;
-    lbl.textContent = po === ps ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
+    const wantO = each && each.o != null ? each.o : pg, wantS = each && each.s != null ? each.s : pg;
+    // The shorter sheet stays on its last page instead of going blank, and its heading says so (v1.73.2, Muz)
+    const po = Math.min(wantO, Math.max(nOrig - 1, 0)), ps = Math.min(wantS, Math.max(nStd - 1, 0));
+    lbl.textContent = wantO === wantS ? `Page ${pg + 1} of ${n}` : `Pages ${po + 1} · ${ps + 1} of ${n}`;
     bigPrev.hidden = pg <= 0; bigNext.hidden = pg >= n - 1;
     const my = ++job;
     const w = Math.floor(Math.min(620, colWidth()));
@@ -246,6 +250,8 @@ export function openCheck(opts) {
       ps < nStd ? draw(stdDoc, ps + 1, w) : null]);
     if (!alive || my !== job) return;
     cur = { o, s }; shown = { o: po, s: ps };
+    headO.textContent = po < wantO ? `ORIGINAL ENDS HERE (PAGE ${po + 1})` : nameO;
+    headS.textContent = ps < wantS ? `STANDARD ENDS HERE (PAGE ${ps + 1})` : nameS;
     colO.replaceChildren(o ? o.canvas : h('p', { class: 'hint ck-none' }, 'The original has no page ' + (po + 1) + '.'));
     colS.replaceChildren(s ? s.canvas : h('p', { class: 'hint ck-none' }, 'The standard sheet has no page ' + (ps + 1) + '.'));
     paintBoxes();
