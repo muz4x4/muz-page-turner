@@ -25,13 +25,13 @@ import { pasteChords } from './paste.js';
 import { canMakeStandard, isStandard, canUseStandard, useOriginal, useStandard, ORIG } from './standard.js';
 import { db, whyNotSaved } from './db.js';
 import { pdfToChordText } from './transpose.js';
-import { rebuildSheet, looksNew, hasSolo } from './chordpro.js';
+import { rebuildSheet, looksNew, hasSolo, hasBand } from './chordpro.js';
 import { initUiMode, isSimple } from './uimode.js';
 import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate.js';
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.75.0';
+export const APP_VERSION = '1.76.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1240,7 +1240,8 @@ async function findKeys() {
 // on it is left as it was, because its lines may move out from under them: it changes when you edit it.
 // v11 (v1.74.0): only repeated lines changed (brackets, light background, ×4 at the end), so after v10 only sheets with those.
 // v12 (v1.75.0): a solo with its instrument, "Drum solo", got the grey band of a section.
-const REDRAW_V = 12, REDRAW_KEY = 'mpt.stdRedraw';
+// v13 (v1.76.0): bigger section names in the grey bands.
+const REDRAW_V = 13, REDRAW_KEY = 'mpt.stdRedraw';
 async function redrawStandards() {
   const was = +localStorage.getItem(REDRAW_KEY) || 0;
   if (was >= REDRAW_V) return;
@@ -1249,7 +1250,7 @@ async function redrawStandards() {
   let done = 0, left = 0;
   for (const x of list) {
     const t = x.chordpro.text;
-    if (was >= 9 && !(was < 10 && looksNew(t)) && !(was < 11 && /start_of_repeat/i.test(t)) && !hasSolo(t)) continue;
+    if (was >= 9 && !(was < 10 && looksNew(t)) && !(was < 11 && /start_of_repeat/i.test(t)) && !(was < 12 && hasSolo(t)) && !hasBand(t)) continue;
     if (was >= 9 && marked(x)) { left++; continue; }
     try { await rebuildSheet(x); done++; } catch (e) { console.warn('redraw', x.name, e); }
   }

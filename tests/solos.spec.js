@@ -36,19 +36,19 @@ test('solos can be tapped in from the shorthand list', async ({ page }) => {
   await expect(ta).toHaveValue('Verse 1\nHello\nDrum solo');
 });
 
-test('after the update, only sheets with such a solo are redrawn, and not the ones with drawings', async ({ page }) => {
+test('after the update, only sheets with a section name are redrawn, and not the ones with drawings', async ({ page }) => {
   await openApp(page);
   await restore(page, fixture('backup-v1.65.json'));
   await page.evaluate(async () => {
     const { db } = await import('/js/db.js'), song = await db.get('songs', 'song2'), pdf = await db.get('pdfs', 'song2');
     const text = s => `{title: Made Up}\n${s}\n[G]Made up words`;
-    for (const [id, t, ann] of [['drum', text('Drum solo'), {}], ['guitar', text('{start_of_part: Guitar solo}'), {}], ['drawn', text('Drum solo'), { 0: { strokes: [{ c: '#f00', w: .003, p: [.1, .1, .2, .2] }], texts: [] } }]]) {
+    for (const [id, t, ann] of [['drum', text('Drum solo'), {}], ['none', text('Made up words first'), {}], ['verse', text('{start_of_verse: Verse 1}'), {}], ['drawn', text('Drum solo'), { 0: { strokes: [{ c: '#f00', w: .003, p: [.1, .1, .2, .2] }], texts: [] } }]]) {
       await db.put('songs', { ...song, id, name: id, std: undefined, ann, chordpro: { v: 1, text: t, opts: { size: 'fit', cols: 1 } }, updatedAt: 5 });
       await db.put('pdfs', { ...pdf, id });
     }
     localStorage.setItem('mpt.stdRedraw', '11');
   });
   await openApp(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw')), { timeout: 15000 }).toBe('12');
-  expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); const o = {}; for (const id of ['drum', 'guitar', 'drawn']) o[id] = (await db.get('songs', id)).updatedAt !== 5; return o; })).toEqual({ drum: true, guitar: false, drawn: false });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mpt.stdRedraw')), { timeout: 15000 }).toBe('13');
+  expect(await page.evaluate(async () => { const { db } = await import('/js/db.js'); const o = {}; for (const id of ['drum', 'none', 'verse', 'drawn']) o[id] = (await db.get('songs', id)).updatedAt !== 5; return o; })).toEqual({ drum: true, none: false, verse: true, drawn: false });
 });

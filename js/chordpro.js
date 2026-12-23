@@ -55,6 +55,8 @@ function colourChords(l) {
 }
 // Does a sheet made before v1.72.0 look different now? Only with a repeat or a row of coloured chords.
 export const looksNew = text => /start_of_repeat/i.test(text) || text.split('\n').some(l => !!colourChords(l) || /(^|[\s(\[*{:>])([x×]\s?\d{1,2}|\d{1,2}[x×])(?=[\s)\]|}:<]|$)/i.test(l));
+// Does it have a section name on a grey band?
+export const hasBand = text => parseSong(text).items.some(it => it.type === 'tag');
 // A solo that names its instrument, other than "Guitar solo", which already was a section before v1.75.0
 export const hasSolo = text => text.split('\n').some(l => { const p = stripColours(l), s = /solo/i.test(p) && !/\{\s*start_of/i.test(p) && sectionLabel(p.trim()); return !!s && /solo/i.test(s.label) && !/^(guitar )?solo( \d+)?$/i.test(s.label); });
 // Lines that are instructions, never words: {c: …}, a hidden "#" line, "=" as typed
@@ -877,12 +879,16 @@ export async function makeSheetPdf(text, opts = {}, keyInfo = null, extra = {}) 
           // grey band right across the column; the word lines up with the left edge of the words and chords
           const bh = fs * 1.35, by = y - fs * 0.15 - bh;
           page.drawRectangle({ x: x0 - 6, y: by, width: colW + 12, height: bh, color: COL.tag });
-          page.drawText(safe(F.hb, r.tag), { x: x0, y: by + fs * 0.38, size: fs * 0.95, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
-          const name = letters(F.hb, r.tag, fs * 0.95, x0);
+          // as big as the chords, so it stands out over the words (v1.76.0, Muz). The band keeps its height, so no line
+          // or page break moves. A long name in a narrow column is made to fit.
+          const rs = r.rep ? '×' + r.rep : '', room = colW / (wide(F.hb, r.tag, CH) + (rs ? wide(F.hb, rs, 1.3) + 0.6 : 0));
+          const k = Math.min(1, room / fs), ns = fs * CH * k, ny = by + fs * 0.27;
+          page.drawText(safe(F.hb, r.tag), { x: x0, y: ny, size: ns, font: F.hb, color: r.tagC && PAL[r.tagC] ? PAL[r.tagC] : COL.text });
+          const name = letters(F.hb, r.tag, ns, x0);
           if (r.rep) {   // the whole section is repeated: seen before the first note of it (v1.72.0, Muz)
-            const s = '×' + r.rep, size = fs * 1.3, rx = x0 + wide(F.hb, r.tag, fs * 0.95) + fs * 0.8;
-            page.drawText(s, { x: rx, y: by + (bh - size * 0.7) / 2, size, font: F.hb, color: COL.chord });
-            name.push(...repToks(s, 'x' + r.rep, size, rx));
+            const size = fs * 1.3 * k, rx = x0 + wide(F.hb, r.tag, ns) + fs * 0.6 * k;
+            page.drawText(rs, { x: rx, y: ny, size, font: F.hb, color: COL.chord });
+            name.push(...repToks(rs, 'x' + r.rep, size, rx));
           }
           if (r.kind === 'tag') { spot.toks = name; y -= rh; continue; }
           mrows.splice(-1, 0, { ...spot, bot: spot.top + fs * 1.6, toks: name }); spot.top += fs * 1.6;
