@@ -97,7 +97,8 @@ export function modal(build, { onClose, mayClose } = {}) {
 export const actionHead = (title, onCancel, ...main) => h('div', { class: 'modal-head' }, h('h2', null, title),
   h('div', { class: 'snd-btns' }, h('button', { class: 'btn', onclick: onCancel }, 'Cancel'), ...main));
 
-export function confirmBox(title, text, okLabel = 'OK', danger = false, noLabel = 'Cancel') {
+// mustAnswer: only its buttons close it, so a stray tap outside is not taken as a no.
+export function confirmBox(title, text, okLabel = 'OK', danger = false, noLabel = 'Cancel', mustAnswer = false) {
   return new Promise(resolve => {
     modal((box, close) => {
       box.append(
@@ -107,7 +108,7 @@ export function confirmBox(title, text, okLabel = 'OK', danger = false, noLabel 
           h('button', { class: 'btn', onclick: () => { resolve(false); close(); } }, noLabel),
           h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => { resolve(true); close(); } }, okLabel)),
       );
-    }, { onClose: () => resolve(false) });
+    }, { onClose: () => resolve(false), mayClose: mustAnswer ? () => false : null });
   });
 }
 

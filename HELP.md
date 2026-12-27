@@ -4,7 +4,7 @@ The same help is in the app: tap **Help** at the bottom right.
 
 Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press the pedal, play. The pages turn all the way through the set, with no internet needed.
 
-<img src="help/t-library.jpg" alt="Library" width="140"> <img src="help/t-setlists.jpg" alt="Sets" width="140"> <img src="help/t-play.jpg" alt="Play" width="140"> <img src="help/t-youtube.jpg" alt="YouTube" width="140"> <img src="help/t-editsong.jpg" alt="Edit Song" width="140">
+<img src="help/t-library.jpg" alt="Library" width="140"> <img src="help/t-setlists.jpg" alt="Sets" width="140"> <img src="help/t-play.jpg" alt="Play" width="140"> <img src="help/t-youtube.jpg" alt="YouTube" width="140"> <img src="help/t-editsong.jpg" alt="Edit Song" width="140"> <img src="help/t-beat.jpg" alt="Beat editor" width="140">
 
 ### Why you’ll like it
 
@@ -259,7 +259,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 3. Save a backup file, no Google needed
 4. Restore a backup file
 
-1. The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. Keep the app open with the screen on until it says “Backed up”.
+1. The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”.
 2. Each Drive backup also saves every sheet song as a PDF, with your notes drawn in. The 10 newest backups are kept in each folder. Settings › “Choose backup folder…” changes where they go.
 3. Its dot: green = backed up, yellow = some changes since, red = back up soon.
 4. “Not checked, connect Google” (a small ? on narrow screens) means the app couldn’t look for newer data from your other devices.

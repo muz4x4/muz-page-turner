@@ -95,10 +95,17 @@ export function handleRedirect() {
 
 export class NeedSignIn extends Error {}
 
+// Runs fn; if the signal says stop, whatever is being sent or read stops too (the backup's Stop button).
+let stopSignal = null;
+export async function stoppable(signal, fn) {
+  stopSignal = signal;
+  try { return await fn(); } finally { stopSignal = null; }
+}
+
 async function call(url, opts = {}, as = 'json') {
   const token = getToken();
   if (!token) throw new NeedSignIn('Please connect Google Drive');
-  const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + token } });
+  const res = await fetch(url, { signal: stopSignal, ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + token } });
   if (res.status === 401) { signOut(); throw new NeedSignIn('Google sign-in expired, please connect again'); }
   if (!res.ok) {
     let msg = res.status + ' ' + res.statusText;
@@ -226,14 +233,14 @@ async function uploadResumable(meta, blob, mime) {
   const token = getToken();
   if (!token) throw new NeedSignIn('Please connect Google Drive');
   const start = await fetch(`${UPLOAD}/files?uploadType=resumable&supportsAllDrives=true&fields=id,name`, {
-    method: 'POST',
+    method: 'POST', signal: stopSignal,
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(blob.size) },
     body: JSON.stringify(meta),
   });
   if (start.status === 401) { signOut(); throw new NeedSignIn('Google sign-in expired, please connect again'); }
   const where = start.headers.get('Location');
   if (!start.ok || !where) throw new Error('Google Drive did not accept the upload (' + start.status + ')');
-  const res = await fetch(where, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob });
+  const res = await fetch(where, { method: 'PUT', signal: stopSignal, headers: { 'Content-Type': mime }, body: blob });
   if (!res.ok) { let msg = res.status + ' ' + res.statusText; try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch {} throw new Error(msg); }
   return res.json();
 }
