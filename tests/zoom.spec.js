@@ -99,7 +99,8 @@ test('Check: a pinch zooms both sheets together, and the pedal turns their pages
   await pinch(page, '.ck-page', [before[0].x + 120, before[0].y + 150]);
   await page.waitForTimeout(700);
   await expect(both).toHaveCount(2);
-  const after = await Promise.all([0, 1].map(i => both.nth(i).boundingBox()));
+  let after;   // no size for an instant while the sharper pages go in: look again
+  await expect.poll(async () => (after = await Promise.all([0, 1].map(i => both.nth(i).boundingBox()))).every(Boolean)).toBe(true);
   for (const i of [0, 1]) expect(after[i].width).toBeCloseTo(before[i].width * 2, 0);
   expect(after[0].x - before[0].x).toBeCloseTo(after[1].x - before[1].x, 0);
   expect(after[0].x - before[0].x).toBeCloseTo(-120, 0);
