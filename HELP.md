@@ -259,7 +259,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 3. Save a backup file, no Google needed
 4. Restore a backup file
 
-1. The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”.
+1. The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”. If you switch apps part way, it tries again when you come back. If the app was closed, start the backup again.
 2. Each Drive backup also saves every sheet song as a PDF, with your notes drawn in. The 10 newest backups are kept in each folder. Settings › “Choose backup folder…” changes where they go.
 3. Its dot: green = backed up, yellow = some changes since, red = back up soon.
 4. “Not checked, connect Google” (a small ? on narrow screens) means the app couldn’t look for newer data from your other devices.
