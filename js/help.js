@@ -28,7 +28,7 @@ export const HELP = [
     'In Safari open https://muz4x4.github.io/muz-page-turner/, then Share › “Add to Home Screen”. The same on iPhone.',
     'Always open it from the Home Screen icon. Songs added in a Safari tab are kept separately.',
     'Each device keeps its own songs. To copy everything to another one: back up on the first, then Restore on the second. Restore replaces everything there.',
-    'Only The Pints, YouTube and Google Drive backups need internet.',
+    'Only your band’s folder, YouTube and Google Drive backups need internet.',
   ] },
   { title: 'Pedal (BlueTurn)', items: [
     'Switch the pedal on. While the blue light blinks: iPad Settings › Bluetooth › “iRig BlueTurn”. After that it connects by itself.',
@@ -49,16 +49,16 @@ export const HELP = [
   ] },
   { title: 'Library', items: [
     'Tap a song to play it. Tap ⋯ for its name and artist, YouTube link, PDF, or to delete it.',
-    '“+ Add songs” has every way to add: YouTube, The Pints, Paste chords, and PDFs from Files.',
+    '“+ Add songs” has every way to add: YouTube, your band’s folder, Paste chords, and PDFs from Files.',
     'Find songs by typing a title or artist, or tap Artist to pick one. All, Sheets and Videos filter the list. Slide down the A–Z strip to jump.',
     '“Standard” marks a song on the app’s own sheet layout. The key shows amber (“G → A”) when it is transposed.',
     '“Tidy names…” suggests clean names and artists, and is the place to swap a song and artist that are back to front (⇄). “Show every song” lists the rest. Nothing changes until you tap Apply, and there is Undo.',
     'To delete songs or set the artist on several at once, tap the ticked square beside the search box.',
   ] },
-  { title: 'The Pints', items: [
-    '“+ Add songs” › From The Pints › Connect Google Drive. Search by name, then “Convert and add”.',
-    'The Pints is only ever read. Nothing in it is changed, moved or deleted.',
-    'Already have the song as a video? The button says “Add this sheet to your video song”, so you don’t get it twice. If the names don’t match: ⋯ on the video song › “Find its sheet in The Pints”.',
+  { title: 'Your band’s folder', items: [
+    '“+ Add songs” › From your band › Connect Google Drive, then choose the folder your band shares (once on each device; change it in Settings). Search by name, then “Convert and add”.',
+    'Your band’s folder is only ever read. Nothing in it is changed, moved or deleted.',
+    'Already have the song as a video? The button says “Add this sheet to your video song”, so you don’t get it twice. If the names don’t match: ⋯ on the video song › “Find its sheet in your band’s folder”.',
   ] },
   { title: 'Sets', items: [
     'Tap a set at the top, or “All sets…” for every set and “+ New set”. Tap its name to rename it.',
@@ -73,7 +73,7 @@ export const HELP = [
     'Each gig has its own sets and Run Sheet. Songs, notes, keys and videos are shared by all gigs.',
     '“My usual sets” is your starting point and can’t be deleted. Sets › Change gig › “+ New gig” copies it, then change a few songs for the venue.',
     '⋯ on a gig: rename, date, duplicate, archive or delete. Tick “Practice” for practice gigs.',
-    '“Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. Pinch to zoom it. The first time, pick the file from The Pints’ “Play Lists”. Its ⋯ picks another file.',
+    '“Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. Pinch to zoom it. The first time, pick the file from “Play Lists” in your band’s folder. Its ⋯ picks another file.',
   ] },
   { title: 'YouTube', items: [
     'Tap “+ YouTube” on a song and paste a link (in YouTube: Share › Copy link). After that the red button opens the video. To change it, tap “Link” on the big player and paste: the new video replaces the old one straight away, with Undo.',
@@ -123,7 +123,7 @@ export const HELP = [
     'Your original PDF is always kept. Each sheet keeps its own drawings.',
   ] },
   { title: 'Paste chords', items: [
-    'For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.',
+    'For songs that aren’t in your band’s folder. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.',
     'The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.',
     'Edit Words and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.',
     'With a keyboard, the arrows move the cursor and Shift with the arrows highlights, as in any text editor. From the start of a line, Shift with Up takes the whole line above. Option goes by word, and Command goes to the end of the line or the song.',

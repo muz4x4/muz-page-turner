@@ -15,7 +15,7 @@ test('Library: one add button with every way in, three filters, and rename under
   await open(page);
   expect(await songs(page)).toHaveLength(3);
   await page.getByRole('button', { name: '+ Add songs' }).click();
-  await expect(page.locator('.add-tile b')).toHaveText(['From YouTube', 'From The Pints', 'Paste chords', 'PDFs from Files']);
+  await expect(page.locator('.add-tile b')).toHaveText(['From YouTube', 'From your band', 'Paste chords', 'PDFs from Files']);
   await page.locator('.modal').getByRole('button', { name: 'Close' }).click();
 
   const chip = t => page.locator('.sf-chip', { hasText: t });

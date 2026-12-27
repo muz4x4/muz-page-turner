@@ -82,7 +82,7 @@ export function openCheck(opts) {
   const wrap = h('div', { class: 'ck-overlay', role: 'dialog', 'aria-label': 'Check standard sheet' });
   const lbl = h('b', { class: 'ck-pglbl' });
   const colO = h('div', { class: 'ck-page' }), colS = h('div', { class: 'ck-page' });
-  const nameO = song.source && song.source.type === 'pints' ? 'ORIGINAL (THE PINTS)' : 'ORIGINAL', nameS = 'STANDARD SHEET';
+  const nameO = 'ORIGINAL', nameS = 'STANDARD SHEET';
   const headO = h('div', { class: 'ck-colhead' }, nameO), headS = h('div', { class: 'ck-colhead' }, nameS);
   // Big ‹ › on the pages (v1.56.0, Muz): ‹ on the left edge of the original, › on the right edge of
   // the standard sheet; both sheets turn together. Hidden when there is no page that way.

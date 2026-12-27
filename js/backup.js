@@ -121,7 +121,7 @@ export function readShare(text) {
 export async function importShare(data) {
   const mySongs = await db.getAll('songs'), myRecs = await db.getAll('setlists');
   const mine = new Map(mySongs.map(s => [s.id, s]));
-  // Same source = same song: a Pints file (source.driveId) or a YouTube video (source.id)
+  // Same source = same song: a band file (source.driveId) or a YouTube video (source.id)
   const srcKey = src => src && (src.driveId || src.id) ? src.type + ':' + (src.driveId || src.id) : '';
   const byDrive = new Map(mySongs.filter(s => srcKey(s.source) && s.kind !== 'runsheet').map(s => [srcKey(s.source), s]));
   const idMap = new Map();   // file song id -> id on this device

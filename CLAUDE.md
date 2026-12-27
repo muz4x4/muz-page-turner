@@ -28,7 +28,7 @@ Offline sheet music app used live on stage: iPad first, iPhone for reading. Plai
 A change only to tests, tools or these notes needs no version bump.
 
 ## Rules that protect real data
-- The Pints is a shared band folder on Google Drive. Never change, move or delete anything in it.
+- The band's folder is a shared Google Drive folder that each device chooses. Never change, move or delete anything in it. Never write the band's name in this repo: the app says "your band".
 - Every Drive write in `js/drive.js` must pass the `ownWrite()` guard. Never bypass or loosen it.
 - Do not add Google permissions (scopes) without asking Muz.
 - Songs, notes and setlists exist only on the device and in backups. Changes to stored data must keep old data and old backup files loading.
@@ -37,7 +37,7 @@ A change only to tests, tools or these notes needs no version bump.
 ## Gotchas
 - Never rename this repo again (it moved from `irig-bluetooth-pageturner` in December 2026). A rename changes the app's web address, and songs in Home Screen copies do not move with it.
 - `sw-files.js`, `HELP.md` and the first line of `sw.js` are generated. Do not edit them by hand.
-- Playing must work with no internet. Only The Pints, YouTube and Drive backup may need it. Keep libraries in `vendor/`, never load them from a CDN.
+- Playing must work with no internet. Only the band's folder, YouTube and Drive backup may need it. Keep libraries in `vendor/`, never load them from a CDN.
 - Pedal presses arrive as keyboard keys and must turn the page even while a text box is selected. The one exception is Edit Song: while typing in the banner or a text box, arrows move the cursor (Muz, v1.80.4).
 - All of Muz's apps share the `muz4x4.github.io` browser storage. Keep the `mpt` prefix on keys and caches, and never clear storage you did not create.
 

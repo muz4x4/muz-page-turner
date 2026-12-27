@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.90.1';
+export const APP_VERSION = '1.91.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -212,10 +212,10 @@ initUiMode(simple => {
 function go(v) {
   if (isSimple() && v === 'import') v = 'library';
   if (editor) { editor.cleanup(); editor = null; }
-  if (v !== 'import') pintsFor = null;
+  if (v !== 'import') sheetFor = null;
   setPedalHandler(null);
   view = v;
-  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'import' ? 'library' : v)));   // The Pints search belongs to the Library
+  tabbar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'import' ? 'library' : v)));   // The search of the band's folder belongs to the Library
   render();
 }
 
@@ -316,7 +316,7 @@ function renderLibrary() {
     updSel();
     if (!state.songs.length) {
       listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
-        h('p', null, 'Tap “+ Add songs” to add them from YouTube, The Pints, a chord website or PDFs on this device.')));
+        h('p', null, 'Tap “+ Add songs” to add them from YouTube, your band’s folder, a chord website or PDFs on this device.')));
     } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
   fill();
@@ -421,18 +421,18 @@ function videoSongEditor(s, inPlay = null) {
       h('div', { class: 'menu-list' },
         h('button', { class: 'btn', onclick: () => { close(); editLink(s, refresh); } }, 'Change the YouTube link'),
         h('button', { class: 'btn', onclick: async () => { close(); if (await replacePdf(s)) refresh(); } }, icon('doc'), 'Attach a PDF (makes it a normal song)'),
-        inPlay ? null : h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in The Pints')));
+        inPlay ? null : h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in your band’s folder')));
   }, { onClose: refresh });
 }
 
-// iPhone: one "+ Add songs" button opens big tiles for the three ways to add (YouTube, The Pints, Files: Muz's order of use).
+// iPhone: one "+ Add songs" button opens big tiles for the three ways to add (YouTube, the band's folder, Files: Muz's order of use).
 function addMenu() {
   modal((box, close) => {
     const tile = (t, sub, fn) => h('button', { class: 'set-tile add-tile', onclick: () => { close(); fn(); } }, h('b', null, t), h('span', { class: 'st-sub' }, sub));
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Add songs'), h('button', { class: 'btn', onclick: close }, 'Close')),
       h('div', { class: 'set-grid add-grid' },
         tile('From YouTube', 'One or many video links, or a playlist', () => addFromYouTube(render)),
-        tile('From The Pints', 'Search the band’s Drive folder', () => go('import')),
+        tile('From your band', 'Search your band’s Google Drive folder', () => go('import')),
         tile('Paste chords', 'Copy a song from a chord website, paste it here. Also opens ChordPro files.', () => pasteChords(() => render())),
         tile('PDFs from Files', 'PDFs saved on this device', importFromFiles)));
   });
@@ -451,7 +451,7 @@ function songMenu(s, rename) {
         isStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, false); } }, icon('doc'), 'Switch back to the original sheet') : null,
         canUseStandard(s) ? h('button', { class: 'btn', onclick: () => { close(); switchSheet(s, true); } }, icon('doc'), 'Use the standard sheet') : null,
         isVideoSong(s) ? null : h('button', { class: 'btn', onclick: async () => { close(); await exportOne(s); } }, icon('doc'), 'Save PDF with my notes'),
-        isVideoSong(s) ? h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in The Pints') : null,
+        isVideoSong(s) ? h('button', { class: 'btn', onclick: () => { close(); findSheetFor(s); } }, icon('search'), 'Find its sheet in your band’s folder') : null,
         h('button', { class: 'btn', onclick: async () => { close(); await replacePdf(s); } }, isVideoSong(s) ? 'Attach a PDF (makes it a normal song)' : 'Replace PDF…'),
         h('button', { class: 'btn danger', onclick: async () => {
           close();
@@ -583,28 +583,23 @@ function chooseRunSheet() {
   const rs = state.runsheet;
   modal((box, close) => {
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Run Sheet file'), h('button', { class: 'btn', onclick: close }, 'Close')),
-      h('p', { class: 'hint' }, rs ? `Now showing: ${rs.name}. Choosing a new file replaces it.` : 'Pick the Run Sheet from the Play Lists folder in The Pints. It is converted to PDF like the songs. The Pints is only read, never changed.'));
-    const pints = h('div', { class: 'card' });
-    box.append(pints);
-    if (!drive.isConfigured()) {
-      pints.append(h('p', null, 'Google Drive is not set up on this device.'));
-    } else if (!drive.isSignedIn()) {
-      pints.append(h('p', null, 'Connect Google Drive to search The Pints.'),
-        h('div', null, h('button', { class: 'btn primary', onclick: () => drive.signIn('runsheet') }, 'Connect Google Drive')));
-    } else {
-      const input = h('input', { type: 'search', placeholder: 'Or search all of The Pints', value: '', 'aria-label': 'Search The Pints' });
+      h('p', { class: 'hint' }, rs ? `Now showing: ${rs.name}. Choosing a new file replaces it.` : 'Pick the Run Sheet from the Play Lists folder in your band’s folder. It is converted to PDF like the songs. Your band’s folder is only read, never changed.'));
+    const band = h('div', { class: 'card' });
+    box.append(band);
+    if (bandReady(band, 'runsheet', () => { close(); chooseRunSheet(); })) {
+      const input = h('input', { type: 'search', placeholder: 'Or search all of your band’s folder', value: '', 'aria-label': 'Search your band’s folder' });
       const status = h('p', { class: 'hint' });
       const results = h('div', { class: 'list', style: { maxHeight: '40vh' } });
       let t = null, busy = false;
       const run = async () => {
         status.className = 'hint'; status.textContent = 'Searching…';
         try {
-          // Empty search box: list the "Play Lists" folder. Typing searches all of The Pints.
+          // Empty search box: list the "Play Lists" folder. Typing searches the band's whole folder.
           let found, where = '';
           const term = input.value.trim();
           const pl = term ? null : await drive.listPlaylists();
           if (pl) { found = pl.files; where = ` in the ${pl.folder} folder`; }
-          else found = await drive.searchPints(term);
+          else found = await drive.searchBand(term);
           status.textContent = `${found.length} file${found.length === 1 ? '' : 's'}${where}`;
           results.replaceChildren(...found.map(f => {
             const btn = h('button', { class: 'btn primary small', onclick: async () => {
@@ -626,7 +621,7 @@ function chooseRunSheet() {
       };
       input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 450); });
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); run(); } });
-      pints.append(h('h3', { style: { margin: 0 } }, `Pick from ${drive.getPintsName()}`), h('label', { class: 'search' }, icon('search'), input), status, results);
+      band.append(h('h3', { style: { margin: 0 } }, `Pick from “${drive.bandFolder().name}”`), h('label', { class: 'search' }, icon('search'), input), status, results);
       run();
     }
     const more = h('div', { class: 'menu-list' },
@@ -647,79 +642,106 @@ function chooseRunSheet() {
   });
 }
 
-// ---------------- Import (YouTube, The Pints, then Files: Muz's order of use) ----------------
-let pintsResults = null;
-let pintsTerm = '';
-let pintsFor = null;   // the video song a sheet is being looked for, if any (v1.70.0)
-// The video-only song a Pints file belongs to: the one asked for, or one with the same name.
+// ---------------- Import (YouTube, the band's folder, then Files: Muz's order of use) ----------------
+let bandResults = null;
+let bandTerm = '';
+let sheetFor = null;   // the video song a sheet is being looked for, if any (v1.70.0)
+// The video-only song a band file belongs to: the one asked for, or one with the same name.
 const plainName = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const videoFor = base => (pintsFor && isVideoSong(pintsFor) && state.songs.includes(pintsFor) ? pintsFor : state.songs.find(s => isVideoSong(s) && plainName(s.name) === plainName(base)));
-function findSheetFor(s) { pintsFor = s; pintsTerm = s.name; pintsResults = null; go('import'); }
+const videoFor = base => (sheetFor && isVideoSong(sheetFor) && state.songs.includes(sheetFor) ? sheetFor : state.songs.find(s => isVideoSong(s) && plainName(s.name) === plainName(base)));
+function findSheetFor(s) { sheetFor = s; bandTerm = s.name; bandResults = null; go('import'); }
 const convertStatus = new Map(); // driveId -> text
 
-function renderImport() {
-  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, pintsFor ? `Find a sheet for “${pintsFor.name}”` : 'Add from The Pints'), h('button', { class: 'btn', onclick: () => go('library') }, '‹ Library')));
-  const pints = h('div', { class: 'card' });
-  v.append(pints);
-  const head = h('div', { class: 'view-head' }, h('h2', null, `From ${drive.getPintsName()} (Google Drive)`),
-    h('span', { class: 'badge-ro' }, icon('lock'), 'Read-only: nothing in The Pints is ever changed'));
-  pints.append(head);
+// True once the band's folder can be searched. Until then, the card shows the next step.
+function bandReady(card, pending, refresh) {
+  const step = (text, label, fn) => { card.append(h('p', null, text), h('div', null, h('button', { class: 'btn primary', onclick: fn }, label))); return false; };
+  if (!drive.isSignedIn()) return step('Connect Google Drive to search your band’s folder. You will be sent to Google and brought back here.', 'Connect Google Drive', () => drive.signIn(pending));
+  if (!drive.bandFolder()) return step('Choose the Google Drive folder your band keeps its songs in. You do this once on each device. Songs already here stay as they are.', 'Choose your band’s folder', () => chooseBandFolder(refresh));
+  return true;
+}
 
-  if (!drive.isConfigured()) {
-    pints.append(h('p', null, 'This needs a one-time Google setup (about 10 minutes, done once). Claude will walk you through it one step at a time in the chat.'),
-      h('div', null, h('button', { class: 'btn', onclick: () => go('settings') }, 'Open Google settings')));
-  } else if (!drive.isSignedIn()) {
-    pints.append(h('p', null, 'Connect your Google account to search The Pints. You will be sent to Google and brought back here.'),
-      h('div', null, h('button', { class: 'btn primary', onclick: () => drive.signIn('import') }, 'Connect Google Drive')));
-  } else {
-    pints.append(h('div', { class: 'steps' },
+// Pick the band's folder from the folders this Google account can see.
+function chooseBandFolder(onDone) {
+  modal((box, close) => {
+    const input = h('input', { type: 'search', placeholder: 'Folder name', 'aria-label': 'Search your Google Drive folders' });
+    const status = h('p', { class: 'hint' }), grid = h('div', { class: 'set-grid bkf-grid' });
+    const cur = drive.bandFolder();
+    let t = null, latest = 0;
+    const run = async () => {
+      const mine = ++latest;
+      status.className = 'hint'; status.textContent = 'Searching…';
+      try {
+        const found = await drive.listFolders(input.value);
+        if (mine !== latest) return;   // a newer search is on its way
+        status.textContent = !found.length ? 'No folders found. Try another word.' : found.length > 100 ? `Showing 100 of ${found.length} folders. Type part of the name to find yours.` : 'Tap your band’s folder.';
+        grid.replaceChildren(...found.slice(0, 100).map(f => h('button', { class: 'set-tile' + (cur && cur.id === f.id ? ' on' : ''),
+          onclick: () => { drive.setBandFolder(f); bandResults = null; close(); onDone(); } }, h('b', null, f.name))));
+      } catch (e) { handleDriveError(e, status, 'settings'); }
+    };
+    input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 450); });
+    box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Your band’s folder'), h('button', { class: 'btn', onclick: close }, 'Close')),
+      h('p', { class: 'hint' }, 'Its songs and Play Lists are only read, never changed.'),
+      h('label', { class: 'search' }, icon('search'), input), status, grid);
+    run();
+  });
+}
+
+function renderImport() {
+  const v = h('div', { class: 'view' }, h('div', { class: 'view-head' }, h('h1', null, sheetFor ? `Find a sheet for “${sheetFor.name}”` : 'Add from your band'), h('button', { class: 'btn', onclick: () => go('library') }, '‹ Library')));
+  const folder = drive.bandFolder();
+  const band = h('div', { class: 'card' }, h('div', { class: 'view-head' }, h('h2', null, `From ${folder ? `“${folder.name}”` : 'your band’s folder'} (Google Drive)`),
+    h('span', { class: 'badge-ro' }, icon('lock'), 'Read-only: nothing in your band’s folder is ever changed')));
+  v.append(band);
+
+  if (bandReady(band, 'import', render)) {
+    band.append(h('div', { class: 'steps' },
       h('div', null, h('b', null, '1 '), 'Copy the .docx into a temp file in your own Drive'),
       h('div', null, h('b', null, '2 '), 'Google converts it to PDF'),
       h('div', null, h('b', null, '3 '), 'Temp copy deleted'),
       h('div', null, h('b', null, '4 '), 'PDF saved on this device, works offline')));
-    const input = h('input', { type: 'search', placeholder: 'Search The Pints by song name', value: pintsTerm, 'aria-label': 'Search The Pints' });
+    const input = h('input', { type: 'search', placeholder: 'Search your band’s folder by song name', value: bandTerm, 'aria-label': 'Search your band’s folder' });
     const results = h('div', { class: 'list', style: { maxHeight: '60vh' } });
     const status = h('p', { class: 'hint' });
     let t = null;
     const run = async () => {
-      pintsTerm = input.value;
+      bandTerm = input.value;
       status.textContent = 'Searching…';
-      try { pintsResults = await drive.searchPints(pintsTerm); status.textContent = `${pintsResults.length} file${pintsResults.length === 1 ? '' : 's'}`; fillResults(); }
+      try { bandResults = await drive.searchBand(bandTerm); status.textContent = `${bandResults.length} file${bandResults.length === 1 ? '' : 's'}`; fillResults(); }
       catch (e) { handleDriveError(e, status, 'import'); }
     };
     input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 450); });
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); run(); } });
     const fillResults = () => {
       results.replaceChildren();
-      for (const f of pintsResults || []) {
+      for (const f of bandResults || []) {
         const base = f.name.replace(/\.(docx?|pdf)$/i, '').toLowerCase();
         const inLib = state.songs.some(s => !isVideoSong(s) && ((s.source && s.source.driveId === f.id) || s.name.toLowerCase() === base));
         const vid = videoFor(base);
         const st = convertStatus.get(f.id);
         let right;
         if (st && st !== 'done') right = h('span', { class: st.startsWith('Error') ? 'status-err' : 'status-busy' }, st);
-        else if (vid && st !== 'done' && (pintsFor === vid || !inLib)) right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults, vid) }, 'Add this sheet to your video song');
+        else if (vid && st !== 'done' && (sheetFor === vid || !inLib)) right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults, vid) }, 'Add this sheet to your video song');
         else if (inLib || st === 'done') right = h('span', { class: 'status-ok' }, 'In library');
         else right = h('button', { class: 'btn primary small', onclick: () => convertOne(f, fillResults) }, 'Convert and add');
         results.append(h('div', { class: 'row' }, icon('doc'), h('span', { style: { flex: 1, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, f.name),
           h('span', { class: 'sub' }, f.modifiedTime ? 'Modified ' + new Date(f.modifiedTime).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''), right));
       }
-      if (pintsResults && !pintsResults.length) results.append(h('div', { class: 'empty' }, 'No files found.'));
+      if (bandResults && !bandResults.length) results.append(h('div', { class: 'empty' }, 'No files found.'));
     };
-    pints.append(h('label', { class: 'search' }, icon('search'), input), status, results);
-    if (pintsResults) fillResults(); else run();
+    band.append(h('label', { class: 'search' }, icon('search'), input), status, results);
+    if (bandResults) fillResults(); else run();
   }
   main.replaceChildren(v);
 }
 
-// onto: a video-only song that gets the sheet, instead of a new song. The Pints file is only read either way.
+// onto: a video-only song that gets the sheet, instead of a new song. The band's file is only read either way.
 async function convertOne(f, refresh, onto = null) {
   const set = s => { convertStatus.set(f.id, s); if (view === 'import') refresh(); };
   try {
     const pdf = await drive.convertToPdf(f, step => set(step));
     set('Saving to this device…');
     const source = { type: 'drive', driveId: f.id, name: f.name };
-    if (onto) { await putPdf(onto, pdf, { source }); if (pintsFor === onto) pintsFor = null; }
+    if (onto) { await putPdf(onto, pdf, { source }); if (sheetFor === onto) sheetFor = null; }
     else await addSongFromPdf(f.name, pdf, source);
     set('done');
     findKeys();
@@ -1055,13 +1077,13 @@ function renderSettings() {
       h('button', { class: 'btn', onclick: () => importDialog(async () => { clearRenderCache(); await loadAll(); render(); }) }, icon('receive'), 'Import a set or gig…'))));
 
   // Google
-  const pname = h('input', { class: 'text-input', value: drive.getPintsName() });
+  const folder = drive.bandFolder();
   const gStatus = drive.isSignedIn() ? 'Connected' : 'Not connected right now';
   v.append(h('div', { class: 'card' }, h('h2', null, 'Google Drive'),
-    h('p', null, `Status: ${gStatus}. Used to search The Pints (read-only), convert .docx to PDF, and back up to your own Drive.`),
-    h('div', { class: 'field' }, h('label', null, 'Shared folder name'), pname),
+    h('p', null, `Status: ${gStatus}. Used to search your band’s folder (read-only), convert .docx to PDF, and back up to your own Drive.`),
+    h('p', null, 'Your band’s folder: ', folder ? h('b', null, folder.name) : 'not chosen yet'),
     h('div', { class: 'view-head' },
-      h('button', { class: 'btn', onclick: () => { drive.setPintsName(pname.value); toast('Saved'); render(); } }, 'Save folder name'),
+      drive.isSignedIn() ? h('button', { class: 'btn', onclick: () => chooseBandFolder(render) }, folder ? 'Change your band’s folder' : 'Choose your band’s folder') : null,
       !drive.isSignedIn() ? h('button', { class: 'btn primary', onclick: () => drive.signIn('settings') }, 'Connect Google Drive') : null,
       drive.isSignedIn() ? h('button', { class: 'btn', onclick: () => { drive.signOut(); render(); } }, 'Disconnect') : null)));
 

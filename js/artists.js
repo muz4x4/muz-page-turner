@@ -1,8 +1,9 @@
 // Artists: one name per artist, picked from a type-ahead list so spellings stay the same (Muz).
 // Also the "Tidy names & artists" suggestions: split "Title - Artist - G" names, fix spellings, and fill in
-// the artist for well-known songs that came from The Pints without one. Suggestions are only applied after review.
+// the artist for well-known songs that came from the band's folder without one. Suggestions are only applied after review.
 import { h, icon, modal, actionHead, toast, clearable } from './ui.js';
 import { state, saveSong, sortSongs } from './store.js';
+import { bandFolder } from './drive.js';
 
 // Different spellings of the same artist -> one name.
 const ALIAS = {
@@ -59,7 +60,8 @@ const ARTISTS = `ABBA|AC/DC|Adele|Aerosmith|a-ha|Air Supply|Alanis Morissette|Al
 const ARTIST_SET = new Set(ARTISTS.split('|').map(a => normA(a)));
 function normA(t) { return (t || '').toLowerCase().replace(/[’'`.,!?()]/g, '').replace(/&/g, ' and ').replace(/\band\b/g, ' ').replace(/^the /, '').replace(/\s+/g, ' ').trim(); }
 // Bits after the title that are not an artist: a key, capo, "NEW", "chords", version numbers...
-const KEYISH = /^(?:[A-G][#b]?m?(?:\s*capo.*)?|capo.*|no capo|new|chords?|the pints|\d+(?:st|nd|rd|th)?)$/i;
+const KEYISH = /^(?:[A-G][#b]?m?(?:\s*capo.*)?|capo.*|no capo|new|chords?|\d+(?:st|nd|rd|th)?)$/i;
+const isBandName = t => !!bandFolder() && norm(t) === norm(bandFolder().name);   // a file named "Song - our band"
 
 export const norm = t => (t || '').toLowerCase().replace(/[’'`.,!?()]/g, '').replace(/&/g, ' ').replace(/\s+/g, ' ').trim();
 // One spelling per artist: aliases first, then any artist we already know (ignoring case and punctuation).
@@ -104,7 +106,7 @@ export function suggest(song) {
     .replace(/^(.+?)\s+(?:chords?|tabs?|lyrics|ukulele chords)\s+by\s+(.+)$/i, '$1 - $2').replace(/\s+/g, ' ').trim();
   let parts = raw.split(/\s+[-–—|]\s+/), title = parts.shift();
   let artist = '', extra = [];
-  for (const p of parts) { if (!artist && !KEYISH.test(p.trim())) artist = p.trim(); else extra.push(p.trim()); }
+  for (const p of parts) { if (!artist && !KEYISH.test(p.trim()) && !isBandName(p)) artist = p.trim(); else extra.push(p.trim()); }
   // Artist and song the wrong way round (Muz, v1.62.0): in the name ("Cold Chisel - Khe Sanh"),
   // or after an earlier tidy (name "Cold Chisel", artist "Khe Sanh"). Shown as a suggestion only.
   let swapped = 0;
@@ -121,7 +123,7 @@ export function suggest(song) {
   if (k) { title = k[0]; if (!artist && k[1]) { artist = k[1]; check = !!k[2]; } }
   artist = cleanArtist(swapped ? artist : song.artist || artist);
   if (swapped === 1) check = true;
-  const keep = extra.filter(x => !/^(new|chords?|the pints|\d)$/i.test(x));
+  const keep = extra.filter(x => !isBandName(x) && !/^(new|chords?|\d)$/i.test(x));
   if (keep.length && state.songs.some(o => o !== song && suggestTitleOnly(o) === norm(title))) title += ` (${keep.join(', ')})`;   // two versions: keep what tells them apart
   if (title === song.name && artist === (song.artist || '')) return null;
   return { title, artist, check, swapped: !!swapped };

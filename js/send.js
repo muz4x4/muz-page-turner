@@ -1,6 +1,6 @@
 // Send sets or gigs to a friend (v1.43.0, Muz design send-1..4): one .mpt file through the iPad's
 // share sheet (Mail, Messages, AirDrop, Files). The friend imports it from Setlists › Import.
-// Their own songs are never changed: songs they already have are matched (same id, same Pints file or
+// Their own songs are never changed: songs they already have are matched (same id, same band file or
 // same YouTube video) and kept as they are; only new songs are added.
 import { h, toast, modal, pickFiles, confirmBox } from './ui.js';
 import { db, uid } from './db.js';

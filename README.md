@@ -25,7 +25,7 @@ Full help: [HELP.md](HELP.md) (also in the app under **Help**).
   - If the pedal fails: tap the right two-thirds of the screen (or swipe left) for next, tap the left third (or swipe right) for back, or use the Back / Next buttons.
   - Blue edge bars show more pages ahead or behind; an amber NEXT SONG tag shows on the last page.
 - **Gigs**: each gig (venue and date) has its own sets and Run Sheet, copied from the protected base gig "Basic Set".
-- **Run Sheet**: one floating, movable, zoomable sheet per gig, picked from The Pints Play Lists folder.
+- **Run Sheet**: one floating, movable, zoomable sheet per gig, picked from the Play Lists folder in your band's Google Drive folder.
 - **YouTube**: one link per song, played in a floating window with back 1/2/3/5/10 s, Start and speed buttons (needs internet).
 - **YouTube practice songs**: add a video or a whole playlist as songs with no PDF; Play shows the video full screen with a tap-to-jump song list, skip, auto-play next and per-song speed. Optional Practice tag on gigs.
 - **Share with band**: a share file with only the gigs you pick (practice material left out by default); bandmates use "Import shared setup", which merges without wiping their own songs.
@@ -36,12 +36,12 @@ Full help: [HELP.md](HELP.md) (also in the app under **Help**).
 - **YouTube player**: per-song "Set start" mark, Previous / Next song buttons (Play and floating window), resizable song list beside the video.
 - **Key and transpose**: the key is guessed from the chords (chord lines, bar lines, strum lines, inline [A] chords) and can be transposed; new chord names are painted over the originals.
 - **Pedal**: the BlueTurn is a Bluetooth keyboard. Pedal keys are caught before anything else, so they turn the page even while a text box is selected. Default keys: Right / Down / Page Down / Space = next, Left / Up / Page Up = back. **Learn key** sets any other key.
-- **Import**: PDFs from the Files app now. Search and convert `.docx` songs from the shared Google Drive folder *The Pints* after the one-time Google setup.
+- **Import**: PDFs from the Files app now. Search and convert `.docx` songs from your band's shared Google Drive folder, which you choose once on each device.
 - **Backup**: save a backup file to the iPad, or back up to your own Google Drive (after setup). Drive backup also saves each song as a PDF with the notes drawn in.
 
-## The Pints is read-only
+## Your band's folder is read-only
 
-The app never changes anything in The Pints. To convert a `.docx`, it copies the file into a temporary Google Doc in a folder called *Muz Page Turner* in your **own** Drive, exports that as PDF, and deletes the temporary copy. All write calls go through one guard (`ownWrite` in `js/drive.js`) that refuses any target the app didn't create in your own Drive.
+The app never changes anything in your band's folder. To convert a `.docx`, it copies the file into a temporary Google Doc in a folder called *Muz Page Turner* in your **own** Drive, exports that as PDF, and deletes the temporary copy. All write calls go through one guard (`ownWrite` in `js/drive.js`) that refuses any target the app didn't create in your own Drive.
 
 ## At gigs
 
