@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.91.6';
+export const APP_VERSION = '1.91.7';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -72,6 +72,10 @@ headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn))
 function markUpdateReady() { setUpdLabel(`New version ready · tap to update (now ${APP_VERSION})`, 'Update!'); headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
+const termsLink = text => h('a', { style: 'color:inherit', href: 'https://muz4x4.github.io/muz-apps/terms.html', target: '_blank', rel: 'noopener noreferrer' }, text);
+// One line under the screens, the first time the app opens on this device.
+const firstOpen = !localStorage.getItem('mpt.opened');
+try { localStorage.setItem('mpt.opened', '1'); } catch { /* a full device: it shows again next time */ }
 
 // Any save that fails says so, wherever it happened (v1.69.0). Edit Song has its own message.
 document.addEventListener('save-failed', e => { if (!editor) toast(`Not saved. ${whyNotSaved(e.detail)}`, { label: 'OK', ms: 20000, fn: () => {} }); });
@@ -225,6 +229,7 @@ function render() {
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
+  if (firstOpen) main.append(h('p', { class: 'first-open' }, 'Use at your own risk. ', termsLink('Terms')));
 }
 
 // mode 'yt' plays only the songs with a YouTube link, as videos (practice).
@@ -1196,8 +1201,12 @@ function renderHelp() {
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
       h('ol', { class: 'help-keys' }, ...sh.notes.map(t => h('li', null, t))))),
-    h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))))));
-  v.append(h('p', { class: 'sub', style: 'font-size:16px' }, h('a', { style: 'color:inherit', href: 'https://muz4x4.github.io/muz-apps/terms.html', target: '_blank', rel: 'noopener noreferrer' }, 'Terms of use')));
+    h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))),
+    ...(sec.files || []).map(([name, src]) => {
+      const text = h('pre', null);
+      return h('details', { class: 'help-lic', ontoggle: async () => { text.textContent ||= await fetch(src).then(r => r.text()).catch(() => 'Couldn’t open this. Try again with internet.'); } }, h('summary', null, name), text);
+    }))));
+  v.append(h('p', { class: 'sub', style: 'font-size:16px' }, termsLink('Terms of use')));
   v.append(h('div', { class: 'help-float' },
     h('button', { class: 'btn', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu'),
     h('button', { class: 'btn primary', onclick: () => v.firstChild.scrollIntoView({ block: 'start' }) }, '↑ Top')));

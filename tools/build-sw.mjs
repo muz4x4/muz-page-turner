@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const include = ['index.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'vendor', 'help'];
-const skip = /(\.map|LICENSE[^/]*|\.d\.mts|\.md)$/;
+const skip = /(\.map|\.d\.mts|(?<!LICENSE)\.md)$/;
 const files = [];
 const walk = p => {
   const full = join(root, p);

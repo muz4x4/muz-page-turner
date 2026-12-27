@@ -259,13 +259,14 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 3. Save a backup file, no Google needed
 4. Restore a backup file
 
-1. The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”. If you switch apps part way, it tries again when you come back. If the app was closed, start the backup again.
-2. Each Drive backup also saves every sheet song as a PDF, with your notes drawn in. The 10 newest backups are kept in each folder. Settings › “Choose backup folder…” changes where they go.
-3. Its dot: green = backed up, yellow = some changes since, red = back up soon.
-4. “Not checked, connect Google” (a small ? on narrow screens) means the app couldn’t look for newer data from your other devices.
-5. Using two devices? Change songs on one, back up, then tap “Get it” on the blue bar on the other. Nothing is merged.
-6. No Google? Settings › “Save backup file to this iPad”.
-7. Restore is in Settings, in Full only. It replaces everything on the device. It shows which backup and how many songs first, and warns you about changes that aren’t backed up.
+1. Your songs, notes and sets are kept only on this device. Deleting the app’s icon, clearing Safari’s website data, or losing the device deletes them for good. A backup is the only way to get them back.
+2. The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”. If you switch apps part way, it tries again when you come back. If the app was closed, start the backup again.
+3. Each Drive backup also saves every sheet song as a PDF, with your notes drawn in. The 10 newest backups are kept in each folder. Settings › “Choose backup folder…” changes where they go.
+4. Its dot: green = backed up, yellow = some changes since, red = back up soon.
+5. “Not checked, connect Google” (a small ? on narrow screens) means the app couldn’t look for newer data from your other devices.
+6. Using two devices? Change songs on one, back up, then tap “Get it” on the blue bar on the other. Nothing is merged.
+7. No Google? Settings › “Save backup file to this iPad”.
+8. Restore is in Settings, in Full only. It replaces everything on the device. It shows which backup and how many songs first, and warns you about changes that aren’t backed up.
 
 ## Simple or Full
 
@@ -279,3 +280,20 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 3. The video picture looks cut off: tap the round arrows button at the top left of the video.
 4. A song looks wrong: ⋯ › “Replace PDF…” with a fresh copy. If any notes would go, it lists them first.
 5. Something else: Settings › Troubleshooting › “Show debug info in Play”, make it happen again and send a screenshot.
+
+## Licences
+
+1. © Muz. All rights reserved. Other people’s work inside this app keeps its own licence. Tap one to read it.
+
+- [PDF.js, by Mozilla: opens PDFs (Apache 2.0)](vendor/pdfjs/LICENSE)
+- [pdf-lib: makes PDFs (MIT)](vendor/pdf-lib/LICENSE.md)
+- [Bravura, by Steinberg: music symbols (SIL Open Font License)](vendor/bravura/LICENSE.txt)
+- [Foxit fonts (BSD)](vendor/pdfjs/standard_fonts/LICENSE_FOXIT)
+- [Liberation fonts, by Red Hat (GPL 2 with exceptions)](vendor/pdfjs/standard_fonts/LICENSE_LIBERATION)
+- [Character maps, by Adobe (BSD)](vendor/pdfjs/cmaps/LICENSE)
+- [JBIG2 pictures, by PDFium (BSD)](vendor/pdfjs/wasm/LICENSE_JBIG2)
+- [JBIG2 for PDF.js, by Mozilla (Apache 2.0)](vendor/pdfjs/wasm/LICENSE_PDFJS_JBIG2)
+- [OpenJPEG pictures (BSD)](vendor/pdfjs/wasm/LICENSE_OPENJPEG)
+- [OpenJPEG for PDF.js, by Mozilla (BSD)](vendor/pdfjs/wasm/LICENSE_PDFJS_OPENJPEG)
+- [qcms colours, by Mozilla (MIT)](vendor/pdfjs/wasm/LICENSE_QCMS)
+- [qcms for PDF.js, by Mozilla (MIT)](vendor/pdfjs/wasm/LICENSE_PDFJS_QCMS)
