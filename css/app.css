@@ -848,7 +848,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
 .yt-play .yt-play-w { font-size: .62em; }
 /* v1.34.0 help screenshots */
 .help-intro .hi-what { font-size: 19px; line-height: 1.45; margin: 0 0 14px; font-weight: 600; color: var(--text); }
-.hi-thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.hi-thumbs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
 .hi-thumb { background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; display: flex; flex-direction: column; gap: 5px; }
 .hi-thumb img { width: 100%; aspect-ratio: 820 / 1180; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--line); }
 .hi-why { list-style: none; padding: 0; margin: 4px 0 6px; display: grid; gap: 8px; }
@@ -934,6 +934,7 @@ textarea.yt-links { flex: 1; min-height: 84px; resize: vertical; font-size: 16px
   .hi-thumb { font-size: 10px; gap: 3px; }
   .hi-thumb img { border-radius: 5px; }
   .help-intro .hi-what { font-size: 16px; }
+  .hi-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hi-why li { font-size: 15px; }
 }
 

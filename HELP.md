@@ -4,7 +4,7 @@ The same help is in the app: tap **Help** at the bottom right.
 
 Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press the pedal, play. The pages turn all the way through the set, with no internet needed.
 
-<img src="help/t-library.jpg" alt="Library" width="140"> <img src="help/t-setlists.jpg" alt="Sets" width="140"> <img src="help/t-play.jpg" alt="Play" width="140"> <img src="help/t-youtube.jpg" alt="YouTube" width="140"> <img src="help/t-editsong.jpg" alt="Edit Song" width="140">
+<img src="help/t-library.jpg" alt="Library" width="140"> <img src="help/t-setlists.jpg" alt="Sets" width="140"> <img src="help/t-play.jpg" alt="Play" width="140"> <img src="help/t-youtube.jpg" alt="YouTube" width="140"> <img src="help/t-editsong.jpg" alt="Edit Song" width="140"> <img src="help/t-beat.jpg" alt="Beat editor" width="140">
 
 ### Why you’ll like it
 
