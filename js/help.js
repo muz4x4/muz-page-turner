@@ -140,7 +140,7 @@ export const HELP = [
     'Your friend saves the file, then Sets › ⋯ › “Import a set or gig…”. Songs they already have are kept as they are. Undo for 30 seconds.',
   ] },
   { title: 'Backup and restore', items: [
-    'The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. Keep the app open with the screen on until it says “Backed up”.',
+    'The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”.',
     'Each Drive backup also saves every sheet song as a PDF, with your notes drawn in. The 10 newest backups are kept in each folder. Settings › “Choose backup folder…” changes where they go.',
     'Its dot: green = backed up, yellow = some changes since, red = back up soon.',
     '“Not checked, connect Google” (a small ? on narrow screens) means the app couldn’t look for newer data from your other devices.',

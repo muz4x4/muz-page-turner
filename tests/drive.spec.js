@@ -288,3 +288,80 @@ test('a device from before v1.91.0 keeps its songs and picks the band’s folder
   await expect(page.locator('.row', { hasText: 'Example.docx' }), 'asked only once').toBeVisible();
   expectBandUntouched(drive);
 });
+
+// ---- The backup window shows at once, and stray taps don't stop it (v1.91.5) ----
+// Holds the pretend Drive's answers back until let go.
+async function slowDrive(page, pattern) {
+  let go; const gate = new Promise(r => go = r);
+  await page.route(pattern, async route => { await gate; await route.fallback().catch(() => {}); });
+  return go;
+}
+const isList = u => u.hostname === 'www.googleapis.com' && u.pathname.endsWith('/drive/v3/files') && u.searchParams.get('q')?.includes('backup');
+const jsons = drive => drive.files.filter(f => f.name.endsWith('.json'));
+async function startSlow(page, pattern) {
+  const drive = await fakeDrive(page);
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  const go = await slowDrive(page, pattern);
+  await page.locator('#backupBtn').click();
+  await page.getByRole('button', { name: 'Back up now', exact: true }).click();
+  return { drive, go, win: page.locator('.modal', { hasText: 'Backing up to your Drive' }) };
+}
+
+test('the backup window shows straight away, and taps outside it do not stop the backup', async ({ page }) => {
+  const { drive, go, win } = await startSlow(page, isList);
+  await expect(win, 'shown while Google Drive has not answered yet').toContainText('Checking your Google Drive', { timeout: 1000 });
+  for (const [x, y] of [[10, 10], [400, 1170], [810, 600]]) await page.mouse.click(x, y);
+  await expect(win).toBeVisible();
+  go();
+  await expect(page.locator('.toast')).toContainText(/^Backed up \d+ songs/);
+  await expect(win).toHaveCount(0);
+  expect(jsons(drive)).toHaveLength(1);
+  expectBandUntouched(drive);
+});
+
+test('Stop asks first, then really stops the backup', async ({ page }) => {
+  const { drive, go, win } = await startSlow(page, u => u.pathname.startsWith('/upload/'));
+  await expect(win).toContainText('Uploading backup file');
+  await win.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Keep backing up' }).click();
+  await expect(win).toBeVisible();
+  await win.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop backup' }).click();
+  await expect(page.locator('.toast')).toContainText('Backup stopped before it finished');
+  await expect(page.locator('.modal')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('mpt.lastBackup')), 'not marked as backed up').toBeNull();
+  expectBandUntouched(drive);
+  go();
+});
+
+test('stopping during the song PDFs says the data itself is backed up', async ({ page }) => {
+  let uploads = 0;
+  const { drive, go, win } = await startSlow(page, u => u.pathname.startsWith('/upload/') && u.hostname === 'www.googleapis.com' && jsonsDone());
+  function jsonsDone() { return uploads > 0; }
+  page.on('requestfinished', r => { if (r.url().includes('/upload/')) uploads++; });
+  await expect(win).toContainText('Song PDF');
+  await win.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop backup' }).click();
+  await expect(page.locator('.toast')).toContainText('Your songs, notes and sets are backed up, but not all the song PDFs');
+  expect(jsons(drive)).toHaveLength(1);
+  expect(await page.evaluate(() => localStorage.getItem('mpt.lastBackup'))).not.toBeNull();
+  go();
+});
+
+test('a tap outside the “Newer data” question does not cancel the backup', async ({ page }) => {
+  const { drive, go, win } = await startSlow(page, isList);
+  await expect(win).toBeVisible();
+  const folder = drive.files.find(f => f.name === 'Backups').id;
+  drive.files.push({ id: 'other', name: 'Muz Page Turner backup other.json', mimeType: 'application/json', parents: [folder], createdTime: new Date(Date.now() + 3600e3).toISOString(), appProperties: { mpt: 'backup', dev: 'another', devName: 'iPhone' } });
+  go();
+  const ask = page.locator('.modal', { hasText: 'Newer data from iPhone' });
+  await expect(ask).toBeVisible();
+  await expect(win).toBeHidden();
+  await page.mouse.click(10, 10);
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: /^Back up this .* anyway$/ }).click();
+  await expect(page.locator('.toast')).toContainText(/^Backed up \d+ songs/);
+  expect(jsons(drive)).toHaveLength(2);
+  expectBandUntouched(drive);
+});
