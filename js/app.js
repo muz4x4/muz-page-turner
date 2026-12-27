@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.91.0';
+export const APP_VERSION = '1.91.1';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -1138,6 +1138,7 @@ function renderHelp() {
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
       h('ol', { class: 'help-keys' }, ...sh.notes.map(t => h('li', null, t))))),
     h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))))));
+  v.append(h('p', { class: 'sub' }, h('a', { style: 'color:inherit', href: 'https://muz4x4.github.io/muz-apps/terms.html', target: '_blank', rel: 'noopener noreferrer' }, 'Terms of use')));
   v.append(h('div', { class: 'help-float' },
     h('button', { class: 'btn', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu'),
     h('button', { class: 'btn primary', onclick: () => v.firstChild.scrollIntoView({ block: 'start' }) }, '↑ Top')));
