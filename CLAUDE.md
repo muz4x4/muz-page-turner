@@ -32,7 +32,7 @@ A change only to tests, tools or these notes needs no version bump.
 - Every Drive write in `js/drive.js` must pass the `ownWrite()` guard. Never bypass or loosen it.
 - Do not add Google permissions (scopes) without asking Muz.
 - Songs, notes and setlists exist only on the device and in backups. Changes to stored data must keep old data and old backup files loading.
-- This repo is public. Never commit songs, sheet music, PDFs, backups, tokens or band members' details.
+- This repo is public. Never commit songs, sheet music, PDFs, backups, tokens or band members' details. No private person's name goes in the app, code, help, commits or pull requests. Recording artists' names are fine.
 
 ## Gotchas
 - Never rename this repo again (it moved from `irig-bluetooth-pageturner` in December 2026). A rename changes the app's web address, and songs in Home Screen copies do not move with it.
