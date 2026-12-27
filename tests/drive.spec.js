@@ -3,12 +3,12 @@ import { test, expect, openApp, restore, fixture } from './helpers.js';
 const FOLDER = 'application/vnd.google-apps.folder', DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 // A small pretend Google Drive. It records every request that could change something.
-async function fakeDrive(page, pdf = '%PDF-1.4 pretend') {
+async function fakeDrive(page, pdf = '%PDF-1.4 pretend', chosen = { id: 'band', name: 'Example Band' }) {
   const files = [
-    { id: 'pints', name: 'The Pints', mimeType: FOLDER, parents: ['shared'] },
-    { id: 'pints-lists', name: 'Play Lists', mimeType: FOLDER, parents: ['pints'] },
-    { id: 'pints-song', name: 'Example.docx', mimeType: DOCX, parents: ['pints'] },
-    { id: 'pints-run', name: 'Run.docx', mimeType: DOCX, parents: ['pints-lists'] },
+    { id: 'band', name: 'Example Band', mimeType: FOLDER, parents: ['shared'] },
+    { id: 'band-lists', name: 'Play Lists', mimeType: FOLDER, parents: ['band'] },
+    { id: 'band-song', name: 'Example.docx', mimeType: DOCX, parents: ['band'] },
+    { id: 'band-run', name: 'Run.docx', mimeType: DOCX, parents: ['band-lists'] },
   ];
   const changes = []; let n = 0;
   const add = f => { files.push(f); return f; };
@@ -47,31 +47,32 @@ async function fakeDrive(page, pdf = '%PDF-1.4 pretend') {
     if (f && appProperties) f.appProperties = { ...f.appProperties, ...appProperties };
     return json({ id });
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(chosen => {
+    if (chosen) localStorage.setItem('mpt.bandFolder', JSON.stringify(chosen));
     localStorage.setItem('mpt.googleToken', JSON.stringify({ accessToken: 'pretend', expiresAt: Date.now() + 3600e3 }));
     // Safari's engine hides uploaded files (Blobs) from the test tool, so send the same bytes in a form it can see.
     const realFetch = window.fetch;
     window.fetch = async (url, o) => realFetch(url, o && o.body instanceof Blob ? { ...o, body: await o.body.arrayBuffer() } : o);
-  });
+  }, chosen);
   return { files, changes };
 }
 
-// The only request allowed to name a Pints file is "copy", which reads it and makes a new file elsewhere.
-function expectPintsUntouched({ files, changes }) {
+// The only request allowed to name a band file is "copy", which reads it and makes a new file elsewhere.
+function expectBandUntouched({ files, changes }) {
   for (const c of changes) {
-    if (c.id.startsWith('pints')) expect(c, 'a change aimed at The Pints').toMatchObject({ method: 'POST', action: 'copy' });
+    if (c.id.startsWith('band')) expect(c, 'a change aimed at the band’s folder').toMatchObject({ method: 'POST', action: 'copy' });
     if (c.method === 'POST') expect(c.parent, 'every new file says which folder it goes in').toBeTruthy();
-    for (const p of [c.parent, c.add]) if (p) expect(p, 'a new file put in The Pints').not.toMatch(/^pints/);
+    for (const p of [c.parent, c.add]) if (p) expect(p, 'a new file put in the band’s folder').not.toMatch(/^band/);
   }
-  expect(files.filter(f => f.id.startsWith('pints'))).toHaveLength(4);
+  expect(files.filter(f => f.id.startsWith('band'))).toHaveLength(4);
 }
 
-test('importing from The Pints never changes it', async ({ page }) => {
+test('importing from the band’s folder never changes it', async ({ page }) => {
   const drive = await fakeDrive(page);
   await openApp(page);
   const r = await page.evaluate(async () => {
     const d = await import('/js/drive.js');
-    const found = await d.searchPints('example'), lists = await d.listPlaylists();
+    const found = await d.searchBand('example'), lists = await d.listPlaylists();
     const pdf = await d.convertToPdf(found[0]);
     return { found: found.map(f => f.name), lists: lists.files.map(f => f.name), bytes: pdf.byteLength };
   });
@@ -80,7 +81,7 @@ test('importing from The Pints never changes it', async ({ page }) => {
   expect(r.bytes).toBeGreaterThan(0);
   expect(drive.changes.some(c => c.action === 'copy')).toBe(true);
   expect(drive.files.some(f => f.name.startsWith('TEMP')), 'the temporary copy is cleaned up').toBe(false);
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
 test('backing up only writes to the app’s own folder', async ({ page }) => {
@@ -88,28 +89,28 @@ test('backing up only writes to the app’s own folder', async ({ page }) => {
   await openApp(page);
   await page.evaluate(async () => {
     const d = await import('/js/drive.js');
-    await d.findPints();
+    await d.findBand();
     await d.backupToDrive('{"app":"muz-page-turner","songs":[]}', [{ name: 'Example', sig: 'a', bytes: new Uint8Array([1, 2, 3]) }]);
   });
   expect(drive.files.some(f => /^Muz Page Turner backup .*\.json$/.test(f.name))).toBe(true);
   expect(drive.files.some(f => f.name === 'Example.pdf')).toBe(true);
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
-test('the safety guard refuses to move files into or out of The Pints', async ({ page }) => {
+test('the safety guard refuses to move files into or out of the band’s folder', async ({ page }) => {
   const drive = await fakeDrive(page);
   await openApp(page);
   const messages = await page.evaluate(async () => {
     const d = await import('/js/drive.js');
-    await d.findPints();
+    await d.findBand();
     const own = (await d.listBackupFolders())[0].id, out = [];
-    for (const [a, b] of [['pints', own], [own, 'pints'], ['someone-elses', own]]) {
+    for (const [a, b] of [['band', own], [own, 'band'], ['someone-elses', own]]) {
       try { await d.moveBackups(a, b); out.push('ALLOWED'); } catch (e) { out.push(e.message); }
     }
     return out;
   });
   for (const m of messages) expect(m).toContain('Blocked');
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
 test('a reinstalled app does not send unchanged song PDFs again', async ({ page }) => {
@@ -126,7 +127,7 @@ test('a reinstalled app does not send unchanged song PDFs again', async ({ page 
   expect(await backup('b', true), 'changed song').toBe(1);
   expect(await backup('b', true), 'unchanged after the change').toBe(0);
   expect(drive.files.filter(f => f.name === 'Example.pdf')).toHaveLength(1);
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
 test('only songs with a banner, drawing or text box are called “with notes”', async ({ page }) => {
@@ -146,7 +147,7 @@ test('only songs with a banner, drawing or text box are called “with notes”'
   });
   expect(r.said.slice(1).map(m => m.replace(/ \(.*/, ''))).toEqual(['Song PDF: Plain', 'Song PDF with notes: Banner', 'Song PDF with notes: Drawing', 'Song PDF with notes: Text']);
   expect(r.noted).toBe(3);
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
 test('the backup file name has the time it was saved; a typed name is kept', async ({ page }) => {
@@ -167,7 +168,7 @@ test('the backup file name has the time it was saved; a typed name is kept', asy
   expect(names()).toEqual([expect.stringMatching(/^Muz Page Turner backup 2026-12-22 10\.08 - .+\.json$/)]);
   await backUp('Before the gig');
   await expect.poll(() => names()[1]).toBe('Before the gig.json');
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
 // ---- What the backup button and its window admit to (v1.69.0) ----
@@ -212,7 +213,7 @@ test('once Google Drive was looked at, the backup button stops saying “Not che
   await expect(page.locator('.bk-others')).toContainText('none found');
 });
 
-test('a Pints sheet goes onto the video song with the same name, and The Pints is only read', async ({ page }) => {
+test('a band sheet goes onto the video song with the same name, and the band’s folder is only read', async ({ page }) => {
   const data = JSON.parse(fixture('backup-v1.65.json')), pdf = Buffer.from(data.songs.find(s => s.id === 'song1').pdf, 'base64');
   const v = data.songs.find(s => s.id === 'video1');
   v.name = 'Example'; v.artist = 'Kept Artist'; v.banner.text = 'Capo 2';
@@ -221,7 +222,7 @@ test('a Pints sheet goes onto the video song with the same name, and The Pints i
   await restore(page, JSON.stringify(data));
   const link = v.youtube, count = data.songs.filter(s => s.kind !== 'runsheet').length;
   await page.getByRole('button', { name: '+ Add songs' }).click();
-  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
+  await page.locator('.add-tile', { hasText: 'From your band' }).click();
   await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();   // it used to say “In library” and offer nothing
   await expect(page.locator('.toast')).toContainText('now has its sheet');
   await expect(page.locator('.row', { hasText: 'Example.docx' })).toContainText('In library');
@@ -229,34 +230,61 @@ test('a Pints sheet goes onto the video song with the same name, and The Pints i
   expect(after.songs).toHaveLength(count);
   expect(after.songs.find(s => s.id === 'video1')).toMatchObject({ name: 'Example', artist: 'Kept Artist', youtube: link, pageCount: 2, banner: { text: 'Capo 2' } });
   expect(after.pdf).toBe(true);
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
-test('“Find its sheet in The Pints” puts the file you pick on that video song', async ({ page }) => {
+test('“Find its sheet in your band’s folder” puts the file you pick on that video song', async ({ page }) => {
   const data = JSON.parse(fixture('backup-v1.65.json')), pdf = Buffer.from(data.songs.find(s => s.id === 'song1').pdf, 'base64');
   data.songs.find(s => s.id === 'video1').name = 'Exam';   // not the file's name
   const drive = await fakeDrive(page, pdf);
   await openApp(page);
   await restore(page, JSON.stringify(data));
   await page.getByRole('button', { name: 'More for Exam', exact: true }).click();
-  await page.getByRole('button', { name: 'Find its sheet in The Pints' }).click();
+  await page.getByRole('button', { name: 'Find its sheet in your band’s folder' }).click();
   await expect(page.locator('main h1')).toHaveText('Find a sheet for “Exam”');
   await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();
   await expect(page.locator('.toast')).toContainText('“Exam” now has its sheet');
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
 });
 
-test('a damaged file from The Pints leaves the video song as it was', async ({ page }) => {
+test('a damaged file from the band’s folder leaves the video song as it was', async ({ page }) => {
   const data = JSON.parse(fixture('backup-v1.65.json'));
   data.songs.find(s => s.id === 'video1').name = 'Example';
   const drive = await fakeDrive(page);   // its “PDF” is not a real one
   await openApp(page);
   await restore(page, JSON.stringify(data));
   await page.getByRole('button', { name: '+ Add songs' }).click();
-  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
+  await page.locator('.add-tile', { hasText: 'From your band' }).click();
   await page.getByRole('button', { name: 'Add this sheet to your video song' }).click();
   await expect(page.locator('.status-err')).toContainText('Error');
   const s = await page.evaluate(async () => { const { db } = await import('/js/db.js'); return { song: await db.get('songs', 'video1'), pdf: await db.get('pdfs', 'video1') }; });
   expect(s.song.pageCount).toBe(0); expect(s.pdf).toBeFalsy();
-  expectPintsUntouched(drive);
+  expectBandUntouched(drive);
+});
+
+test('a device from before v1.91.0 keeps its songs and picks the band’s folder once', async ({ page }) => {
+  const data = JSON.parse(fixture('backup-v1.65.json'));
+  const song = data.songs.find(s => s.id === 'song1');
+  song.source = { type: 'drive', driveId: 'band-song', name: 'Example.docx' };   // came from the band's folder earlier
+  const drive = await fakeDrive(page, undefined, null);
+  drive.files.push({ id: 'other', name: 'Holiday', mimeType: FOLDER, parents: ['shared'] },
+    { id: 'work', name: 'Muz Page Turner', mimeType: FOLDER, parents: ['root'] }, { id: 'bk', name: 'Backups', mimeType: FOLDER, parents: ['work'] });
+  await openApp(page);
+  await restore(page, JSON.stringify(data));
+  const count = await page.locator('.song-row').count();
+  const openBand = async () => { await page.getByRole('button', { name: '+ Add songs' }).click(); await page.locator('.add-tile', { hasText: 'From your band' }).click(); };
+  await openBand();
+  await page.getByRole('button', { name: 'Choose your band’s folder' }).click();
+  const tiles = page.locator('.modal .set-tile b');
+  await expect(tiles, 'the app’s own folders are not offered').toHaveText(['Example Band', 'Play Lists', 'Holiday']);
+  await page.getByLabel('Search your Google Drive folders').fill('example');
+  await expect(tiles).toHaveText(['Example Band']);
+  await tiles.first().click();
+  await expect(page.locator('main h2')).toContainText('From “Example Band”');
+  await expect(page.locator('.row', { hasText: 'Example.docx' }), 'still matched to the song it became').toContainText('In library');
+  await page.getByRole('button', { name: '‹ Library' }).click();
+  await expect(page.locator('.song-row')).toHaveCount(count);
+  await openBand();
+  await expect(page.locator('.row', { hasText: 'Example.docx' }), 'asked only once').toBeVisible();
+  expectBandUntouched(drive);
 });

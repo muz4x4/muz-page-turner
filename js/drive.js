@@ -1,7 +1,7 @@
-// Google Drive: search The Pints (read-only), convert .docx to PDF via a temporary
+// Google Drive: search the band's shared folder (read-only), convert .docx to PDF via a temporary
 // Google Doc in Muz's OWN Drive, and back up to Muz's own Drive.
 //
-// SAFETY RULE: nothing in The Pints is ever changed. The only write calls in this
+// SAFETY RULE: nothing in the band's folder is ever changed. The only write calls in this
 // file go through ownWrite(), which refuses any target that isn't a folder or
 // temp file this app created in Muz's own Drive.
 
@@ -10,7 +10,7 @@ import { deviceName, backupTags } from './sync.js';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const SCOPES = [
-  'https://www.googleapis.com/auth/drive.readonly', // read/search The Pints
+  'https://www.googleapis.com/auth/drive.readonly', // read/search the band's folder
   'https://www.googleapis.com/auth/drive.file',     // only files this app creates
 ].join(' ');
 const FOLDER = 'application/vnd.google-apps.folder';
@@ -25,21 +25,22 @@ const LS = {
   token: 'mpt.googleToken',
   state: 'mpt.oauthState',
   pending: 'mpt.oauthPending',
-  pints: 'mpt.pintsName',
+  band: 'mpt.bandFolder',       // {id, name} of the band's shared folder, chosen on each device
   bkFolder: 'mpt.backupFolder', // {id, name} of the chosen backup folder; none = "Backups"
 };
 
 // ids this app created in Muz's own Drive (folders + temp docs). Writes are only allowed here.
 const ownIds = new Set();
-// ids that belong to The Pints. Writes here are always refused.
-const pintsIds = new Set();
+// ids that belong to the band's folder. Writes here are always refused.
+const bandIds = new Set();
 
 // Muz's Google OAuth client ID (public, not a secret). Settings can override it.
 const DEFAULT_CLIENT_ID = '571941040890-q8ouc0ecu4bm1g54psr2as89u4viha76.apps.googleusercontent.com';
 export function getClientId() { return DEFAULT_CLIENT_ID; }
 localStorage.removeItem(LS.client); // an old typed-in ID is no longer used
-export function getPintsName() { return localStorage.getItem(LS.pints) || 'The Pints'; }
-export function setPintsName(n) { localStorage.setItem(LS.pints, (n || '').trim() || 'The Pints'); }
+const readFolder = key => { try { const f = JSON.parse(localStorage.getItem(key)); if (f && f.id && f.name) return f; } catch {} return null; };
+export const bandFolder = () => readFolder(LS.band);
+export function setBandFolder(f) { localStorage.setItem(LS.band, JSON.stringify({ id: f.id, name: f.name })); bandFolders = null; }
 export function isConfigured() { return /\.apps\.googleusercontent\.com$/.test(getClientId()); }
 
 function getToken() {
@@ -125,19 +126,25 @@ async function list(query, fields = 'files(id,name,mimeType,modifiedTime,parents
   return out;
 }
 
-// ---------------- The Pints (read-only) ----------------
+// ---------------- The band's shared folder (read-only) ----------------
 
-let pintsFolders = null; // [ids], The Pints + its sub-folders
-let pintsSubs = [];       // [{id, name}] sub-folders of The Pints
+let bandFolders = null; // [ids], the band's folder + its sub-folders
+let bandSubs = [];      // [{id, name}] its sub-folders
 
-export async function findPints() {
-  const name = getPintsName();
-  const found = await list(`name = '${q(name)}' and mimeType = '${FOLDER}' and trashed = false`);
-  if (!found.length) throw new Error(`Couldn't find a folder called "${name}" in your Google Drive`);
-  const root = found[0];
+// Folders to choose the band's folder from, A-Z. The app's own folders are left out: backups must stay writable.
+export async function listFolders(term) {
+  const folders = `mimeType = '${FOLDER}' and trashed = false`;
+  const own = new Set((await list(`name = '${WORK_FOLDER_NAME}' and ${folders} and 'me' in owners`)).map(f => f.id));
+  const found = await list(folders + (term.trim() ? ` and name contains '${q(term.trim())}'` : ''), undefined, '&orderBy=name');
+  return found.filter(f => !own.has(f.id) && !(f.parents || []).some(p => own.has(p)) && f.name !== PDF_FOLDER_NAME);
+}
+
+export async function findBand() {
+  const root = bandFolder();
+  if (!root) throw new Error('Choose your band’s folder first');
   const ids = [root.id];
-  pintsSubs = [];
-  pintsIds.add(root.id);
+  bandSubs = [];
+  bandIds.add(root.id);
   // include sub-folders (a few levels deep)
   let frontier = [root.id];
   for (let depth = 0; depth < 3 && frontier.length && ids.length < 60; depth++) {
@@ -145,37 +152,36 @@ export async function findPints() {
     for (let k = 0; k < frontier.length; k += 20) {
       const chunk = frontier.slice(k, k + 20);
       const subs = await list(`(${chunk.map(id => `'${id}' in parents`).join(' or ')}) and mimeType = '${FOLDER}' and trashed = false`);
-      for (const s of subs) { if (!ids.includes(s.id)) { ids.push(s.id); next.push(s.id); pintsIds.add(s.id); pintsSubs.push({ id: s.id, name: s.name }); } }
+      for (const s of subs) { if (!ids.includes(s.id)) { ids.push(s.id); next.push(s.id); bandIds.add(s.id); bandSubs.push({ id: s.id, name: s.name }); } }
     }
     frontier = next;
   }
-  pintsFolders = ids;
-  return { name: root.name, folders: ids.length };
+  bandFolders = ids;
 }
 
-export async function searchPints(term) {
-  if (!pintsFolders) await findPints();
+export async function searchBand(term) {
+  if (!bandFolders) await findBand();
   const types = [DOCX, GDOC, 'application/msword', 'application/pdf'].map(t => `mimeType = '${t}'`).join(' or ');
   const results = [];
-  for (let k = 0; k < pintsFolders.length; k += 20) {
-    const chunk = pintsFolders.slice(k, k + 20);
+  for (let k = 0; k < bandFolders.length; k += 20) {
+    const chunk = bandFolders.slice(k, k + 20);
     let query = `(${chunk.map(id => `'${id}' in parents`).join(' or ')}) and trashed = false and (${types})`;
     if (term && term.trim()) query += ` and name contains '${q(term.trim())}'`;
     results.push(...await list(query, 'files(id,name,mimeType,modifiedTime,parents)', '&orderBy=name'));
   }
-  for (const f of results) pintsIds.add(f.id);
+  for (const f of results) bandIds.add(f.id);
   results.sort((a, b) => a.name.localeCompare(b.name));
   return results;
 }
 
-// Files in The Pints' "Play Lists" folder (read only), for picking the Run Sheet.
+// Files in the band's "Play Lists" folder (read only), for picking the Run Sheet.
 export async function listPlaylists() {
-  if (!pintsFolders) await findPints();
-  const folder = pintsSubs.find(f => /^play\s*-?\s*lists?$/i.test(f.name.trim()));
+  if (!bandFolders) await findBand();
+  const folder = bandSubs.find(f => /^play\s*-?\s*lists?$/i.test(f.name.trim()));
   if (!folder) return null;
   const types = [DOCX, GDOC, 'application/msword', 'application/pdf'].map(t => `mimeType = '${t}'`).join(' or ');
   const files = await list(`'${folder.id}' in parents and trashed = false and (${types})`, 'files(id,name,mimeType,modifiedTime,parents)', '&orderBy=name');
-  for (const f of files) pintsIds.add(f.id);
+  for (const f of files) bandIds.add(f.id);
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return { folder: folder.name, files };
 }
@@ -183,7 +189,7 @@ export async function listPlaylists() {
 // ---------------- Muz's own Drive (writes only here) ----------------
 
 function ownWrite(targetId) {
-  if (pintsIds.has(targetId)) throw new Error('Blocked: The Pints is read-only');
+  if (bandIds.has(targetId)) throw new Error('Blocked: your band’s folder is read-only');
   if (!ownIds.has(targetId)) throw new Error('Blocked: not a file this app created in your own Drive');
 }
 
@@ -246,12 +252,12 @@ async function uploadNew(meta, data, mime) {
 
 async function deleteOwn(id) {
   ownWrite(id);
-  if (pintsIds.has(id)) throw new Error('Blocked');
+  if (bandIds.has(id)) throw new Error('Blocked');
   await call(`${API}/files/${id}?supportsAllDrives=true`, { method: 'DELETE' }, 'raw');
   ownIds.delete(id);
 }
 
-// Convert one Pints file to PDF bytes. The Pints file is only READ.
+// Convert one of the band's files to PDF bytes. The file is only READ.
 export async function convertToPdf(file, onStep = () => {}) {
   if (file.mimeType === 'application/pdf') {
     onStep('Downloading PDF…');
@@ -266,7 +272,7 @@ export async function convertToPdf(file, onStep = () => {}) {
   let tempId = null;
   try {
     try {
-      // files.copy reads The Pints file and creates a NEW Google Doc in Muz's own folder.
+      // files.copy reads the band's file and creates a NEW Google Doc in Muz's own folder.
       const r = await call(`${API}/files/${file.id}/copy?supportsAllDrives=true&fields=id`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -293,10 +299,7 @@ export async function convertToPdf(file, onStep = () => {}) {
 
 // Backup folders all live inside My Drive › Muz Page Turner. "Backups" is the default;
 // Muz can make more (new folders only, made by this app) and pick which one backups go to.
-export function chosenBackupFolder() {
-  try { const f = JSON.parse(localStorage.getItem(LS.bkFolder)); if (f && f.id && f.name) return f; } catch {}
-  return null;
-}
+export const chosenBackupFolder = () => readFolder(LS.bkFolder);
 export function backupFolderName() { const f = chosenBackupFolder(); return f ? f.name : BACKUP_FOLDER_NAME; }
 export function backupFolderPath() { return `My Drive › ${WORK_FOLDER_NAME} › ${backupFolderName()}`; }
 export function setBackupFolder(f) {

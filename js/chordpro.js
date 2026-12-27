@@ -2,7 +2,7 @@
 // sheet. The song is kept as ChordPro-style text (song.chordpro.text, in its ORIGINAL key) and drawn
 // to a PDF with pdf-lib: same font, sizes, section tags and chord colour on every song.
 // A key change rewrites the chords and draws the PDF again (nothing is painted over the page).
-// Pints style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
+// The band's style is kept: bar lines | C#m | % | & |, x2, strum lines (blue, own line), inline [A]lyric.
 import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib.esm.min.js';
 import { parseChord, looksLikeChords, NOTE_RE, ACCENT_RE, transposeToken, PLAYERS, guessKey, keyName, songShift, targetKey, useFlats } from './transpose.js';
 
@@ -112,7 +112,7 @@ function bracketChords(text, all) {
   }
   return out + text.slice(last);
 }
-// Bar lines from The Pints "|C#m |% |&  |A B | x2" -> "| [C#m] | % | & | [A] [B] | x2" (evenly spaced).
+// Bar lines from the band's sheets "|C#m |% |&  |A B | x2" -> "| [C#m] | % | & | [A] [B] | x2" (evenly spaced).
 function barLine(text) {
   // a wide gap between groups ("G Em Am D    G Em Am D") stays a gap (v1.61.3, Muz)
   const ts = toks(text);
@@ -155,7 +155,7 @@ function mergeLine(chordLine, lyric) {
   return out.replace(/\s+$/, '');
 }
 
-// ---------- plain text (chord website / Pints style) -> ChordPro ----------
+// ---------- plain text (chord website / band sheet style) -> ChordPro ----------
 export function toChordPro(raw, { name = '', artist = '', fromPdf = false } = {}) {
   let text = normAcc(raw.replace(/\r\n?/g, '\n').replace(/\t/g, '        ').replace(/\u00a0/g, ' '));
   const info = { name, artist, key: '', capo: '', dropped: [], chordLines: 0, sections: 0 };

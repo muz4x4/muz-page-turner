@@ -326,7 +326,7 @@ export const SOLO_RE = new RegExp(String.raw`^\s*[\[(]?\s*(?:${PLAYERS})\s+solo(
 
 // ---------- PDF text -> plain chord text (for "Make standard sheet", v1.45.0) ----------
 // Each chord on a chord line is put into the words below it at the letter under it, as [C],
-// using the real letter positions (Pints sheets use proportional fonts, so columns don't line up).
+// using the real letter positions (the band's sheets use proportional fonts, so columns don't line up).
 // notes (optional array): things for the check view to show (v1.51.0): chords that sat over a gap.
 // v1.54.0: chords keep their order when several sit on one word; words like STOP or N.C. in a
 // chord line become notes above the words [*STOP]; coloured text keeps its colour (<red>…</red>);

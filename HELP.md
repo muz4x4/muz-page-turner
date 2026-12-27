@@ -24,7 +24,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 1. In Safari open https://muz4x4.github.io/muz-page-turner/, then Share › “Add to Home Screen”. The same on iPhone.
 2. Always open it from the Home Screen icon. Songs added in a Safari tab are kept separately.
 3. Each device keeps its own songs. To copy everything to another one: back up on the first, then Restore on the second. Restore replaces everything there.
-4. Only The Pints, YouTube and Google Drive backups need internet.
+4. Only your band’s folder, YouTube and Google Drive backups need internet.
 
 ## Pedal (BlueTurn)
 
@@ -71,17 +71,17 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 11. Jump down the list
 
 1. Tap a song to play it. Tap ⋯ for its name and artist, YouTube link, PDF, or to delete it.
-2. “+ Add songs” has every way to add: YouTube, The Pints, Paste chords, and PDFs from Files.
+2. “+ Add songs” has every way to add: YouTube, your band’s folder, Paste chords, and PDFs from Files.
 3. Find songs by typing a title or artist, or tap Artist to pick one. All, Sheets and Videos filter the list. Slide down the A–Z strip to jump.
 4. “Standard” marks a song on the app’s own sheet layout. The key shows amber (“G → A”) when it is transposed.
 5. “Tidy names…” suggests clean names and artists, and is the place to swap a song and artist that are back to front (⇄). “Show every song” lists the rest. Nothing changes until you tap Apply, and there is Undo.
 6. To delete songs or set the artist on several at once, tap the ticked square beside the search box.
 
-## The Pints
+## Your band’s folder
 
-1. “+ Add songs” › From The Pints › Connect Google Drive. Search by name, then “Convert and add”.
-2. The Pints is only ever read. Nothing in it is changed, moved or deleted.
-3. Already have the song as a video? The button says “Add this sheet to your video song”, so you don’t get it twice. If the names don’t match: ⋯ on the video song › “Find its sheet in The Pints”.
+1. “+ Add songs” › From your band › Connect Google Drive, then choose the folder your band shares (once on each device; change it in Settings). Search by name, then “Convert and add”.
+2. Your band’s folder is only ever read. Nothing in it is changed, moved or deleted.
+3. Already have the song as a video? The button says “Add this sheet to your video song”, so you don’t get it twice. If the names don’t match: ⋯ on the video song › “Find its sheet in your band’s folder”.
 
 ## Sets
 
@@ -110,7 +110,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 1. Each gig has its own sets and Run Sheet. Songs, notes, keys and videos are shared by all gigs.
 2. “My usual sets” is your starting point and can’t be deleted. Sets › Change gig › “+ New gig” copies it, then change a few songs for the venue.
 3. ⋯ on a gig: rename, date, duplicate, archive or delete. Tick “Practice” for practice gigs.
-4. “Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. Pinch to zoom it. The first time, pick the file from The Pints’ “Play Lists”. Its ⋯ picks another file.
+4. “Run Sheet” at the top shows the gig’s running order in a window that stays on top in Play. Pinch to zoom it. The first time, pick the file from “Play Lists” in your band’s folder. Its ⋯ picks another file.
 
 ## YouTube
 
@@ -218,7 +218,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Paste chords
 
-1. For songs that aren’t in The Pints. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.
+1. For songs that aren’t in your band’s folder. Copy the chords and words from a website, then “+ Add songs” › Paste chords, tap the box and Paste. The app never fetches anything from websites.
 2. The sheet updates as you type. Tap a word on it to put the cursor there in the words. “? Shorthand” shows what you can type for chords, sections, repeats, bold and more.
 3. Edit Words and the beat editor show your drawings, arrows, text, beats and banner on the sheet, where Play shows them. When you change the words, these stay where they are on the page.
 4. With a keyboard, the arrows move the cursor and Shift with the arrows highlights, as in any text editor. From the start of a line, Shift with Up takes the whole line above. Option goes by word, and Command goes to the end of the line or the song.

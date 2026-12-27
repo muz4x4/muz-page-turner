@@ -1,4 +1,4 @@
-// "Make standard sheet" (v1.45.0): turn a song's own PDF (e.g. from The Pints) into the app's
+// "Make standard sheet" (v1.45.0): turn a song's own PDF (e.g. from the band's folder) into the app's
 // standard sheet, keeping the original PDF on this device so you can switch back at any time.
 // The original is kept as pdfs[id + '~orig'] while the standard sheet is in use.
 import { db } from './db.js';

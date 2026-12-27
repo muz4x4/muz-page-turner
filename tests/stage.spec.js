@@ -8,10 +8,10 @@ test('every screen opens, and nothing is sent anywhere at start-up', async ({ pa
     await expect(page.locator(`.tabbar [data-view=${v}]`)).toHaveClass(/on/);
     await expect(page.locator('main')).not.toBeEmpty();
   }
-  // The Pints search has no tab of its own since v1.70.0: + Add songs opens it
+  // The search of the band's folder has no tab of its own since v1.70.0: + Add songs opens it
   await page.getByRole('button', { name: '+ Add songs' }).click();
-  await page.locator('.add-tile', { hasText: 'From The Pints' }).click();
-  await expect(page.locator('main h1')).toHaveText('Add from The Pints');
+  await page.locator('.add-tile', { hasText: 'From your band' }).click();
+  await expect(page.locator('main h1')).toHaveText('Add from your band');
   await page.getByRole('button', { name: '‹ Library' }).click();
   await expect(page.locator('main h1')).toHaveText('Song library');
   expect(outside).toEqual([]);
