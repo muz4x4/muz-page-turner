@@ -9,6 +9,7 @@ export const HELP_INTRO = {
     { src: 'help/t-play.jpg', cap: 'Play', sec: 'Play' },
     { src: 'help/t-youtube.jpg', cap: 'YouTube', sec: 'YouTube' },
     { src: 'help/t-editsong.jpg', cap: 'Edit Song', sec: 'Edit Song' },
+    { src: 'help/t-beat.jpg', cap: 'Beat editor', sec: 'Beat editor' },
   ],
   why: [
     'Hands free on stage: the pedal turns pages and goes straight into the next song.',
