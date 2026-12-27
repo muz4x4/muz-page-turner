@@ -16,6 +16,9 @@ export const HELP_SHOTS = {
   'Edit Song': [
     { src: 'help/editsong.jpg', alt: 'Edit Song tools', notes: ['Which sheet the song plays: tap the other one to switch', 'Edit the words and chords of the standard sheet', 'See both sheets side by side', 'What this screen can do', 'Done', 'Draw', 'Text: tap the page to add a box', 'Beat: make a few bars of rhythm', 'Erase drawings', 'Finger draw on or off (Pencil always draws)', 'Banner: your stage note', 'Key: change the chords', 'Fit the page to the width or height'] },
   ],
+  'Beat editor': [
+    { src: 'help/beat.jpg', alt: 'Beat editor: notes at the top, the sheet below', notes: ['Time signature at the start', 'Your beat so far. Tap a note to change it', 'Tap a note or rest to add it', 'Change the chosen note', 'Triplets, repeats, a new time signature, a short first bar', 'Copy the bar, or delete the chosen note', 'A name under the note', 'Colour, size, background, and the time signature on or off', 'Where it will go: drag it into place', 'See the whole sheet', 'Save it on the sheet'] },
+  ],
   'Standard sheet': [
     { src: 'help/std-make.jpg', alt: 'Make standard button in Edit Song', notes: ['Make standard. Once made, it says Standard, and one tap switches between the two'] },
     { src: 'help/check.jpg', alt: 'Check screen: original and standard sheet side by side', notes: ['Your original', 'The new standard sheet', 'Tap a highlight to fix that line', 'What to check, with matching numbers', 'OK clears it, Edit opens the words there', 'Change page', 'The words and sheet side by side', 'Save it (your original is kept)'] },
