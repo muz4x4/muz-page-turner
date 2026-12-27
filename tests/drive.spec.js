@@ -365,3 +365,65 @@ test('a tap outside the “Newer data” question does not cancel the backup', a
   expect(jsons(drive)).toHaveLength(2);
   expectBandUntouched(drive);
 });
+
+// ---- Leaving the app during a backup, and coming back (v1.91.6) ----
+const setScreen = (page, state) => page.evaluate(s => {
+  Object.defineProperty(document, 'visibilityState', { get: () => s, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, state);
+// Uploads fail while `cut.on` is true, as they do when iPadOS cuts the app off. `after` uploads get through first.
+async function cutOff(page, after) {
+  const cut = { on: true, seen: 0, failed: 0 };
+  await page.route(u => u.pathname.startsWith('/upload/'), async route => {
+    if (route.request().method() === 'OPTIONS' || !cut.on || cut.seen++ < after) return route.fallback();
+    if (!cut.failed++) await setScreen(page, 'hidden');
+    return route.abort();
+  });
+  return cut;
+}
+async function backUpCut(page, after) {
+  const drive = await fakeDrive(page);
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  const cut = await cutOff(page, after);
+  await page.locator('#backupBtn').click();
+  await page.getByRole('button', { name: 'Back up now', exact: true }).click();
+  await expect.poll(() => cut.failed).toBe(1);
+  return { drive, cut, win: page.locator('.modal', { hasText: 'Backing up to your Drive' }) };
+}
+
+for (const [what, after] of [['the backup file', 0], ['the song PDFs', 1]])
+  test(`leaving the app while ${what} went up: it tries again on coming back, with one backup file`, async ({ page }) => {
+    const { drive, cut, win } = await backUpCut(page, after);
+    await expect(win).toContainText('Trying again');
+    await page.waitForTimeout(1500);
+    expect(cut.failed, 'waits while the app is off the screen').toBe(1);
+    cut.on = false;
+    await setScreen(page, 'visible');
+    await expect(page.locator('.toast')).toContainText(/^Backed up \d+ songs.*[1-9]\d* song PDFs? updated/);
+    await expect(win).toHaveCount(0);
+    expect(jsons(drive)).toHaveLength(1);
+    expect(new Set(drive.files.map(f => f.name)).size, 'nothing sent twice').toBe(drive.files.length);
+    expectBandUntouched(drive);
+  });
+
+test('coming back with the internet still broken: a few tries, then it says so', async ({ page }) => {
+  const { drive, cut, win } = await backUpCut(page, 0);
+  await setScreen(page, 'visible');
+  await expect(page.locator('.toast')).toContainText('Backup stopped because the app left the screen', { timeout: 15000 });
+  await expect(win).toHaveCount(0);
+  expect(cut.failed).toBe(4);
+  expect(jsons(drive)).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.getItem('mpt.lastBackup'))).toBeNull();
+});
+
+test('Stop works while the backup waits to try again', async ({ page }) => {
+  const { drive, win } = await backUpCut(page, 0);
+  await win.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop backup' }).click();
+  await expect(page.locator('.toast')).toContainText('Backup stopped before it finished');
+  await expect(page.locator('.modal')).toHaveCount(0);
+  await setScreen(page, 'visible');
+  await page.waitForTimeout(1500);
+  expect(jsons(drive)).toHaveLength(0);
+});

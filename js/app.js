@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.91.5';
+export const APP_VERSION = '1.91.6';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -778,6 +778,7 @@ function oldPdfSig(s) {
   return hash(JSON.stringify(s, (k, v) => (/^(yt|youtube|played|lastPlayed|uses|plays)/i.test(k) ? undefined : v)));
 }
 
+const driveFull = e => /quota|storage.*(full|exceeded)/i.test(e.message || '');
 async function backupNow(fileName) {
   if (!drive.isConfigured()) {
     toast('Drive backup needs the one-time Google setup. For now you can save a backup file to this iPad.', { label: 'Settings', fn: () => go('settings') });
@@ -789,30 +790,57 @@ async function backupNow(fileName) {
   // for newer data takes a few seconds: with nothing on the screen, a tap in that gap stopped the backup (Muz, v1.91.5).
   const stop = new AbortController(), win = backupWindow(() => stop.abort());
   // keep the screen awake, and notice if the app is sent to the background part way through
-  let lock = null, wentAway = false;
-  const onVis = () => { if (document.visibilityState === 'hidden') wentAway = true; };
+  let lock = null, wentAway = false, away = false;   // away: left the screen during this try
+  const onVis = () => { if (document.visibilityState === 'hidden') wentAway = away = true; };
   document.addEventListener('visibilitychange', onVis);
   const tidy = () => { win.close(); document.removeEventListener('visibilitychange', onVis); try { lock && lock.release(); } catch {} };
   drive.backupToDrive.lastFile = null;
-  try { await noReload(() => drive.stoppable(stop.signal, run)); }
+  try { await noReload(() => drive.stoppable(stop.signal, runAndRetry)); }
   catch (e) {
     tidy();
     const file = drive.backupToDrive.lastFile;   // set once the data itself is safe in Drive
-    if (file && (e.dataSaved || stop.signal.aborted)) { markBackedUp(); setBase(file.id, file.at); hideSync(); }
+    if (file) { markBackedUp(); setBase(file.id, file.at); hideSync(); }
     if (stop.signal.aborted) toast(file ? 'Backup stopped. Your songs, notes and sets are backed up, but not all the song PDFs.' : 'Backup stopped before it finished.', { label: 'Back up again', ms: 15000, fn: () => startBackup() });
     else if (e.noSpace) toast(e.message, { label: 'OK', ms: 30000, fn: () => {} });
-    else if (/quota|storage.*(full|exceeded)/i.test(e.message || '')) toast('Google Drive is full, so the backup could not be saved. Free up space in Google Drive, then try again.', { label: 'OK', ms: 30000, fn: () => {} });
-    else if (e.dataSaved) toast(`Songs, notes and sets are backed up. The song PDFs stopped at ${e.pdfsDone} of ${e.pdfsTotal}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() });
+    else if (driveFull(e)) toast('Google Drive is full, so the backup could not be saved. Free up space in Google Drive, then try again.', { label: 'OK', ms: 30000, fn: () => {} });
+    else if (file) toast(`Songs, notes and sets are backed up. The song PDFs ${e.pdfsTotal ? `stopped at ${e.pdfsDone} of ${e.pdfsTotal}` : 'were not finished'}${wentAway ? ' because the app left the screen' : ''}.`, { label: 'Back up again', ms: 15000, fn: () => startBackup() });
     else if (e instanceof drive.NeedSignIn) toast(e.message, { label: 'Connect', fn: () => drive.signIn('backup') });
     else if (wentAway) toast('Backup stopped because the app left the screen. Keep it open with the screen on, then try again.', { label: 'Back up now', ms: 15000, fn: () => startBackup() });
     else toast('Backup failed: ' + e.message, { label: 'Try again', ms: 15000, fn: () => startBackup() });
   }
 
+  // iPadOS cuts the internet off when the app leaves the screen. When it is back, try again by itself (Muz, v1.91.6):
+  // three tries each time you come back. Any other failure is reported straight away.
+  async function runAndRetry() {
+    for (let tries = 0; ;) {
+      away = document.visibilityState === 'hidden';
+      try { return await run(); }
+      catch (e) {
+        if (away) tries = 0; else if (!tries) throw e;
+        if (stop.signal.aborted || e.noSpace || driveFull(e) || e instanceof drive.NeedSignIn || ++tries > 3) throw e;
+        if (!await backOnScreen(tries * 1000)) throw e;
+      }
+    }
+  }
+  // Waits for the app to be on the screen with internet, then a moment more. false = no internet for a minute.
+  async function backOnScreen(pause) {
+    const wait = async ms => { await new Promise(res => setTimeout(res, ms)); stop.signal.throwIfAborted(); };
+    win.show('The backup was interrupted. Trying again…');
+    while (document.visibilityState === 'hidden') await wait(250);
+    for (let ms = 0; !navigator.onLine; ms += 250) {
+      if (ms >= 60000) return false;
+      win.show('Waiting for the internet…');
+      await wait(250);
+    }
+    await wait(pause);
+    return true;
+  }
   async function run() {
+    const saved = drive.backupToDrive.lastFile;   // an earlier try got the data there: only the song PDFs are left
     try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch {}
     // Another device backed up newer data: backing up now would make this device's (older) data the newest.
     let nw = null;
-    try { nw = newerElsewhere(await drive.listDriveBackups(), { ignoreSkip: true }); }
+    if (!saved) try { nw = newerElsewhere(await drive.listDriveBackups(), { ignoreSkip: true }); }
     catch (e) { if (e instanceof drive.NeedSignIn) { tidy(); drive.signIn('backup'); return; } }
     stop.signal.throwIfAborted();
     if (nw) {
@@ -821,7 +849,7 @@ async function backupNow(fileName) {
       win.hide(false);
     }
     win.show('Getting your songs ready…');
-    const json = await makeBackup();
+    const json = saved ? '' : await makeBackup();
     // Song PDFs are only made for songs that changed since the last backup (see drive.backupToDrive).
     const edited = [];
     for (const s of state.songs.filter(x => !isVideoSong(x)))
@@ -831,7 +859,7 @@ async function backupNow(fileName) {
       if (rs) edited.push({ name: `Run Sheet - ${gigLabel(g).replace(' · ', ' ')}`, sig: pdfSig(rs), oldSig: oldPdfSig(rs), notes: hasNotes(rs), make: () => exportAnnotatedPdf(rs) });
     }
     stop.signal.throwIfAborted();
-    const where = await drive.backupToDrive(json, edited, win.show, fileName);
+    const where = await drive.backupToDrive(json, edited, win.show, fileName, saved);
     tidy();
     markBackedUp();
     if (drive.backupToDrive.lastFile) setBase(drive.backupToDrive.lastFile.id, drive.backupToDrive.lastFile.at);
@@ -853,7 +881,7 @@ function backupWindow(onStop) {
         h('button', { class: 'btn primary', onclick: close }, 'Keep backing up'))); });
   const closeWin = modal(box => { el = box;
     box.append(h('div', { class: 'modal-head' }, h('h2', null, 'Backing up to your Drive'), h('button', { class: 'btn', onclick: ask }, 'Stop')),
-      h('p', { class: 'bk-warn' }, '⚠ Keep this app open and the screen on until it says “Backed up”. Switching to another app, closing the app or locking the screen stops the backup.'),
+      h('p', { class: 'bk-warn' }, '⚠ Keep this app open and the screen on until it says “Backed up”. Switching apps or locking the screen interrupts the backup. It tries again when you come back.'),
       label, prog); }, { mayClose: () => false });
   const shut = () => { if (question) question(); };
   return {

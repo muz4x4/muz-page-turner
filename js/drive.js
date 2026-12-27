@@ -409,35 +409,39 @@ export function spaceLevel(sp, need = 0) {
   return { level: 'green', text: `Google Drive space: ${left}.` };
 }
 
-export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {}, fileName) {
+// saved: the backup file an earlier try already put in Drive (lastFile), so only the song PDFs are sent.
+export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {}, fileName, saved = null) {
   const { work, folder, isDefault } = await backupFolder();
-  // Check there is room first, so a full Drive gives a clear message instead of a half-done backup.
-  const need = (backupJson.length || backupJson.size || 0);
-  try {
-    const sp = await driveSpace();
-    if (sp.free != null && sp.free < need) { const e = new Error(spaceLevel(sp, need).text); e.noSpace = true; throw e; }
-  } catch (e) { if (e.noSpace || e instanceof NeedSignIn) throw e; }
-  onProgress('Uploading backup file…', 0);
-  const up = await uploadNew({ name: cleanBackupName(fileName), parents: [folder], mimeType: 'application/json', appProperties: backupTags() },
-    backupJson, 'application/json');
-  // The standard name carries the time the file was saved, not when the window opened or the upload began.
-  // The backup is already safe here, so a failed rename just leaves the start time in the name.
-  const savedName = cleanBackupName(fileName);
-  if (savedName !== up.name) try {
-    ownWrite(up.id);
-    await call(`${API}/files/${up.id}?supportsAllDrives=true&fields=id`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: savedName }),
-    });
-  } catch (e) { console.warn('Backup name', e); }
-  backupToDrive.lastFile = { id: up.id, at: Date.now() };
-  await pruneBackups(folder);
+  if (!saved) {
+    // Check there is room first, so a full Drive gives a clear message instead of a half-done backup.
+    const need = (backupJson.length || backupJson.size || 0);
+    try {
+      const sp = await driveSpace();
+      if (sp.free != null && sp.free < need) { const e = new Error(spaceLevel(sp, need).text); e.noSpace = true; throw e; }
+    } catch (e) { if (e.noSpace || e instanceof NeedSignIn) throw e; }
+    onProgress('Uploading backup file…', 0);
+    const up = await uploadNew({ name: cleanBackupName(fileName), parents: [folder], mimeType: 'application/json', appProperties: backupTags() },
+      backupJson, 'application/json');
+    // The standard name carries the time the file was saved, not when the window opened or the upload began.
+    // The backup is already safe here, so a failed rename just leaves the start time in the name.
+    const savedName = cleanBackupName(fileName);
+    if (savedName !== up.name) try {
+      ownWrite(up.id);
+      await call(`${API}/files/${up.id}?supportsAllDrives=true&fields=id`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: savedName }),
+      });
+    } catch (e) { console.warn('Backup name', e); }
+    backupToDrive.lastFile = { id: up.id, at: Date.now() };
+    backupToDrive.lastMade = backupToDrive.lastNoted = 0;   // song PDFs sent, over all tries
+    await pruneBackups(folder);
+  }
   // The backup file above is complete from here on (Drive only creates a file once all of it has arrived).
   // If the song PDFs step stops part way, say so: the data backup itself is safe.
   // Only songs whose notes, banner, key or name changed since the last backup to this folder get a
   // new PDF (or ones missing in Drive). That is what makes backups quick.
   // Each PDF in Drive is tagged with the fingerprint of the song it was made from (v1.66.2), so a new
   // install or another device knows it is up to date. The list on this device covers PDFs without a tag.
-  let k = 0, made = 0, noted = 0;
+  let k = 0;
   const sigKey = 'mpt.pdfSigs.' + folder;
   let sigs = {}; try { sigs = JSON.parse(localStorage.getItem(sigKey)) || {}; } catch {}
   if (editedPdfs && editedPdfs.length) try {
@@ -465,11 +469,10 @@ export async function backupToDrive(backupJson, editedPdfs, onProgress = () => {
       } else {
         await uploadNew({ name: fname, parents: [pdfFolder], mimeType: 'application/pdf', ...tags }, bytes, 'application/pdf');
       }
-      made++; if (item.notes) noted++;
+      backupToDrive.lastMade++; if (item.notes) backupToDrive.lastNoted++;
       if (item.sig) { sigs[fname] = item.sig; localStorage.setItem(sigKey, JSON.stringify(sigs)); }
     }
   } catch (e) { e.dataSaved = true; e.pdfsDone = k; e.pdfsTotal = editedPdfs.length; throw e; }
-  backupToDrive.lastMade = made; backupToDrive.lastNoted = noted;
   return backupFolderPath();
 }
 
