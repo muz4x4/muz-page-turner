@@ -17,6 +17,15 @@ test('every screen opens, and nothing is sent anywhere at start-up', async ({ pa
   expect(outside).toEqual([]);
 });
 
+test('welcomes someone with no songs, and goes once there are some', async ({ page }) => {
+  const welcome = page.locator('.welcome');
+  await openApp(page);
+  await expect(welcome).toContainText('They stay on this device');
+  await expect(welcome).toContainText('Do this first');
+  await restore(page, fixture('backup-v1.65.json'));
+  await expect(welcome).toHaveCount(0);
+});
+
 test('shows the copyright the first time, and with the licences in Help', async ({ page }) => {
   const line = page.getByText('© 2026 Muz. Free to use at your own risk.');
   await openApp(page);
