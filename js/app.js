@@ -1,4 +1,5 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
+import { installSteps } from './install.js';
 import { h, icon, toast, modal, confirmBox, actionHead, pickFiles, alphaIndex, letterOf } from './ui.js';
 import { fullName, state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet, isVideoSong } from './store.js';
 import { ytButton, editLink, addFromYouTube } from './youtube.js';
@@ -31,7 +32,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.91.8';
+export const APP_VERSION = '1.91.9';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -320,7 +321,15 @@ function renderLibrary() {
     listEl.classList.toggle('selecting', selMode);
     updSel();
     if (!state.songs.length) {
-      listEl.append(h('div', { class: 'empty' }, h('h2', null, 'No songs yet'),
+      const install = installSteps();
+      listEl.append(h('div', { class: 'empty welcome' }, h('h2', null, 'Welcome'),
+        h('p', null, 'Your sheet music on stage, with a pedal to turn the pages and no internet needed.'),
+        install && h('h3', null, 'Do this first'),
+        install && h('p', null, `${install} Then always open it the same way, because the browser and the icon keep separate songs.`),
+        h('h3', null, 'Your songs'),
+        h('p', null, 'They stay on this device. If you back up to your own Google Drive, a copy is kept there too.'),
+        h('p', null, 'Used it on another device? Go to Settings and restore your backup.'),
+        h('h3', null, 'Start'),
         h('p', null, 'Tap “+ Add songs” to add them from YouTube, your band’s folder, a chord website or PDFs on this device.')));
     } else if (!songs.length) listEl.append(h('div', { class: 'empty' }, getFilter('library').id === 'all' ? 'No songs match.' : `No songs match. Showing only “${getFilter('library').label}”: tap All to see every song.`));
   };
@@ -1160,10 +1169,9 @@ function renderSettings() {
       storeP.textContent = `${state.songs.length} songs. ${est ? `Using ${(est.usage / 1048576).toFixed(1)} MB.` : ''} ${persisted ? 'Storage is protected.' : ''}`;
     } catch { storeP.textContent = `${state.songs.length} songs.`; }
   })();
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const install = installSteps();
   v.append(h('div', { class: 'card' }, h('h2', null, 'This device'), storeP,
-    standalone ? h('p', null, 'Running as a Home Screen app. Works offline.')
-      : h('p', null, 'Install: tap Share, then “Add to Home Screen”. Then always open it from the Home Screen icon. Songs added in Safari are kept separately from the Home Screen app, so add your songs inside the installed app.'),
+    h('p', null, install ? `Install: ${install} Then always open it the same way: songs added in the browser are kept separately from the installed app.` : 'Running as a Home Screen app. Works offline.'),
     h('p', null, 'At gigs: open the app full screen, set Auto-Lock to Never (Settings › Display & Brightness), and use Guided Access (Settings › Accessibility) so the pedal can’t reach another app.')));
 
   const dbgBox = h('input', { type: 'checkbox', checked: localStorage.getItem('mpt.debug') === '1', style: { width: '24px', height: '24px' },

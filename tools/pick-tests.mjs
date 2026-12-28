@@ -32,6 +32,7 @@ const AREAS = {
   'js/checkview.js': ['blank-page', 'zoom', 'zoomhint', 'use-original', 'section-names', 'solos', 'compare'],
   'js/chordpro.js': ['chords', 'cursor', 'repeats', 'use-original', 'section-names', 'solos'],
   'js/editor.js': ['blank-page', 'play-edit', 'banner', 'slide', 'typing', 'zoom', 'zoomhint', 'use-original', 'youtube', 'phone', 'play-bar', 'arrows', 'clear-buttons', 'move-drawings', 'under-words', 'beats', 'move-page', 'shapes', 'compare'],
+  'js/install.js': ['stage'],
   'js/export.js': ['export', 'banner', 'arrows', 'under-words', 'beats', 'shapes'],
   'js/floatwin.js': ['youtube', 'phone', 'zoomhint'],
   'js/paste.js': ['blank-page', 'cursor', 'repeats', 'dragbars', 'slide', 'artist-picker', 'zoom', 'zoomhint', 'use-original', 'play-edit', 'section-names', 'solos', 'compare'],
