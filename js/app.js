@@ -1197,7 +1197,7 @@ function renderHelp() {
       h('img', { src: t.src, alt: t.cap, loading: 'lazy' }), h('span', null, t.cap)))),
     h('h2', null, 'Why you’ll like it'),
     h('ul', { class: 'hi-why' }, ...I.why.map(t => h('li', null, t)))), jump);
-  HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('div', { class: 'help-sechead' }, h('h2', null, sec.title), h('button', { class: 'btn small', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu')),
+  HELP.forEach((sec, k) => v.append(h('div', { class: 'card', id: 'help-' + k }, h('h2', null, sec.title),
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
       h('ol', { class: 'help-keys' }, ...sh.notes.map(t => h('li', null, t))))),

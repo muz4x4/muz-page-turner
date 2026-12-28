@@ -25,6 +25,7 @@ test('shows the copyright the first time, and with the licences in Help', async 
   await expect(line).toHaveCount(0);
   await page.locator('.tabbar [data-view=help]').click();
   await expect(page.locator('.card', { has: line }).locator('h2')).toHaveText('Licences');
+  await expect(page.getByRole('button', { name: '☰ Menu' })).toHaveCount(1);
   await page.locator('.help-jump').getByRole('button', { name: 'Licences' }).click();
   for (const licence of await page.locator('.help-lic').all()) {
     await licence.locator('summary').click();
