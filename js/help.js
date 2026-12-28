@@ -141,6 +141,7 @@ export const HELP = [
     'Your friend saves the file, then Sets › ⋯ › “Import a set or gig…”. Songs they already have are kept as they are. Undo for 30 seconds.',
   ] },
   { title: 'Backup and restore', items: [
+    'Your songs, notes and sets are kept only on this device. Deleting the app’s icon, clearing Safari’s website data, or losing the device deletes them for good. A backup is the only way to get them back.',
     'The cloud button backs up everything to your own Google Drive. Nothing is sent until you tap “Back up now”. A window shows how it is going, and only its Stop button ends the backup early. Keep the app open with the screen on until it says “Backed up”. If you switch apps part way, it tries again when you come back. If the app was closed, start the backup again.',
     'Each Drive backup also saves every sheet song as a PDF, with your notes drawn in. The 10 newest backups are kept in each folder. Settings › “Choose backup folder…” changes where they go.',
     'Its dot: green = backed up, yellow = some changes since, red = back up soon.',
@@ -159,5 +160,21 @@ export const HELP = [
     'The video picture looks cut off: tap the round arrows button at the top left of the video.',
     'A song looks wrong: ⋯ › “Replace PDF…” with a fresh copy. If any notes would go, it lists them first.',
     'Something else: Settings › Troubleshooting › “Show debug info in Play”, make it happen again and send a screenshot.',
+  ] },
+  { title: 'Licences', items: [
+    '© Muz. All rights reserved. Other people’s work inside this app keeps its own licence. Tap one to read it.',
+  ], files: [
+    ['PDF.js, by Mozilla: opens PDFs (Apache 2.0)', 'vendor/pdfjs/LICENSE'],
+    ['pdf-lib: makes PDFs (MIT)', 'vendor/pdf-lib/LICENSE.md'],
+    ['Bravura, by Steinberg: music symbols (SIL Open Font License)', 'vendor/bravura/LICENSE.txt'],
+    ['Foxit fonts (BSD)', 'vendor/pdfjs/standard_fonts/LICENSE_FOXIT'],
+    ['Liberation fonts, by Red Hat (GPL 2 with exceptions)', 'vendor/pdfjs/standard_fonts/LICENSE_LIBERATION'],
+    ['Character maps, by Adobe (BSD)', 'vendor/pdfjs/cmaps/LICENSE'],
+    ['JBIG2 pictures, by PDFium (BSD)', 'vendor/pdfjs/wasm/LICENSE_JBIG2'],
+    ['JBIG2 for PDF.js, by Mozilla (Apache 2.0)', 'vendor/pdfjs/wasm/LICENSE_PDFJS_JBIG2'],
+    ['OpenJPEG pictures (BSD)', 'vendor/pdfjs/wasm/LICENSE_OPENJPEG'],
+    ['OpenJPEG for PDF.js, by Mozilla (BSD)', 'vendor/pdfjs/wasm/LICENSE_PDFJS_OPENJPEG'],
+    ['qcms colours, by Mozilla (MIT)', 'vendor/pdfjs/wasm/LICENSE_QCMS'],
+    ['qcms for PDF.js, by Mozilla (MIT)', 'vendor/pdfjs/wasm/LICENSE_PDFJS_QCMS'],
   ] },
 ];

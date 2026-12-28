@@ -9,6 +9,7 @@ for (const s of HELP) {
   md += `\n## ${s.title}\n\n`;
   for (const sh of HELP_SHOTS[s.title] || []) md += `![${sh.alt}](${sh.src})\n\n` + sh.notes.map((t, i) => `${i + 1}. ${t}`).join('\n') + '\n\n';
   md += s.items.map((t, i) => `${i + 1}. ${t}`).join('\n') + '\n';
+  if (s.files) md += '\n' + s.files.map(([name, src]) => `- [${name}](${src})`).join('\n') + '\n';
 }
 writeFileSync(new URL('../HELP.md', import.meta.url), md);
 console.log('HELP.md written');

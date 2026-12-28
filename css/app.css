@@ -1190,6 +1190,9 @@ body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }
 .help-float { position: fixed; right: 18px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; gap: 10px; }
 .help-float .btn { min-height: 52px; padding: 0 18px; font-size: 17px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
 [id^="help-"] { scroll-margin-top: 12px; }
+.help-lic summary { padding: 12px 0; cursor: pointer; }
+.help-lic pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.first-open { margin: 0; padding: 6px 12px; text-align: center; font-size: 15px; }
 
 /* chord website links in the Paste chords window (v1.54.0) */
 .pc-sites { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; }

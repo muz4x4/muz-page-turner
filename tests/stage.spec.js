@@ -17,6 +17,19 @@ test('every screen opens, and nothing is sent anywhere at start-up', async ({ pa
   expect(outside).toEqual([]);
 });
 
+test('says to use it at your own risk, the first time only, and shows the licences in Help', async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByText('Use at your own risk.')).toBeVisible();
+  await openApp(page);
+  await expect(page.getByText('Use at your own risk.')).toHaveCount(0);
+  await page.locator('.tabbar [data-view=help]').click();
+  await page.locator('.help-jump').getByRole('button', { name: 'Licences' }).click();
+  for (const licence of await page.locator('.help-lic').all()) {
+    await licence.locator('summary').click();
+    await expect(licence.locator('pre')).toContainText(/copyright|licen[cs]e/i);
+  }
+});
+
 async function play(page) {
   await restore(page, fixture('backup-v1.65.json'));
   await page.evaluate(async () => { const { startPlay } = await import('/js/play.js'); startPlay(['song1', 'song2'], { title: 'Example Set' }); });
