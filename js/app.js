@@ -31,7 +31,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.91.7';
+export const APP_VERSION = '1.91.8';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -72,7 +72,7 @@ headerUpdateBtn.addEventListener('click', () => checkForUpdate(headerUpdateBtn))
 function markUpdateReady() { setUpdLabel(`New version ready · tap to update (now ${APP_VERSION})`, 'Update!'); headerUpdateBtn.classList.add('outline'); }
 
 const main = document.querySelector('main');
-const termsLink = text => h('a', { style: 'color:inherit', href: 'https://muz4x4.github.io/muz-apps/terms.html', target: '_blank', rel: 'noopener noreferrer' }, text);
+const ownRisk = (cls = '') => h('p', { class: cls }, '© 2026 Muz. Free to use at your own risk. ', h('a', { style: 'color:inherit', href: 'https://muz4x4.github.io/muz-apps/terms.html', target: '_blank', rel: 'noopener noreferrer' }, 'Terms'));
 // One line under the screens, the first time the app opens on this device.
 const firstOpen = !localStorage.getItem('mpt.opened');
 try { localStorage.setItem('mpt.opened', '1'); } catch { /* a full device: it shows again next time */ }
@@ -229,7 +229,7 @@ function render() {
   else if (view === 'import') renderImport();
   else if (view === 'settings') renderSettings();
   else if (view === 'help') renderHelp();
-  if (firstOpen) main.append(h('p', { class: 'first-open' }, 'Use at your own risk. ', termsLink('Terms')));
+  if (firstOpen) main.append(ownRisk('first-open'));
 }
 
 // mode 'yt' plays only the songs with a YouTube link, as videos (practice).
@@ -1081,7 +1081,7 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'App version'),
     h('p', null, `Muz Page Turner version ${APP_VERSION}`, build),
     h('div', null, upBtn),
-    h('p', null, 'Updating only replaces the app itself. Your songs, notes and sets stay on this device.')));
+    h('p', null, 'Updating only replaces the app itself. Your songs, notes and sets stay on this device.'), ownRisk()));
 
   v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
     h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
@@ -1206,7 +1206,7 @@ function renderHelp() {
       const text = h('pre', null);
       return h('details', { class: 'help-lic', ontoggle: async () => { text.textContent ||= await fetch(src).then(r => r.text()).catch(() => 'Couldn’t open this. Try again with internet.'); } }, h('summary', null, name), text);
     }))));
-  v.append(h('p', { class: 'sub', style: 'font-size:16px' }, termsLink('Terms of use')));
+  v.append(ownRisk());
   v.append(h('div', { class: 'help-float' },
     h('button', { class: 'btn', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu'),
     h('button', { class: 'btn primary', onclick: () => v.firstChild.scrollIntoView({ block: 'start' }) }, '↑ Top')));
@@ -1414,7 +1414,7 @@ async function start() {
         reg.update().catch(() => {}).then(() => { if (!reg.installing && !reg.waiting) releaseSync('launch'); });
       } else releaseSync('launch');
       let reloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; reloadApp(); } });
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; if (firstOpen) localStorage.removeItem('mpt.opened'); /* so the line outlasts this reload */ reloadApp(); } });
     } catch (e) { releaseSync('launch'); console.warn('Service worker', e); }
   } else releaseSync('launch');
 }
