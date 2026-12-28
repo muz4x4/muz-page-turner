@@ -1081,7 +1081,7 @@ function renderSettings() {
   v.append(h('div', { class: 'card' }, h('h2', null, 'App version'),
     h('p', null, `Muz Page Turner version ${APP_VERSION}`, build),
     h('div', null, upBtn),
-    h('p', null, 'Updating only replaces the app itself. Your songs, notes and sets stay on this device.'), ownRisk()));
+    h('p', null, 'Updating only replaces the app itself. Your songs, notes and sets stay on this device.')));
 
   v.append(h('div', { class: 'card' }, h('h2', null, 'BlueTurn pedal'),
     h('p', null, `Next: ${getKeymap().next.map(keyLabel).join(' · ')}. Back: ${getKeymap().back.map(keyLabel).join(' · ')}.`),
@@ -1201,12 +1201,12 @@ function renderHelp() {
     ...(HELP_SHOTS[sec.title] || []).map(sh => h('figure', { class: 'help-shot' },
       h('img', { src: sh.src, alt: sh.alt, loading: 'lazy' }),
       h('ol', { class: 'help-keys' }, ...sh.notes.map(t => h('li', null, t))))),
+    sec.files && ownRisk(),
     h('ol', { class: 'help-list' }, ...sec.items.map(t => h('li', null, t))),
     ...(sec.files || []).map(([name, src]) => {
       const text = h('pre', null);
       return h('details', { class: 'help-lic', ontoggle: async () => { text.textContent ||= await fetch(src).then(r => r.text()).catch(() => 'Couldn’t open this. Try again with internet.'); } }, h('summary', null, name), text);
     }))));
-  v.append(ownRisk());
   v.append(h('div', { class: 'help-float' },
     h('button', { class: 'btn', onclick: () => jump.scrollIntoView({ block: 'start' }) }, '☰ Menu'),
     h('button', { class: 'btn primary', onclick: () => v.firstChild.scrollIntoView({ block: 'start' }) }, '↑ Top')));
