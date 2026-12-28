@@ -162,7 +162,7 @@ export const HELP = [
     'Something else: Settings › Troubleshooting › “Show debug info in Play”, make it happen again and send a screenshot.',
   ] },
   { title: 'Licences', items: [
-    '© Muz. All rights reserved. Other people’s work inside this app keeps its own licence. Tap one to read it.',
+    'All rights reserved. Other people’s work inside this app keeps its own licence. Tap one to read it.',
   ], files: [
     ['PDF.js, by Mozilla: opens PDFs (Apache 2.0)', 'vendor/pdfjs/LICENSE'],
     ['pdf-lib: makes PDFs (MIT)', 'vendor/pdf-lib/LICENSE.md'],

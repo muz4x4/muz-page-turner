@@ -17,12 +17,15 @@ test('every screen opens, and nothing is sent anywhere at start-up', async ({ pa
   expect(outside).toEqual([]);
 });
 
-test('says to use it at your own risk, the first time only, and shows the licences in Help', async ({ page }) => {
+test('shows the copyright the first time, and with the licences in Help', async ({ page }) => {
+  const line = page.getByText('© 2026 Muz. Free to use at your own risk.');
   await openApp(page);
-  await expect(page.getByText('Use at your own risk.')).toBeVisible();
+  await expect(line).toBeVisible();
   await openApp(page);
-  await expect(page.getByText('Use at your own risk.')).toHaveCount(0);
+  await expect(line).toHaveCount(0);
   await page.locator('.tabbar [data-view=help]').click();
+  await expect(page.locator('.card', { has: line }).locator('h2')).toHaveText('Licences');
+  await expect(page.getByRole('button', { name: '☰ Menu' })).toHaveCount(1);
   await page.locator('.help-jump').getByRole('button', { name: 'Licences' }).click();
   for (const licence of await page.locator('.help-lic').all()) {
     await licence.locator('summary').click();

@@ -283,7 +283,7 @@ Muz Page Turner is your band’s songbook on iPad and iPhone. Pick a set, press 
 
 ## Licences
 
-1. © Muz. All rights reserved. Other people’s work inside this app keeps its own licence. Tap one to read it.
+1. All rights reserved. Other people’s work inside this app keeps its own licence. Tap one to read it.
 
 - [PDF.js, by Mozilla: opens PDFs (Apache 2.0)](vendor/pdfjs/LICENSE)
 - [pdf-lib: makes PDFs (MIT)](vendor/pdf-lib/LICENSE.md)

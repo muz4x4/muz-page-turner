@@ -56,3 +56,5 @@ Plain HTML, CSS and JavaScript modules, no build step. PDF rendering by [PDF.js]
 After changing any file, run `node tools/build-sw.mjs` to refresh the offline file list (`sw-files.js`) so installed copies pick up the update.
 
 Google setup (once): create a Google Cloud project, enable the Google Drive API, set up the OAuth consent screen (Testing, add your own account as a test user), and create an OAuth client ID of type *Web application* with the app's address as an authorised JavaScript origin and as an authorised redirect URI. Paste the client ID into Settings › Google Drive.
+
+© 2026 Muz. All rights reserved. Provided as is, with no warranty. See the [terms](https://muz4x4.github.io/muz-apps/terms.html). PDF.js and pdf-lib keep their own licences.

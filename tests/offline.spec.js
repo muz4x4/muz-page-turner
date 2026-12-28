@@ -8,6 +8,7 @@ test('the app and its songs open with no internet', async ({ page, context, brow
   const reloaded = page.waitForEvent('load').then(() => page.waitForEvent('load'));
   await openApp(page);
   await reloaded;
+  await expect(page.locator('.first-open')).toBeVisible();   // the own-risk line outlasts that reload
   await restore(page, fixture('backup-v1.65.json'));
   const missing = await page.evaluate(async () => {
     const scope = {};
