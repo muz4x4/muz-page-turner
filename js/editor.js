@@ -89,6 +89,9 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
   }
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveIfChanged, 300); refit(); };
   const flush = () => { clearTimeout(saveTimer); return saveIfChanged(); };
+  // Leaving the app right after a change: save now, because the app may be closed before the timer runs (v1.92.0)
+  const onHide = e => { if (e.type === 'pagehide' || document.visibilityState === 'hidden') flush(); };
+  document.addEventListener('visibilitychange', onHide); window.addEventListener('pagehide', onHide);
   const bannerBeats = () => (song.banner && song.banner.beats) || [];
   const now = () => ({ pi, a: JSON.stringify(pageAnn(song, pi)), b: JSON.stringify(bannerBeats()), also: [] });   // also: other pages the same step changes
   const snapshot = () => { undo.push(now()); if (undo.length > 100) undo.shift(); refreshRail(); };
@@ -1278,6 +1281,7 @@ export function openEditor(container, song, { onDone, onSheet, noBanner = false,
 
   function cleanup() {
     ro.disconnect(); setPedalHandler(null); hint.hide();
+    document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onHide);
     renderToken++; clearTimeout(againT);
     for (const c of [pdfCanvas, annCanvas, bannerCanvas]) { c.width = 0; c.height = 0; } // free iPad canvas memory
   }

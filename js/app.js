@@ -32,7 +32,7 @@ import { backupLevel, markBackedUp, clearChanges, seedFrom } from './backupstate
 import { HELP_SHOTS } from './helpshots.js';
 import { newerElsewhere, setBase, getBase, skip as skipSync, whenText, deviceName, setDeviceName, guessDeviceName } from './sync.js';
 
-export const APP_VERSION = '1.91.9';
+export const APP_VERSION = '1.92.0';
 // After a rotation, make sure nothing is left scrolled (iPadOS sometimes keeps an old scroll offset).
 // iPad/iPhone: tapping a search or text box makes iOS slide the whole app up, so the top bar ends
 // up under the status bar (blurred) and stays there. The app never scrolls as a whole: put it back
@@ -156,8 +156,19 @@ function startBackup() {
 function otherDevices() {
   const unseen = notChecked();
   if (!unseen) return syncSeenAt && !syncShown ? h('p', { class: 'hint bk-others' }, `Checked for newer data from your other devices at ${whenText(syncSeenAt)}: none found.`) : null;
-  return h('div', { class: 'bk-others not' }, h('span', null, h('b', null, 'Not checked: '), 'another device may have backed up newer data. ', navigator.onLine ? 'Connect Google to find out.' : 'There is no internet right now.'),
-    navigator.onLine ? h('button', { class: 'btn small', onclick: () => drive.signIn('') }, 'Connect Google') : null);
+  return h('div', { class: 'bk-others not' }, h('span', null, h('b', null, 'Not checked: '), 'another device may have backed up newer data. ', drive.isSignedIn() ? 'It looks again by itself.' : 'Connect Google to find out.'),
+    drive.isSignedIn() ? null : h('button', { class: 'btn small', onclick: connectGoogle }, 'Connect Google'));
+}
+// The Home Screen app has no Back button, so don't leave it for a Google page that won't load.
+async function connectGoogle(e) {
+  const btn = e.currentTarget;
+  if (!navigator.onLine) {
+    btn.disabled = true; btn.textContent = 'Checking…';
+    const ok = await drive.canReach();
+    btn.disabled = false; btn.textContent = 'Connect Google';
+    if (!ok) { toast('Could not reach Google. Try again when you have internet.'); return; }
+  }
+  drive.signIn('');
 }
 // Fill a <p> with the Drive space line, coloured green / yellow / red.
 async function showSpace(el) {
@@ -174,7 +185,9 @@ const bkNote = h('span', { class: 'bk-note' });
 { const lbl = backupBtn.querySelector('.lbl'), words = h('span', { class: 'bk-words' }); lbl.replaceWith(words); words.append(lbl, bkNote); }
 let syncSeenAt = 0;   // when this device last managed to look
 function notChecked() {
-  if (!drive.isConfigured() || !state.songs.length || syncSeenAt) return '';
+  if (!drive.isConfigured() || !state.songs.length) return '';
+  // Google's sign-in lasts about an hour. After that newer data goes unseen, so say so again (v1.92.0).
+  if (syncSeenAt) return drive.isSignedIn() ? '' : 'Not checking, connect Google';
   if (!navigator.onLine) return 'Not checked, no internet';
   return drive.isSignedIn() ? '' : 'Not checked, connect Google';
 }
@@ -191,7 +204,7 @@ function showBackupState() {
   const st = document.querySelector('.bk-status'); if (st) { st.textContent = b.text; st.className = 'bk-status bk-' + b.level; }
 }
 document.addEventListener('backup-state', showBackupState);
-setInterval(showBackupState, 30 * 60 * 1000);   // ages into red after a week even with no new changes
+setInterval(showBackupState, 5 * 60 * 1000);   // ages into red after a week even with no new changes, and notices when Google's sign-in ends
 document.getElementById('playBtn').addEventListener('click', choosePlay);
 const runSheetBtn = document.getElementById('runSheetBtn');
 runSheetBtn.addEventListener('click', () => toggleRunSheet());
@@ -550,8 +563,11 @@ async function putPdf(s, buf, more = {}) {
 }
 
 async function importFromFiles() {
+  quietAt = Date.now() + 120000;   // a new copy reloads once by itself: not while the files are being picked or added (v1.92.0)
   const files = await pickFiles('application/pdf,.pdf', true);
-  if (!files.length) return;
+  if (files.length) await noReload(() => addFiles(files));
+}
+async function addFiles(files) {
   let ok = 0;
   for (const f of files) {
     try {
@@ -752,11 +768,13 @@ function renderImport() {
 async function convertOne(f, refresh, onto = null) {
   const set = s => { convertStatus.set(f.id, s); if (view === 'import') refresh(); };
   try {
-    const pdf = await drive.convertToPdf(f, step => set(step));
-    set('Saving to this device…');
-    const source = { type: 'drive', driveId: f.id, name: f.name };
-    if (onto) { await putPdf(onto, pdf, { source }); if (sheetFor === onto) sheetFor = null; }
-    else await addSongFromPdf(f.name, pdf, source);
+    await noReload(async () => {
+      const pdf = await drive.convertToPdf(f, step => set(step));
+      set('Saving to this device…');
+      const source = { type: 'drive', driveId: f.id, name: f.name };
+      if (onto) { await putPdf(onto, pdf, { source }); if (sheetFor === onto) sheetFor = null; }
+      else await addSongFromPdf(f.name, pdf, source);
+    });
     set('done');
     findKeys();
     toast(onto ? `“${onto.name}” now has its sheet. The video stays with it.` : `Added ${f.name.replace(/\.(docx?|pdf)$/i, '')}`);
@@ -844,6 +862,7 @@ async function backupNow(fileName) {
     for (let ms = 0; !navigator.onLine; ms += 250) {
       if (ms >= 60000) return false;
       win.show('Waiting for the internet…');
+      if (ms % 5000 === 0 && await drive.canReach()) break;   // the device can wrongly say it is offline
       await wait(250);
     }
     await wait(pause);
@@ -1060,12 +1079,24 @@ async function getNewer(nw) {
     else toast('Could not get it: ' + e.message);
   }
 }
+// It tries even when the device says it is offline, because that can be wrong: the result decides (v1.92.0).
+let syncRetry = null, syncWait = 30000;
+const syncAgain = () => { clearTimeout(syncRetry); syncRetry = setTimeout(() => { if (isPlaying() || document.visibilityState === 'hidden') syncAgain(); else checkSync(); }, syncWait); };
 async function checkSync(force) {
-  if (syncBusy || !navigator.onLine || !drive.isConfigured() || !drive.isSignedIn()) return;
+  if (syncBusy || !drive.isConfigured()) return;
+  if (!drive.isSignedIn()) { showBackupState(); return; }
   if (!force && Date.now() - syncCheckedAt < 5 * 60 * 1000) return;
-  syncBusy = true; syncCheckedAt = Date.now();
-  try { const nw = newerElsewhere(await drive.listDriveBackups()); syncSeenAt = Date.now(); showBackupState(); if (nw) showSync(nw); else hideSync(); }
-  catch { /* offline or signed out: say nothing */ }
+  syncBusy = true; clearTimeout(syncRetry);
+  try {
+    const tooLong = new Promise((ok, fail) => setTimeout(() => fail(new Error('no answer')), 60000));
+    const nw = newerElsewhere(await Promise.race([drive.listDriveBackups(), tooLong]));
+    syncSeenAt = syncCheckedAt = Date.now(); syncWait = 30000;
+    showBackupState(); if (nw) showSync(nw); else hideSync();
+  }
+  catch (e) {   // say nothing, but try again: after 30 seconds, then less and less often
+    showBackupState();
+    if (!(e instanceof drive.NeedSignIn)) { syncAgain(); syncWait = Math.min(syncWait * 2, 300000); }
+  }
   finally { syncBusy = false; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !isPlaying()) checkSync(); });
@@ -1303,7 +1334,6 @@ const UPDATED_FROM = 'mpt.updatedFrom';   // sessionStorage: the version you tap
 async function checkForUpdate(btn) {
   const label = btn === headerUpdateBtn ? UPDATE_LABEL : btn.textContent;
   if (!swReg) { toast('Updates work once the app is opened from its web address'); return; }
-  if (!navigator.onLine) { toast('No internet right now. Try again when you are online.'); return; }
   const reset = () => { btn.disabled = false; btn === headerUpdateBtn ? setUpdLabel(UPDATE_LABEL, 'v' + APP_VERSION) : (btn.textContent = label); releaseSync('tap'); };
   btn.disabled = true; btn.textContent = 'Checking…';
   holdSync('tap');
@@ -1315,14 +1345,14 @@ async function checkForUpdate(btn) {
       toast(`You have the latest version (${APP_VERSION})`);
       reset();
     } else if (w.state === 'redundant') {
-      toast(`The update did not finish downloading, so you still have version ${APP_VERSION} and it works as before. Check the internet and try again.`, { label: 'OK', fn: () => {} });
+      toast(`The update did not finish downloading, so you still have version ${APP_VERSION} and it works as before. Check the internet and try again in 10 minutes.`, { label: 'OK', fn: () => {} });
       reset();
     } else {
       btn.textContent = 'Updating…';
       takeUpdate(w);
     }
   } catch (e) {
-    toast('Could not check for updates: ' + e.message);
+    toast(navigator.onLine ? 'Could not check for updates: ' + e.message : 'No internet right now. Try again when you are online.');
     reset();
   }
 }
@@ -1393,6 +1423,7 @@ async function start() {
   else if (r && r.pending === 'bkfolder') { go('settings'); chooseBackupFolder(); }
   else if (r && r.pending === 'runsheet') { go('library'); openRunSheet(); chooseRunSheet(); }
   else go('library');
+  window.mptOpened?.();   // the “didn't open” message in starthelp.js is not needed
   if (r && !r.error && r.pending !== 'backup') toast('Google Drive connected');
   if (from && from !== APP_VERSION) toast(`Updated to version ${APP_VERSION}`);
   setTimeout(findKeys, 1500);

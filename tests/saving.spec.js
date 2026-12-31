@@ -181,3 +181,16 @@ for (const how of ['Cancel', 'a tap outside']) test(`Paste chords: ${how} asks b
   await page.getByRole('button', { name: 'Drop it' }).click();
   await expect(win).toHaveCount(0);
 });
+
+test('a change made just before the app leaves the screen is saved at once', async ({ page }) => {
+  await open(page);
+  await row(page, 'Example Song One').locator('.edit-song-btn').click();
+  const ed = page.locator('.ed');
+  await ed.getByRole('button', { name: 'Banner' }).click();
+  await page.evaluate(() => {   // the app is closed before its own save timer comes round
+    const real = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms === 300 ? 60000 : ms, ...a);
+  });
+  await ed.locator('.banner-text').fill('Last word');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect.poll(async () => (await song(page, 'song1')).banner.text).toBe('Last word');
+});

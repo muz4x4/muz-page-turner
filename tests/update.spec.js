@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { test, expect, fixture } from './helpers.js';
 
 test.use({ serviceWorkers: 'allow' });
@@ -8,18 +9,25 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'Installing app updat
 const other = 'Newer data from iPhone';
 
 // Serves the app like the real site, and can "release" a new version of it. Each test has its own site.
-const site = { newVersion: false, slow: 0, missing: '', url: '', server: null };
+// mixed: a file the site still hands out in its old form after a release, as GitHub can for up to 10 minutes.
+const site = { newVersion: false, slow: 0, missing: '', mixed: '', hold: null, url: '', server: null };
+const newApp = body => body.toString().replace(/APP_VERSION = '[^']*'/, "APP_VERSION = '99.0.0'");
+const sha = text => createHash('sha256').update(text).digest('hex');
 test.beforeEach(async () => {
-  Object.assign(site, { newVersion: false, slow: 0, missing: '' });
+  Object.assign(site, { newVersion: false, slow: 0, missing: '', mixed: '', hold: null });
   site.server = createServer(async (req, res) => {
     const path = req.url.split('?')[0], from = await fetch('http://127.0.0.1:8099' + path);
     let body = Buffer.from(await from.arrayBuffer());
+    if (site.hold && path === '/help/youtube.jpg') await site.hold;
     if (site.newVersion && site.missing && path === site.missing) { res.writeHead(503).end('busy'); return; }
     if (site.newVersion) {
       if (path === '/js/play.js' && site.slow) await new Promise(r => setTimeout(r, site.slow));
       if (path === '/sw.js') body = body + '\n// new version';
-      if (path === '/sw-files.js') body = body + "\nself.APP_FILES_VERSION = 'newversion';";
-      if (path === '/js/app.js') body = body.toString().replace(/APP_VERSION = '[^']*'/, "APP_VERSION = '99.0.0'");
+      if (path === '/sw-files.js') {
+        const app = newApp(Buffer.from(await (await fetch('http://127.0.0.1:8099/js/app.js')).arrayBuffer()));
+        body = body + `\nself.APP_FILES_VERSION = 'newversion'; self.APP_FILES_HASHES['./js/app.js'] = '${sha(app)}';`;
+      }
+      if (path === '/js/app.js' && site.mixed !== path) body = newApp(body);
     }
     res.writeHead(from.status, { 'Content-Type': from.headers.get('content-type') || '' }).end(body);
   });
@@ -161,5 +169,61 @@ for (const what of ['Paste chords', 'Edit Song']) test(`an update waits until ${
   await expect(open).toBeVisible();
   await open.getByRole('button', { name: what === 'Edit Song' ? 'Done' : 'Cancel' }).click();
   if (what === 'Paste chords') await page.getByRole('button', { name: 'Drop it' }).click();   // words were typed, so it asks first (v1.70.0)
+  await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
+});
+
+// v1.92.0: a mix of two versions used to be stored, and the app then stayed empty until another release.
+test('an update with one old file is refused, and arrives once the site is right', async ({ page }) => {
+  await openInstalled(page);
+  Object.assign(site, { newVersion: true, mixed: '/js/app.js' });
+  await page.locator('#updateBtn').click();
+  await expect(page.locator('.toast')).toContainText('did not finish downloading', { timeout: 15000 });
+  expect((await page.evaluate(() => caches.keys())).filter(k => k.includes('newversion'))).toEqual([]);
+  await page.reload();
+  await expect(page.locator('main')).toContainText('Song library');
+  site.mixed = '';
+  await page.locator('#updateBtn').click();
+  await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
+});
+
+// v1.92.0: a new copy reloads once when its files have arrived, and that cut a big import short.
+test('a new copy finishes adding PDFs before it reloads itself', async ({ page }) => {
+  let arrived; site.hold = new Promise(r => { arrived = r; });
+  await page.goto(site.url);
+  await expect(page.locator('main')).not.toBeEmpty();
+  const pdf = Buffer.from(await page.evaluate(async () => {
+    const { PDFDocument } = await import('/vendor/pdf-lib/pdf-lib.esm.min.js');
+    const d = await PDFDocument.create(); d.addPage([300, 400]); return [...await d.save()];
+  }));
+  const picker = page.waitForEvent('filechooser');
+  await page.evaluate(() => { [...document.querySelectorAll('button')].find(b => /Add songs?/i.test(b.textContent)).click(); });
+  await page.getByRole('button', { name: /PDFs from Files/ }).click();
+  await (await picker).setFiles(Array.from({ length: 60 }, (_, i) => ({ name: `Example ${i + 1}.pdf`, mimeType: 'application/pdf', buffer: pdf })));
+  const count = () => page.evaluate(() => new Promise(r => { const o = indexedDB.open('muz-page-turner'); o.onsuccess = () => { const q = o.result.transaction('songs').objectStore('songs').count(); q.onsuccess = () => { o.result.close(); r(q.result); }; }; }));
+  await expect.poll(count).toBeGreaterThan(2);
+  const reloaded = page.waitForEvent('load');
+  arrived();
+  await reloaded;
+  await expect.poll(count).toBe(60);
+});
+
+test('an app that can not open says so, and Open again gets it going', async ({ page }) => {
+  await page.route('**/js/drive.js', r => r.fulfill({ status: 404, body: 'Not found' }));
+  await page.goto(site.url);
+  const help = page.locator('#startHelp');
+  await expect(help).toContainText('The app didn’t open');
+  await expect(help).toContainText('Your songs have not been deleted');
+  await page.unroute('**/js/drive.js');
+  await help.getByRole('button', { name: 'Open again' }).click();
+  await expect(page.locator('main')).toContainText('Song library', { timeout: 20000 });
+  await page.waitForTimeout(3500);
+  await expect(help).toHaveCount(0);
+});
+
+test('Update still works when the iPad wrongly says it is offline', async ({ page }) => {
+  await openInstalled(page);
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }));
+  site.newVersion = true;
+  await page.locator('#updateBtn').click();
   await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
 });
