@@ -42,6 +42,31 @@ test('shows the copyright the first time, and with the licences in Help', async 
   }
 });
 
+// v1.92.1: iOS blurs the top of an app on the Home Screen, unless something solid is fixed there.
+test('the top edge has what iOS needs to leave out its blur, and nobody sees or feels it', async ({ page }) => {
+  await openApp(page);
+  await play(page);   // first, because loading a backup opens the app again
+  const edge = page.locator('.top-edge');
+  await expect(edge).toBeHidden();
+  // No engine here can pretend to be on the Home Screen, so the rules for it are made to count everywhere.
+  await page.evaluate(() => {
+    for (const rule of [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]))
+      if (rule instanceof CSSMediaRule && rule.media.mediaText.includes('standalone')) rule.media.mediaText = 'all';
+  });
+  await expect(edge).toBeVisible();
+  expect(await edge.boundingBox()).toEqual({ x: 0, y: 0, width: page.viewportSize().width, height: 12 });
+  await expect(edge).toHaveCSS('position', 'fixed');
+  await expect(edge).toHaveCSS('background-color', 'rgb(18, 19, 22)');
+  await expect(edge).toHaveCSS('background-clip', 'text');
+  const found = await edge.evaluate(part => {
+    const isOnTop = () => document.elementFromPoint(innerWidth / 2, 4) === part;
+    const isTapped = isOnTop();
+    part.style.pointerEvents = 'auto';
+    return { isTapped, isInFront: isOnTop() };
+  });
+  expect(found).toEqual({ isTapped: false, isInFront: true });
+});
+
 async function play(page) {
   await restore(page, fixture('backup-v1.65.json'));
   await page.evaluate(async () => { const { startPlay } = await import('/js/play.js'); startPlay(['song1', 'song2'], { title: 'Example Set' }); });

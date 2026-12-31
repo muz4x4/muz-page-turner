@@ -35,6 +35,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 
+/* From iOS 26, an app on the Home Screen has a blur over its top edge, unless WebKit finds something fixed
+   there with a colour of its own: at least 90% of the width, over 10px tall, and in front at the middle,
+   4px down. This is only that. It paints nothing and takes no taps (v1.92.1). */
+.top-edge { display: none; }
+@media (display-mode: standalone) {
+  .top-edge { display: block; position: fixed; inset: 0 0 auto; height: 12px; z-index: 2147483647; pointer-events: none; background-color: var(--bg); -webkit-background-clip: text; background-clip: text; }
+}
+
 /* Pinned to the screen edges instead of 100dvh: after a rotation iPadOS can report a stale
    viewport height, which pushed the bottom tab bar off screen. */
 #app {
@@ -1178,9 +1186,8 @@ body.simple .sl-namerow .sel-icon, body.simple .sl-name-wrap { display: none !im
   .modal-back:has(.pc-modal) { padding: 0; }
   .pc-modal { width: 100vw !important; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; padding: max(14px, env(safe-area-inset-top)) 18px max(14px, env(safe-area-inset-bottom)); }
 }
-/* keep the Check screen's top bar clear of the iPad status bar (v1.51.1, Muz: buttons looked blurry) */
+/* keep the Check screen's top bar clear of the iPad status bar (v1.51.1) */
 .ck-overlay { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-@supports (padding-top: max(0px, env(safe-area-inset-top))) { .ck-overlay { padding-top: max(20px, env(safe-area-inset-top)); } }
 /* Simple mode Library: every title box the same width, up to the YouTube button; no notes text (Muz chose B, v1.52.3) */
 body.simple .song-row .song-details { display: none !important; }
 body.simple .song-row .name-play { flex: 1 1 0 !important; min-width: 0; }

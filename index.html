@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#121316">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- "black-translucent" would blur the top of the app on iOS 26 and later. Read only when the app is added to the Home Screen. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Muz Page Turner">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -16,6 +17,8 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<!-- Keeps the top of the app sharp on iOS. See app.css. -->
+<div class="top-edge" aria-hidden="true"></div>
 <div id="app">
   <header class="topbar">
     <div class="brand">
