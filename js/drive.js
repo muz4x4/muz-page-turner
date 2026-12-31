@@ -72,6 +72,13 @@ export function signIn(pendingAction) {
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
 }
 
+// Can Google be reached? navigator.onLine can wrongly say there is no internet, so ask Google itself.
+// The answer can't be read from here, but getting one at all is enough.
+export async function canReach() {
+  try { await fetch('https://www.googleapis.com/generate_204', { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(5000) }); return true; }
+  catch { return false; }
+}
+
 // Call once at start-up. Returns the pending action name after a successful sign-in.
 export function handleRedirect() {
   if (!location.hash || location.hash.length < 2) return null;

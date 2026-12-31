@@ -13,7 +13,7 @@ const CORE = ['stage', 'offline', 'update', 'saving', 'backup'];
 
 // A mistake here could lose songs, or stop the app opening or updating: always the big test.
 const BIG = [
-  /^js\/(app|db|store|backup|backupstate|sync|drive|send|gigs|standard|ui)\.js$/,
+  /^js\/(app|db|store|backup|backupstate|sync|drive|send|gigs|standard|starthelp|ui)\.js$/,
   /^(index\.html|sw\.js|manifest\.webmanifest)$/, /^vendor\//, /^\.github\//, /^tools\/(?!build-help)/,
   /^tests\/(?!.*\.spec\.js$)/,
 ];

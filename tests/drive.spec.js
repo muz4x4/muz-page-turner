@@ -427,3 +427,47 @@ test('Stop works while the backup waits to try again', async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(jsons(drive)).toHaveLength(0);
 });
+
+// v1.92.0: the device can wrongly say it is offline, so the app tries and lets the result decide.
+test('newer data is still looked for when the device wrongly says it is offline', async ({ page }) => {
+  await fakeDrive(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }));
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await expect(page.locator('#backupBtn')).toContainText('Not checked, no internet');
+  await expect(page.locator('#backupBtn')).not.toContainText('Not checked', { timeout: 10000 });
+});
+
+test('a look for newer data that failed is tried again by itself', async ({ page }) => {
+  await fakeDrive(page);
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  let failed = 0;
+  await page.route('https://www.googleapis.com/**', r => { failed++; return r.abort(); });
+  await page.clock.install();
+  await page.reload();
+  await expect(page.locator('main')).toContainText('Song library');
+  await page.clock.runFor(3000);
+  await expect.poll(() => failed).toBeGreaterThan(0);
+  await page.unroute('https://www.googleapis.com/**');
+  const asked = page.waitForRequest('https://www.googleapis.com/**');
+  await fakeDrive(page);
+  await page.waitForTimeout(300);
+  await page.clock.runFor(31000);
+  await asked;
+});
+
+test('the backup button says when the Google sign-in has ended', async ({ page }) => {
+  await fakeDrive(page);
+  await openApp(page);
+  await restore(page, fixture('backup-v1.65.json'));
+  await page.waitForTimeout(4500);
+  await page.evaluate(() => { localStorage.removeItem('mpt.googleToken'); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(page.locator('#backupBtn')).toContainText('Not checking, connect Google');
+  // Connect Google never leaves the app for a page that won't load
+  await page.route('https://www.googleapis.com/generate_204', r => r.abort());
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }));
+  await page.locator('#backupBtn').click();
+  await page.locator('.bk-others').getByRole('button', { name: 'Connect Google' }).click();
+  await expect(page.locator('.toast')).toContainText('Could not reach Google');
+});
