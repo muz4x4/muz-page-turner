@@ -207,6 +207,58 @@ test('a new copy finishes adding PDFs before it reloads itself', async ({ page }
   await expect.poll(count).toBe(60);
 });
 
+const reloads = page => { let n = 0; page.on('load', () => n++); return () => n; };
+// Through the function that every "choose a file" button uses. What was chosen ends up in window.picked.
+async function openFileWindow(page) {
+  const opened = page.waitForEvent('filechooser');
+  await page.evaluate(() => { import('/js/ui.js').then(async ui => { const [f] = await ui.pickFiles('', false); window.picked = f ? f.name : 'nothing'; }); });
+  return opened;
+}
+const workerDone = page => page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 });
+
+test('a new copy does not reload while a file is being chosen', async ({ page }) => {
+  let arrived; site.hold = new Promise(r => { arrived = r; });
+  await page.goto(site.url);
+  await expect(page.locator('main')).not.toBeEmpty();
+  const seen = reloads(page), chooser = await openFileWindow(page);
+  arrived();
+  await workerDone(page);
+  await page.waitForTimeout(2500);
+  expect(seen(), 'reloads with the file window open').toBe(0);
+  await chooser.setFiles({ name: 'Example backup.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await page.waitForFunction(() => window.picked === 'Example backup.json');
+  await expect.poll(seen, { timeout: 15000 }).toBe(1);   // the reload was put off, not lost
+});
+
+test('Cancel in the file window lets the app update at once', async ({ page }) => {
+  let arrived; site.hold = new Promise(r => { arrived = r; });
+  await page.goto(site.url);
+  await expect(page.locator('main')).not.toBeEmpty();
+  const seen = reloads(page);
+  await openFileWindow(page);
+  arrived();
+  await workerDone(page);
+  await page.waitForTimeout(1000);
+  expect(seen()).toBe(0);
+  await page.evaluate(() => document.querySelector('input[type=file]:last-of-type').dispatchEvent(new Event('cancel')));
+  await expect.poll(seen, { timeout: 5000 }).toBe(1);
+});
+
+test('a new version waits for an open Run Sheet, unless Update is tapped', async ({ page }) => {
+  await openInstalled(page);
+  await page.evaluate(async () => (await import('/js/runsheet.js')).openRunSheet());
+  await expect(page.locator('.rs-win')).toBeVisible();
+  const seen = reloads(page);
+  site.newVersion = true;
+  await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+  await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return r.waiting || r.active && !r.installing; });
+  await page.waitForTimeout(3000);
+  expect(seen(), 'reloads with the Run Sheet open').toBe(0);
+  await expect(page.locator('.rs-win')).toBeVisible();
+  await page.locator('#updateBtn').click();
+  await expect(page.getByText('Updated to version 99.0.0')).toBeVisible({ timeout: 15000 });
+});
+
 test('an app that can not open says so, and Open again gets it going', async ({ page }) => {
   await page.route('**/js/drive.js', r => r.fulfill({ status: 404, body: 'Not found' }));
   await page.goto(site.url);

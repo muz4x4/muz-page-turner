@@ -1,6 +1,6 @@
 // Muz Page Turner: main app shell, Library, Import and Settings screens.
 import { installSteps } from './install.js';
-import { h, icon, toast, modal, confirmBox, actionHead, pickFiles, alphaIndex, letterOf } from './ui.js';
+import { h, icon, toast, modal, confirmBox, actionHead, pickFiles, isPickingFiles, alphaIndex, letterOf } from './ui.js';
 import { fullName, state, loadAll, saveSong, addSongFromPdf, deleteSong, sortSongs, setRunSheet, removeRunSheet, isVideoSong } from './store.js';
 import { ytButton, editLink, addFromYouTube } from './youtube.js';
 import { gigBar, gigLabel, gigName } from './gigs.js';
@@ -510,7 +510,7 @@ async function switchSheet(s, std, after, inEditor = false) {
 async function exportOne(s) {
   try {
     toast('Making PDF…');
-    const bytes = await exportAnnotatedPdf(s);
+    const bytes = await noReload(() => exportAnnotatedPdf(s));
     await saveFile(`${s.name}.pdf`, bytes, 'application/pdf');
   } catch (e) { toast('Could not make the PDF: ' + e.message); }
 }
@@ -544,7 +544,7 @@ async function replacePdf(s) {
   if (!file) return;
   try {
     const was = isVideoSong(s);
-    await putPdf(s, await file.arrayBuffer());
+    await noReload(async () => putPdf(s, await file.arrayBuffer()));
     render(); toast(was ? 'PDF attached: it is now a normal song (the YouTube link stays)' : 'PDF replaced');
     return true;
   } catch (e) { toast('Could not read that PDF: ' + e.message); }
@@ -563,7 +563,6 @@ async function putPdf(s, buf, more = {}) {
 }
 
 async function importFromFiles() {
-  quietAt = Date.now() + 120000;   // a new copy reloads once by itself: not while the files are being picked or added (v1.92.0)
   const files = await pickFiles('application/pdf,.pdf', true);
   if (files.length) await noReload(() => addFiles(files));
 }
@@ -1306,11 +1305,14 @@ function buildId() {
 
 // A new version takes over and the app reloads only when nothing is going on: never in Play, Edit Song,
 // an open window (it may hold typing), or part way through a restore or backup (v1.69.0).
-let saving = 0, quietAt = 0;
-const busy = () => saving > 0 || Date.now() < quietAt || isPlaying() || !!editor || !!document.querySelector('.modal-back, .ck-overlay, .play-edit');
+let saving = 0, quietAt = 0, askedToUpdate = false;
+const OPEN_WINDOWS = '.modal-back, .ck-overlay, .play-edit';
+const FLOATING = '.rs-win';   // the Run Sheet or a video. It may stay open for hours, so tapping Update goes ahead over it
+const busy = () => saving > 0 || Date.now() < quietAt || isPickingFiles() || isPlaying() || !!editor || !!document.querySelector(OPEN_WINDOWS) || (!askedToUpdate && !!document.querySelector(FLOATING));
 const whenFree = fn => { if (!busy()) fn(); else setTimeout(() => whenFree(fn), 500); };
 function reloadApp() { whenFree(() => location.reload()); }
 function takeUpdate(w) {   // the page reloads once the new version is in charge
+  askedToUpdate = true;
   whenFree(() => {
     sessionStorage.setItem(UPDATED_FROM, APP_VERSION);
     w.postMessage('skipWaiting');
@@ -1442,7 +1444,7 @@ async function start() {
       });
       // At launch nothing is in progress, so install any waiting update straight away.
       const launchedAt = Date.now();
-      const applyIfFresh = w => { if (w && Date.now() - launchedAt < 15000 && !isPlaying() && !editor && !document.querySelector('.modal-back')) w.postMessage('skipWaiting'); };
+      const applyIfFresh = w => { if (w && Date.now() - launchedAt < 15000 && !isPickingFiles() && !isPlaying() && !editor && !document.querySelector(OPEN_WINDOWS + ', ' + FLOATING)) w.postMessage('skipWaiting'); };
       if (navigator.serviceWorker.controller) {
         applyIfFresh(reg.waiting);
         reg.addEventListener('updatefound', () => {

@@ -1,4 +1,4 @@
-// build: 15b53e295867
+// build: 68a295989e36
 // Service worker: keeps the whole app on the device so it works with no internet on stage.
 importScripts('./sw-files.js');
 if (!self.APP_FILES_HASHES) throw new Error('sw-files.js is from an older version');

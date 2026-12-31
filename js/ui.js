@@ -112,11 +112,18 @@ export function confirmBox(title, text, okLabel = 'OK', danger = false, noLabel 
   });
 }
 
+// While the file window is open, and just after a choice, the app must not reload itself or the choice is lost (v1.92.0).
+// The time limits are for older iPads, which never say that the window was cancelled.
+let pickingUntil = 0;
+export const isPickingFiles = () => Date.now() < pickingUntil;
 export function pickFiles(accept, multiple = true) {
+  pickingUntil = Date.now() + 120000;
   return new Promise(resolve => {
     const inp = h('input', { type: 'file', accept, style: { display: 'none' } });
     if (multiple) inp.multiple = true;
-    inp.addEventListener('change', () => { resolve([...inp.files]); inp.remove(); });
+    const done = (files, hold) => { pickingUntil = Date.now() + hold; resolve(files); inp.remove(); };
+    inp.addEventListener('change', () => done([...inp.files], 5000));
+    inp.addEventListener('cancel', () => done([], 0));
     document.body.appendChild(inp);
     inp.click();
   });
